@@ -8,6 +8,7 @@ const LIFETIME := 2.5
 var direction: Vector2
 var from_player: bool
 var damage: int
+var combat_color := ShooterColor.Hue.WHITE
 var _time_left := LIFETIME
 
 
@@ -28,7 +29,7 @@ func _physics_process(delta: float) -> void:
 	if not hit.is_empty():
 		var fighter := hit.collider as ShooterFighter
 		if fighter != null:
-			fighter.take_damage(damage)
+			fighter.receive_attack(damage, combat_color)
 		queue_free()
 		return
 	global_position = destination
@@ -38,7 +39,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var color := ShooterPlayer.SHOT_COLOR if from_player else ShooterEnemy.SHOT_COLOR
+	var color := ShooterColor.PALETTE[combat_color]
 	if from_player:
 		draw_line(-direction * 11.0, Vector2.ZERO, color, 3.0, true)
 	else:

@@ -3,17 +3,29 @@ extends CharacterBody2D
 
 signal health_changed(current: int, maximum: int)
 signal died
-signal projectile_requested(origin: Vector2, direction: Vector2, from_player: bool, damage: int)
+signal color_changed(hue: ShooterColor.Hue)
+signal projectile_requested(
+	origin: Vector2, direction: Vector2, from_player: bool, damage: int, attack_color: ShooterColor.Hue
+)
 
 const BODY_RADIUS := ShooterArena.BODY_RADIUS
 const HIT_FLASH_TIME := 0.12
+const IMMUNE_FLASH_TIME := 0.32
 
 @export_range(1, 1000, 1) var max_health := 100
 @export_range(1.0, 1000.0) var move_speed := 200.0
 
 var health: int
 var hit_flash := 0.0
+var immune_flash := 0.0
 var facing := Vector2.RIGHT
+var combat_color := ShooterColor.Hue.WHITE:
+	set(value):
+		if combat_color == value:
+			return
+		combat_color = value
+		color_changed.emit(value)
+		queue_redraw()
 
 
 func _ready() -> void:
@@ -39,8 +51,20 @@ func take_damage(amount: int) -> void:
 		died.emit()
 
 
+func receive_attack(base_damage: int, attack_color: ShooterColor.Hue) -> void:
+	if health == 0 or base_damage <= 0:
+		return
+	var amount := ShooterColor.damage(base_damage, attack_color, combat_color)
+	if amount == 0:
+		immune_flash = IMMUNE_FLASH_TIME
+		queue_redraw()
+		return
+	take_damage(amount)
+
+
 func tick_feedback(delta: float) -> void:
 	hit_flash = maxf(0.0, hit_flash - delta)
+	immune_flash = maxf(0.0, immune_flash - delta)
 	queue_redraw()
 
 
@@ -54,3 +78,13 @@ func draw_health_bar() -> void:
 	draw_rect(bounds, Color("#091318"))
 	bounds.size.x *= float(health) / max_health
 	draw_rect(bounds, Color("#f8e6c5"))
+
+
+func draw_immunity_feedback() -> void:
+	if immune_flash <= 0.0:
+		return
+	var alpha := minf(1.0, immune_flash / 0.12)
+	var tint := Color(ShooterColor.PALETTE[combat_color], alpha)
+	draw_circle(Vector2.ZERO, BODY_RADIUS + 7.0, tint, false, 2.0, true)
+	draw_string(ThemeDB.fallback_font, Vector2(-32.0, 36.0), "免疫",
+		HORIZONTAL_ALIGNMENT_CENTER, 64.0, 14, tint)

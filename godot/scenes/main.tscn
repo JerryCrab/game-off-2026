@@ -70,6 +70,12 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_health_fill")
 value = 100.0
 show_percentage = false
 
+[node name="PlayerColor" type="Label" parent="HUD/Status"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "颜色  白"
+
 [node name="Controls" type="Label" parent="HUD/Status"]
 layout_mode = 2
 size_flags_horizontal = 3

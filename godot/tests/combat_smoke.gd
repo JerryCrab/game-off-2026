@@ -28,6 +28,7 @@ func _run() -> void:
 		return
 	await scene_changed
 	_bind_round()
+	_test_color_matrix()
 	await _test_player()
 	await _restart_round()
 	await _test_melee_enemy()
@@ -36,6 +37,11 @@ func _run() -> void:
 	await _restart_round()
 	await _test_pause_tuning()
 	await _test_pause_spawn_settings()
+	await _test_enemy_colors()
+	await _test_color_combat()
+	await _restart_round()
+	_check(_player.tuning.player_shot_damage == 0.75,
+		"Restart resets color while keeping the round's combat tuning")
 	print("Combat smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -52,6 +58,26 @@ func _bind_round() -> void:
 	_enemies = _round.get_node("World/Enemies")
 	_shots = _round.get_node("World/Projectiles")
 	_timer = _round.get_node("World/SpawnTimer")
+
+
+func _test_color_matrix() -> void:
+	var hues := [ShooterColor.Hue.WHITE, ShooterColor.Hue.RED,
+		ShooterColor.Hue.GREEN, ShooterColor.Hue.BLUE]
+	var expected := [
+		[20, 20, 20, 20],
+		[20, 10, 40, 0],
+		[20, 0, 10, 40],
+		[20, 40, 0, 10],
+	]
+	for attack: ShooterColor.Hue in hues:
+		for target: ShooterColor.Hue in hues:
+			_check(ShooterColor.damage(20, attack, target) == expected[attack][target],
+				"Damage matrix for %s against %s" % [attack, target])
+	var red := ShooterColor.Hue.RED
+	_check(ShooterColor.damage(15, red, red) == 8 and ShooterColor.damage(1, red, red) == 1,
+		"Same-color damage rounds positive halves up")
+	_check(ShooterColor.damage(15, ShooterColor.Hue.GREEN, red) == 0,
+		"An inverse matchup stays at zero after rounding")
 
 
 func _test_player() -> void:
@@ -241,7 +267,8 @@ func _test_pause_tuning() -> void:
 	_player.position = Vector2(420, 365)
 	var enemy := _fixture(MELEE, Vector2(520, 365))
 	enemy.take_damage(4)
-	_player.projectile_requested.emit(Vector2(900, 300), Vector2.DOWN, true, _player.shot_damage)
+	_player.projectile_requested.emit(Vector2(900, 300), Vector2.DOWN, true,
+		_player.shot_damage, _player.combat_color)
 	var old_shot := _shots.get_child(0) as ShooterProjectile
 	await _press_key(KEY_ESCAPE)
 	var menu := _pause_menu()
@@ -391,6 +418,127 @@ func _tuning_input(field: StringName) -> SpinBox:
 	return _pause_menu().get_node("%Fields").get_node(NodePath(field))
 
 
+func _test_enemy_colors() -> void:
+	_timer.stop()
+	var rng: RandomNumberGenerator = _round.get("_rng")
+	rng.seed = 20261122
+	for mode: ShooterTuning.SpawnMode in [
+		ShooterTuning.SpawnMode.MIXED, ShooterTuning.SpawnMode.MELEE_ONLY, ShooterTuning.SpawnMode.RANGED_ONLY
+	]:
+		_round.set("spawn_mode", mode)
+		var melee_colors: Dictionary = {}
+		var ranged_colors: Dictionary = {}
+		for _sample in range(30):
+			_round.call("_try_spawn")
+			_timer.stop()
+			var enemy := _enemies.get_child(0) as ShooterEnemy
+			var seen := melee_colors if enemy.kind == ShooterEnemy.Kind.MELEE else ranged_colors
+			seen[enemy.combat_color] = true
+			enemy.queue_free()
+			await _ticks(1)
+		for hue: ShooterColor.Hue in [ShooterColor.Hue.RED, ShooterColor.Hue.GREEN, ShooterColor.Hue.BLUE]:
+			_check(melee_colors.has(hue) == (mode != ShooterTuning.SpawnMode.RANGED_ONLY)
+				and ranged_colors.has(hue) == (mode != ShooterTuning.SpawnMode.MELEE_ONLY),
+				"Spawn mode %d supports the expected types for hue %d" % [mode, hue])
+		_check(not melee_colors.has(ShooterColor.Hue.WHITE) and not ranged_colors.has(ShooterColor.Hue.WHITE),
+			"Spawn mode %d never creates white enemies" % mode)
+	_round.set("spawn_mode", ShooterTuning.SpawnMode.MIXED)
+
+
+func _test_color_combat() -> void:
+	var color_label: Label = _round.get_node("HUD/Status/PlayerColor")
+	var outside := Vector2(420, 365)
+	_check(_player.combat_color == ShooterColor.Hue.WHITE and color_label.text.ends_with("白"),
+		"The player and HUD start white")
+	for hue: ShooterColor.Hue in ShooterArena.COLOR_ZONES:
+		var region: Rect2 = ShooterArena.COLOR_ZONES[hue]
+		_player.position = Vector2(region.position.x - 24.0, region.get_center().y)
+		_set_key(KEY_D, true)
+		await _ticks(12)
+		_set_key(KEY_D, false)
+		_check(region.has_point(_player.position) and _player.combat_color == hue,
+			"Walking into zone %d changes color without blocking movement" % hue)
+		_check(color_label.text.ends_with(ShooterColor.LABELS[hue])
+			and color_label.get_theme_color("font_color") == ShooterColor.PALETTE[hue],
+			"The HUD updates to the color of zone %d" % hue)
+		_player.position = outside
+		await _ticks(2)
+		_check(_player.combat_color == hue, "Leaving zone %d keeps its color" % hue)
+
+	var blue_zone: Rect2 = ShooterArena.COLOR_ZONES[ShooterColor.Hue.BLUE]
+	var zone_enemy := _fixture(RANGED, blue_zone.get_center())
+	zone_enemy.combat_color = ShooterColor.Hue.RED
+	zone_enemy.set_physics_process(true)
+	await _ticks(2)
+	_check(blue_zone.has_point(zone_enemy.position) and zone_enemy.combat_color == ShooterColor.Hue.RED,
+		"Color zones leave enemies' colors unchanged")
+	zone_enemy.queue_free()
+
+	await _press_key(KEY_ESCAPE)
+	_tuning_input(&"player_shot_damage").value = 0.75
+	await _press_key(KEY_ESCAPE)
+	await _enter_zone(ShooterColor.Hue.RED)
+	var distant := _fixture(MELEE, Vector2(360, 283))
+	distant.combat_color = ShooterColor.Hue.GREEN
+	_aim(distant.position)
+	await _click(MOUSE_BUTTON_LEFT)
+	var shot := _shots.get_child(0) as ShooterProjectile
+	_check(shot.combat_color == ShooterColor.Hue.RED, "A fired shot takes the player's color")
+	await _enter_zone(ShooterColor.Hue.BLUE)
+	_check(shot.combat_color == ShooterColor.Hue.RED, "An in-flight shot keeps its original color")
+	await _ticks(20)
+	_check(distant.health == distant.max_health - 34,
+		"The red shot deals double tuned damage after the shooter turns blue")
+	distant.queue_free()
+	_player.position = outside
+	var nearby := _fixture(MELEE, outside + Vector2(57, 0))
+	nearby.combat_color = ShooterColor.Hue.GREEN
+	_aim(nearby.position)
+	await _ticks(2)
+	await _click(MOUSE_BUTTON_LEFT)
+	await _ticks(7)
+	_check(nearby.health == nearby.max_health and _shots.get_child_count() == 0
+		and nearby.immune_flash > 0.0,
+		"An inverse projectile disappears and shows immunity without damage")
+	await _click(MOUSE_BUTTON_RIGHT)
+	_check(nearby.health == nearby.max_health, "Inverse melee also leaves enemy health unchanged")
+	await _enter_zone(ShooterColor.Hue.RED)
+	_player.position = outside
+	await _ticks(31)
+	await _click(MOUSE_BUTTON_RIGHT)
+	_check(not is_instance_valid(nearby), "A favorable melee attack deals double damage")
+
+	var melee := _fixture(MELEE, outside + Vector2(39, 0))
+	melee.combat_color = ShooterColor.Hue.RED
+	melee.set_physics_process(true)
+	await _ticks(22)
+	_check(_player.health == _player.max_health - 8,
+		"A red melee enemy deals rounded half damage to the red player")
+	melee.queue_free()
+
+	_player.position = Vector2(blue_zone.position.x - 5.0, blue_zone.get_center().y)
+	var ranged := _fixture(RANGED, Vector2(300, _player.position.y))
+	ranged.combat_color = ShooterColor.Hue.GREEN
+	ranged.set_physics_process(true)
+	await _ticks(30)
+	var enemy_shot := _shots.get_child(0) as ShooterProjectile
+	_check(enemy_shot.combat_color == ShooterColor.Hue.GREEN,
+		"A ranged enemy's projectile takes its color")
+	_set_key(KEY_D, true)
+	await _ticks(3)
+	_set_key(KEY_D, false)
+	await _ticks(35)
+	_check(_player.combat_color == ShooterColor.Hue.BLUE and _player.health == _player.max_health - 8 - 24,
+		"The green projectile uses the player's new blue color at impact")
+	print("Color combat: all matchups, random colors, movement, melee and projectile snapshots")
+
+
+func _enter_zone(hue: ShooterColor.Hue) -> void:
+	var region: Rect2 = ShooterArena.COLOR_ZONES[hue]
+	_player.position = region.get_center()
+	await _ticks(2)
+
+
 func _press_key(key: Key) -> void:
 	_set_key(key, true)
 	await _ticks(1)
@@ -401,7 +549,7 @@ func _press_key(key: Key) -> void:
 func _restart_round() -> void:
 	var previous := _round
 	_check(_player.health > 0, "The round remains active until a lethal hit")
-	_player.projectile_requested.emit(_player.global_position, Vector2.RIGHT, true, 1)
+	_player.projectile_requested.emit(_player.global_position, Vector2.RIGHT, true, 1, _player.combat_color)
 	var surviving_shot := _shots.get_child(-1) as ShooterProjectile
 	var frozen_position := surviving_shot.position
 	_player.take_damage(_player.max_health)
@@ -423,6 +571,9 @@ func _restart_round() -> void:
 	_check(_player.health == _player.max_health and _enemies.get_child_count() == 0
 		and _shots.get_child_count() == 0 and _timer.time_left > 1.0,
 		"R resets health, enemies, shots and the first spawn timer")
+	var color_label: Label = _round.get_node("HUD/Status/PlayerColor")
+	_check(_player.combat_color == ShooterColor.Hue.WHITE and color_label.text.ends_with("白"),
+		"R resets the player and color HUD to white")
 
 
 func _aim(at: Vector2) -> void:

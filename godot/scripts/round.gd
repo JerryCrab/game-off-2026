@@ -20,6 +20,7 @@ static var _session_spawn_settings: ShooterTuning.SpawnSettings
 @onready var _spawn_timer: Timer = $World/SpawnTimer
 @onready var _health_text: Label = $HUD/Status/HealthText
 @onready var _health_bar: ProgressBar = $HUD/Status/HealthBar
+@onready var _color_text: Label = $HUD/Status/PlayerColor
 @onready var _end_screen: Control = $HUD/EndScreen
 @onready var _pause_menu: ShooterPauseMenu = $HUD/PauseMenu
 @onready var _spawn_defaults := ShooterTuning.SpawnSettings.new(spawn_interval, max_enemies, spawn_mode)
@@ -32,14 +33,17 @@ var _finished := false
 func _ready() -> void:
 	_spawn_shape.radius = ShooterArena.BODY_RADIUS + 4.0
 	_player.tuning = _tuning
+	_player.arena = _arena
 	if _session_spawn_settings != null:
 		_apply_spawn_settings(_session_spawn_settings)
 	_pause_menu.continue_requested.connect(_resume)
 	_player.health_changed.connect(_update_health)
+	_player.color_changed.connect(_update_color)
 	_player.died.connect(_finish)
 	_player.projectile_requested.connect(_spawn_projectile)
 	_spawn_timer.timeout.connect(_try_spawn)
 	_update_health(_player.health, _player.max_health)
+	_update_color(_player.combat_color)
 	_spawn_timer.start(first_spawn_delay)
 
 
@@ -108,12 +112,15 @@ func _try_spawn() -> void:
 	enemy.target = _player
 	enemy.arena = _arena
 	enemy.tuning = _tuning
+	enemy.combat_color = _rng.randi_range(ShooterColor.Hue.RED, ShooterColor.Hue.BLUE) as ShooterColor.Hue
 	enemy.projectile_requested.connect(_spawn_projectile)
 	enemy.died.connect(enemy.queue_free)
 	_enemies.add_child(enemy)
 
 
-func _spawn_projectile(origin: Vector2, direction: Vector2, from_player: bool, damage: int) -> void:
+func _spawn_projectile(
+	origin: Vector2, direction: Vector2, from_player: bool, damage: int, attack_color: ShooterColor.Hue
+) -> void:
 	if _finished:
 		return
 	var projectile := ShooterProjectile.new()
@@ -121,6 +128,7 @@ func _spawn_projectile(origin: Vector2, direction: Vector2, from_player: bool, d
 	projectile.direction = direction
 	projectile.from_player = from_player
 	projectile.damage = damage
+	projectile.combat_color = attack_color
 	_projectiles.add_child(projectile)
 
 
@@ -128,6 +136,11 @@ func _update_health(current: int, maximum: int) -> void:
 	_health_text.text = "生命  %d / %d" % [current, maximum]
 	_health_bar.max_value = maximum
 	_health_bar.value = current
+
+
+func _update_color(hue: ShooterColor.Hue) -> void:
+	_color_text.text = "颜色  " + ShooterColor.LABELS[hue]
+	_color_text.add_theme_color_override("font_color", ShooterColor.PALETTE[hue])
 
 
 func _finish() -> void:

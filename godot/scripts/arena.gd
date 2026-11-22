@@ -13,6 +13,11 @@ const OBSTACLES: Array[Rect2] = [
 	Rect2(188, 460, 54, 98),
 	Rect2(740, 490, 120, 48),
 ]
+const COLOR_ZONES := {
+	ShooterColor.Hue.RED: Rect2(96, 244, 96, 78),
+	ShooterColor.Hue.GREEN: Rect2(782, 258, 96, 78),
+	ShooterColor.Hue.BLUE: Rect2(465, 555, 96, 72),
+}
 const SPAWN_POINTS: Array[Vector2] = [
 	Vector2(90, 135), Vector2(298, 135), Vector2(513, 125),
 	Vector2(760, 128), Vector2(930, 135), Vector2(939, 368),
@@ -57,10 +62,26 @@ func _draw() -> void:
 		draw_line(Vector2(x, FIELD.position.y), Vector2(x, FIELD.end.y), grid_color)
 	for y in range(96, 696, 24):
 		draw_line(Vector2(FIELD.position.x, y), Vector2(FIELD.end.x, y), grid_color)
+	for hue: ShooterColor.Hue in COLOR_ZONES:
+		var region: Rect2 = COLOR_ZONES[hue]
+		var tint := ShooterColor.PALETTE[hue]
+		draw_rect(region, Color(tint, 0.22))
+		draw_rect(region, Color(tint, 0.78), false, 2.0)
+		draw_string(ThemeDB.fallback_font, region.position + Vector2(0.0, region.size.y * 0.5 + 6.0),
+			ShooterColor.LABELS[hue] + "区", HORIZONTAL_ALIGNMENT_CENTER, region.size.x, 17, tint)
 	draw_rect(FIELD, Color("#6b8691"), false, 2.0)
 	for box in OBSTACLES:
 		draw_rect(box, Color("#3c515b"))
 		draw_rect(box, Color("#788e98"), false, 2.0)
+
+
+func color_at(point: Vector2, current: ShooterColor.Hue) -> ShooterColor.Hue:
+	var local_point := to_local(point)
+	for hue: ShooterColor.Hue in COLOR_ZONES:
+		var region: Rect2 = COLOR_ZONES[hue]
+		if region.has_point(local_point):
+			return hue
+	return current
 
 
 func _build_routes() -> void:

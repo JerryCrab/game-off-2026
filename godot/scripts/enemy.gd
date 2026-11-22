@@ -3,8 +3,6 @@ extends ShooterFighter
 
 enum Kind { MELEE, RANGED }
 
-const MELEE_COLOR := Color("#ff9e74")
-const SHOT_COLOR := Color("#ff83b2")
 const ROUTE_INTERVAL := 0.28
 
 @export var kind: Kind = Kind.MELEE
@@ -65,13 +63,13 @@ func _attack() -> void:
 	_cooldown = attack_interval
 	var damage := ShooterTuning.scaled_stat(attack_damage, tuning.enemy_damage)
 	if kind == Kind.RANGED:
-		projectile_requested.emit(global_position, facing, false, damage)
+		projectile_requested.emit(global_position, facing, false, damage, combat_color)
 		return
 	var offset := target.global_position - global_position
 	var in_reach := offset.length_squared() <= attack_range * attack_range
 	var in_arc := absf(facing.angle_to(offset)) <= PI / 3.0
 	if in_reach and in_arc and has_clear_shot(target.global_position):
-		target.take_damage(damage)
+		target.receive_attack(damage, combat_color)
 
 
 func _chase() -> void:
@@ -95,7 +93,7 @@ func _chase() -> void:
 
 
 func _draw() -> void:
-	var color := MELEE_COLOR if kind == Kind.MELEE else SHOT_COLOR
+	var color := ShooterColor.PALETTE[combat_color]
 	if _windup_left > 0.0:
 		if kind == Kind.RANGED:
 			draw_line(facing * 18.0, facing * attack_range, Color(color, 0.40), 1.5, true)
@@ -111,6 +109,7 @@ func _draw() -> void:
 		draw_colored_polygon(diamond, body_color)
 	else:
 		draw_rect(Rect2(-12, -12, 24, 24), body_color)
-	draw_line(facing * 5.0, facing * 20.0, Color("#49293a"), 3.0, true)
+	draw_line(facing * 5.0, facing * 20.0, color.darkened(0.68), 3.0, true)
 	if health < max_health:
 		draw_health_bar()
+	draw_immunity_feedback()

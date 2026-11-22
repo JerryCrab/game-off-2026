@@ -11,11 +11,14 @@ const MELEE_HALF_ANGLE := PI * 0.30
 @export_range(0.05, 5.0, 0.01) var melee_interval := 0.48
 @export_range(32.0, 160.0) var melee_range := 76.0
 
+var tuning := ShooterTuning.new()
 var _shot_cooldown := 0.0
 var _melee_cooldown := 0.0
 var _swing_left := 0.0
 var _swing_direction := Vector2.RIGHT
 var _aim_position: Vector2
+var _wait_for_shoot_release := false
+var _wait_for_melee_release := false
 
 
 func _ready() -> void:
@@ -28,6 +31,12 @@ func _input(event: InputEvent) -> void:
 		_aim_position = get_canvas_transform().affine_inverse() * event.position
 
 
+func resume_input() -> void:
+	_aim_position = get_global_mouse_position()
+	_wait_for_shoot_release = Input.is_action_pressed("shoot")
+	_wait_for_melee_release = Input.is_action_pressed("melee")
+
+
 func _physics_process(delta: float) -> void:
 	_shot_cooldown = maxf(0.0, _shot_cooldown - delta)
 	_melee_cooldown = maxf(0.0, _melee_cooldown - delta)
@@ -37,11 +46,15 @@ func _physics_process(delta: float) -> void:
 	var aim := global_position.direction_to(_aim_position)
 	if not aim.is_zero_approx():
 		facing = aim
-	if Input.is_action_just_pressed("melee") and _melee_cooldown == 0.0:
+	var shooting := Input.is_action_pressed("shoot")
+	_wait_for_shoot_release = _wait_for_shoot_release and shooting
+	_wait_for_melee_release = _wait_for_melee_release and Input.is_action_pressed("melee")
+	if not _wait_for_melee_release and Input.is_action_just_pressed("melee") and _melee_cooldown == 0.0:
 		_swing()
-	elif Input.is_action_pressed("shoot") and _shot_cooldown == 0.0:
+	elif shooting and not _wait_for_shoot_release and _shot_cooldown == 0.0:
 		_shot_cooldown = shot_interval
-		projectile_requested.emit(global_position, facing, true, shot_damage)
+		var damage := ShooterTuning.scaled_stat(shot_damage, tuning.player_shot_damage)
+		projectile_requested.emit(global_position, facing, true, damage)
 	tick_feedback(delta)
 
 
@@ -49,6 +62,7 @@ func _swing() -> void:
 	_melee_cooldown = melee_interval
 	_swing_left = SWING_TIME
 	_swing_direction = facing
+	var damage := ShooterTuning.scaled_stat(melee_damage, tuning.player_melee_damage)
 	for node in get_tree().get_nodes_in_group(&"shooter_enemies"):
 		var enemy := node as ShooterFighter
 		var offset := enemy.global_position - global_position
@@ -57,7 +71,7 @@ func _swing() -> void:
 		if absf(facing.angle_to(offset)) > MELEE_HALF_ANGLE:
 			continue
 		if has_clear_shot(enemy.global_position):
-			enemy.take_damage(melee_damage)
+			enemy.take_damage(damage)
 
 
 func _draw() -> void:

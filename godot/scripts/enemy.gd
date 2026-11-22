@@ -15,6 +15,8 @@ const ROUTE_INTERVAL := 0.28
 
 var target: ShooterPlayer
 var arena: ShooterArena
+var tuning := ShooterTuning.new()
+var _base_health: int
 var _cooldown := 0.0
 var _windup_left := 0.0
 var _route_left := 0.0
@@ -22,14 +24,31 @@ var _route := PackedVector2Array()
 var _waypoint := 0
 
 
+func _ready() -> void:
+	_base_health = max_health
+	max_health = ShooterTuning.scaled_stat(_base_health, tuning.enemy_health)
+	super._ready()
+
+
+func update_max_health() -> void:
+	var new_max := ShooterTuning.scaled_stat(_base_health, tuning.enemy_health)
+	if new_max == max_health or health == 0:
+		return
+	health = ShooterTuning.scaled_stat(health, float(new_max) / max_health)
+	max_health = new_max
+	health_changed.emit(health, max_health)
+	queue_redraw()
+
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(target) or target.health == 0:
 		return
-	_cooldown = maxf(0.0, _cooldown - delta)
+	var attack_delta := delta * tuning.enemy_attack_speed
+	_cooldown = maxf(0.0, _cooldown - attack_delta)
 	_route_left = maxf(0.0, _route_left - delta)
 	var offset := target.global_position - global_position
 	if _windup_left > 0.0:
-		_windup_left = maxf(0.0, _windup_left - delta)
+		_windup_left = maxf(0.0, _windup_left - attack_delta)
 		if _windup_left == 0.0:
 			_attack()
 	elif offset.length_squared() <= attack_range * attack_range and has_clear_shot(target.global_position):
@@ -44,14 +63,15 @@ func _physics_process(delta: float) -> void:
 
 func _attack() -> void:
 	_cooldown = attack_interval
+	var damage := ShooterTuning.scaled_stat(attack_damage, tuning.enemy_damage)
 	if kind == Kind.RANGED:
-		projectile_requested.emit(global_position, facing, false, attack_damage)
+		projectile_requested.emit(global_position, facing, false, damage)
 		return
 	var offset := target.global_position - global_position
 	var in_reach := offset.length_squared() <= attack_range * attack_range
 	var in_arc := absf(facing.angle_to(offset)) <= PI / 3.0
 	if in_reach and in_arc and has_clear_shot(target.global_position):
-		target.take_damage(attack_damage)
+		target.take_damage(damage)
 
 
 func _chase() -> void:
@@ -70,7 +90,7 @@ func _chase() -> void:
 	var direction := global_position.direction_to(destination)
 	if not direction.is_zero_approx():
 		facing = direction
-	velocity = direction * move_speed
+	velocity = direction * move_speed * tuning.enemy_move_speed
 	move_and_slide()
 
 

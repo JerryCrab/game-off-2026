@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/round.gd" id="1_round"]
 [ext_resource type="Script" path="res://scripts/arena.gd" id="2_arena"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://scenes/pause_menu.tscn" id="4_pause_menu"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_background"]
 bg_color = Color(0.17, 0.26, 0.28, 1)
@@ -19,9 +20,11 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
 [node name="Main" type="Node2D"]
+process_mode = 3
 script = ExtResource("1_round")
 
 [node name="World" type="Node2D" parent="."]
+process_mode = 1
 
 [node name="Arena" type="Node2D" parent="World"]
 script = ExtResource("2_arena")
@@ -72,7 +75,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.75, 0.83, 0.86, 1)
 theme_override_font_sizes/font_size = 17
-text = "WASD 移动    鼠标瞄准    左键射击    右键近战"
+text = "WASD 移动    鼠标瞄准    左键射击    右键近战    Esc 暂停"
 horizontal_alignment = 2
 
 [node name="EndScreen" type="ColorRect" parent="HUD"]
@@ -113,3 +116,5 @@ theme_override_colors/font_color = Color(0.59, 0.95, 0.87, 1)
 theme_override_font_sizes/font_size = 21
 text = "按 R 重开"
 horizontal_alignment = 1
+
+[node name="PauseMenu" parent="HUD" instance=ExtResource("4_pause_menu")]

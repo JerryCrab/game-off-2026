@@ -34,6 +34,7 @@ func _run() -> void:
 	await _restart_round()
 	await _test_ranged_enemy_and_spawns()
 	await _restart_round()
+	await _test_pause_tuning()
 	print("Combat smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -227,11 +228,110 @@ func _fixture(scene: PackedScene, at: Vector2) -> ShooterEnemy:
 	enemy.position = at
 	enemy.target = _player
 	enemy.arena = _arena
+	enemy.tuning = _player.tuning
 	enemy.died.connect(enemy.queue_free)
 	enemy.projectile_requested.connect(Callable(_round, "_spawn_projectile"))
 	_enemies.add_child(enemy)
 	enemy.set_physics_process(false)
 	return enemy
+
+
+func _test_pause_tuning() -> void:
+	_player.position = Vector2(420, 365)
+	var enemy := _fixture(MELEE, Vector2(520, 365))
+	enemy.take_damage(4)
+	_player.projectile_requested.emit(Vector2(900, 300), Vector2.DOWN, true, _player.shot_damage)
+	var old_shot := _shots.get_child(0) as ShooterProjectile
+	await _press_key(KEY_ESCAPE)
+	var menu := _pause_menu()
+	_check(paused and menu.visible and not _player.can_process(),
+		"Escape pauses the arena and shows the menu")
+	var old_position := old_shot.position
+	var player_position := _player.position
+	var time_left := _timer.time_left
+	_set_key(KEY_D, true)
+	Input.action_press("shoot")
+	await _ticks(75)
+	_set_key(KEY_D, false)
+	_check(_player.position == player_position and old_shot.position == old_position
+		and is_equal_approx(_timer.time_left, time_left) and _enemies.get_child_count() == 1,
+		"Pause freezes movement, projectiles and spawning")
+
+	_tuning_input(&"enemy_move_speed").value = 1.5
+	_tuning_input(&"enemy_attack_speed").value = 2.0
+	_tuning_input(&"enemy_health").value = 2.0
+	_tuning_input(&"enemy_damage").value = 1.5
+	_tuning_input(&"player_melee_damage").value = 1.5
+	var shot_input := _tuning_input(&"player_shot_damage").get_line_edit()
+	shot_input.grab_focus()
+	shot_input.edit()
+	await _ticks(2)
+	shot_input.text = "2.50"
+	_check(enemy.max_health == 55 and _player.tuning.player_shot_damage == 1.0,
+		"Pending changes leave the paused round unchanged")
+	await _press_key(KEY_ESCAPE)
+	_check(_timer.time_left < time_left, "The spawn timer advances after resuming")
+	_timer.stop()
+	_check(not paused and not menu.visible and _player.can_process(), "Escape resumes the round")
+	_check(enemy.health == 102 and enemy.max_health == 110,
+		"Existing enemies keep their health ratio when maximum health changes")
+	_check(old_shot.damage == _player.shot_damage and _shots.get_child_count() == 1,
+		"Existing shots keep their damage and a held menu click does not shoot on resume")
+	Input.action_release("shoot")
+	old_shot.queue_free()
+
+	_aim(enemy.position)
+	await _ticks(2)
+	await _click(MOUSE_BUTTON_LEFT)
+	await _ticks(12)
+	_check(enemy.health == 47, "The pending shot multiplier applies without pressing Enter")
+	enemy.position = Vector2(477, 365)
+	await _ticks(3)
+	await _click(MOUSE_BUTTON_RIGHT)
+	_check(not is_instance_valid(enemy), "The adjusted melee damage kills the remaining enemy")
+
+	_round.set("spawn_mode", 1)
+	_round.call("_try_spawn")
+	_timer.stop()
+	var spawned := _enemies.get_child(0) as ShooterEnemy
+	_check(spawned.health == 110 and spawned.max_health == 110,
+		"A newly spawned enemy uses the adjusted maximum health")
+	await _ticks(3)
+	_check(is_equal_approx(spawned.velocity.length(), spawned.move_speed * 1.5),
+		"Enemy movement uses the adjusted speed")
+	spawned.position = _player.position + Vector2(39.0, 0.0)
+	await _ticks(12)
+	_check(_player.health == _player.max_health - 23,
+		"Enemy windup is faster and its attack uses the adjusted damage")
+
+	await _restart_round()
+	await _press_key(KEY_ESCAPE)
+	_check(_tuning_input(&"enemy_health").value == 2.0
+		and _tuning_input(&"player_shot_damage").value == 2.5,
+		"Restart keeps the selected test parameters")
+	var reset: Button = _pause_menu().get_node("%Reset")
+	reset.pressed.emit()
+	for field: StringName in ShooterPauseMenu.FIELDS:
+		_check(_tuning_input(field).value == 1.0, "Reset restores %s to 1×" % field)
+	await _press_key(KEY_ENTER)
+	_check(not paused and not _pause_menu().visible and _player.tuning.enemy_health == 1.0,
+		"The focused Continue button applies defaults and resumes")
+	print("Pause menu: freeze, live tuning, restart persistence and reset")
+
+
+func _pause_menu() -> ShooterPauseMenu:
+	return _round.get_node("HUD/PauseMenu")
+
+
+func _tuning_input(field: StringName) -> SpinBox:
+	return _pause_menu().get_node("%Fields").get_node(NodePath(field))
+
+
+func _press_key(key: Key) -> void:
+	_set_key(key, true)
+	await _ticks(1)
+	_set_key(key, false)
+	await _ticks(1)
 
 
 func _restart_round() -> void:
@@ -246,6 +346,8 @@ func _restart_round() -> void:
 	_check(overlay.visible and _timer.is_stopped() and not _shots.can_process(),
 		"Death shows the restart overlay and freezes spawning and combat")
 	_check(surviving_shot.position == frozen_position, "Projectiles stop moving on death")
+	await _press_key(KEY_ESCAPE)
+	_check(not paused and not _pause_menu().visible, "Escape leaves the death screen available")
 	_set_key(KEY_R, true)
 	await _ticks(3)
 	_set_key(KEY_R, false)
@@ -269,6 +371,7 @@ func _aim(at: Vector2) -> void:
 
 func _set_key(key: Key, pressed: bool) -> void:
 	var event := InputEventKey.new()
+	event.keycode = key
 	event.physical_keycode = key
 	event.pressed = pressed
 	Input.parse_input_event(event)

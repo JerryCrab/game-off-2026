@@ -5,6 +5,8 @@ enum SpawnMode { MIXED, MELEE_ONLY, RANGED_ONLY }
 const MELEE_ENEMY := preload("res://scenes/melee_enemy.tscn")
 const RANGED_ENEMY := preload("res://scenes/ranged_enemy.tscn")
 
+static var _tuning := ShooterTuning.new()
+
 @export_range(0.1, 30.0, 0.05) var first_spawn_delay := 1.2
 @export_range(0.1, 30.0, 0.05) var spawn_interval := 2.0
 @export_range(1, 24, 1) var max_enemies := 8
@@ -20,6 +22,7 @@ const RANGED_ENEMY := preload("res://scenes/ranged_enemy.tscn")
 @onready var _health_text: Label = $HUD/Status/HealthText
 @onready var _health_bar: ProgressBar = $HUD/Status/HealthBar
 @onready var _end_screen: Control = $HUD/EndScreen
+@onready var _pause_menu: ShooterPauseMenu = $HUD/PauseMenu
 
 var _rng := RandomNumberGenerator.new()
 var _spawn_shape := CircleShape2D.new()
@@ -28,12 +31,34 @@ var _finished := false
 
 func _ready() -> void:
 	_spawn_shape.radius = ShooterArena.BODY_RADIUS + 4.0
+	_player.tuning = _tuning
+	_pause_menu.continue_requested.connect(_resume)
 	_player.health_changed.connect(_update_health)
 	_player.died.connect(_finish)
 	_player.projectile_requested.connect(_spawn_projectile)
 	_spawn_timer.timeout.connect(_try_spawn)
 	_update_health(_player.health, _player.max_health)
 	_spawn_timer.start(first_spawn_delay)
+
+
+func _input(event: InputEvent) -> void:
+	if _finished or not event.is_action_pressed("ui_cancel"):
+		return
+	get_viewport().set_input_as_handled()
+	if _pause_menu.visible:
+		_resume()
+	else:
+		get_tree().paused = true
+		_pause_menu.open(_tuning)
+
+
+func _resume() -> void:
+	_pause_menu.apply_to(_tuning)
+	for child in _enemies.get_children():
+		var enemy := child as ShooterEnemy
+		enemy.update_max_health()
+	_player.resume_input()
+	get_tree().paused = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -69,6 +94,7 @@ func _try_spawn() -> void:
 	enemy.position = candidates[_rng.randi_range(0, candidates.size() - 1)]
 	enemy.target = _player
 	enemy.arena = _arena
+	enemy.tuning = _tuning
 	enemy.projectile_requested.connect(_spawn_projectile)
 	enemy.died.connect(enemy.queue_free)
 	_enemies.add_child(enemy)

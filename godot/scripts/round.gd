@@ -1,0 +1,98 @@
+extends Node2D
+
+enum SpawnMode { MIXED, MELEE_ONLY, RANGED_ONLY }
+
+const MELEE_ENEMY := preload("res://scenes/melee_enemy.tscn")
+const RANGED_ENEMY := preload("res://scenes/ranged_enemy.tscn")
+
+@export_range(0.1, 30.0, 0.05) var first_spawn_delay := 1.2
+@export_range(0.1, 30.0, 0.05) var spawn_interval := 2.0
+@export_range(1, 24, 1) var max_enemies := 8
+@export_range(50.0, 500.0) var spawn_safe_distance := 240.0
+@export var spawn_mode := SpawnMode.MIXED
+
+@onready var _world: Node2D = $World
+@onready var _arena: ShooterArena = $World/Arena
+@onready var _player: ShooterPlayer = $World/Player
+@onready var _enemies: Node2D = $World/Enemies
+@onready var _projectiles: Node2D = $World/Projectiles
+@onready var _spawn_timer: Timer = $World/SpawnTimer
+@onready var _health_text: Label = $HUD/Status/HealthText
+@onready var _health_bar: ProgressBar = $HUD/Status/HealthBar
+@onready var _end_screen: Control = $HUD/EndScreen
+
+var _rng := RandomNumberGenerator.new()
+var _spawn_shape := CircleShape2D.new()
+var _finished := false
+
+
+func _ready() -> void:
+	_spawn_shape.radius = ShooterArena.BODY_RADIUS + 4.0
+	_player.health_changed.connect(_update_health)
+	_player.died.connect(_finish)
+	_player.projectile_requested.connect(_spawn_projectile)
+	_spawn_timer.timeout.connect(_try_spawn)
+	_update_health(_player.health, _player.max_health)
+	_spawn_timer.start(first_spawn_delay)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _finished and event.is_action_pressed("restart"):
+		get_viewport().set_input_as_handled()
+		get_tree().reload_current_scene()
+
+
+func _try_spawn() -> void:
+	if _finished:
+		return
+	_spawn_timer.start(spawn_interval)
+	if _enemies.get_child_count() >= max_enemies:
+		return
+	var candidates: Array[Vector2] = []
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = _spawn_shape
+	query.collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER | ShooterArena.ENEMY
+	var space := _arena.get_world_2d().direct_space_state
+	for point in ShooterArena.SPAWN_POINTS:
+		if point.distance_squared_to(_player.global_position) < spawn_safe_distance * spawn_safe_distance:
+			continue
+		query.transform = Transform2D(0.0, point)
+		if space.intersect_shape(query, 1).is_empty():
+			candidates.append(point)
+	if candidates.is_empty():
+		return
+	var use_ranged := spawn_mode == SpawnMode.RANGED_ONLY
+	if spawn_mode == SpawnMode.MIXED:
+		use_ranged = _rng.randi_range(0, 1) == 1
+	var scene := RANGED_ENEMY if use_ranged else MELEE_ENEMY
+	var enemy := scene.instantiate() as ShooterEnemy
+	enemy.position = candidates[_rng.randi_range(0, candidates.size() - 1)]
+	enemy.target = _player
+	enemy.arena = _arena
+	enemy.projectile_requested.connect(_spawn_projectile)
+	enemy.died.connect(enemy.queue_free)
+	_enemies.add_child(enemy)
+
+
+func _spawn_projectile(origin: Vector2, direction: Vector2, from_player: bool, damage: int) -> void:
+	if _finished:
+		return
+	var projectile := ShooterProjectile.new()
+	projectile.position = _projectiles.to_local(origin)
+	projectile.direction = direction
+	projectile.from_player = from_player
+	projectile.damage = damage
+	_projectiles.add_child(projectile)
+
+
+func _update_health(current: int, maximum: int) -> void:
+	_health_text.text = "生命  %d / %d" % [current, maximum]
+	_health_bar.max_value = maximum
+	_health_bar.value = current
+
+
+func _finish() -> void:
+	_finished = true
+	_spawn_timer.stop()
+	_world.process_mode = Node.PROCESS_MODE_DISABLED
+	_end_screen.show()

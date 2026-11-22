@@ -1,3 +1,115 @@
-[gd_scene format=3]
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/round.gd" id="1_round"]
+[ext_resource type="Script" path="res://scripts/arena.gd" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_background"]
+bg_color = Color(0.17, 0.26, 0.28, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_fill"]
+bg_color = Color(0.26, 0.85, 0.75, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="Main" type="Node2D"]
+script = ExtResource("1_round")
+
+[node name="World" type="Node2D" parent="."]
+
+[node name="Arena" type="Node2D" parent="World"]
+script = ExtResource("2_arena")
+
+[node name="Player" parent="World" instance=ExtResource("3_player")]
+position = Vector2(512, 354)
+
+[node name="Enemies" type="Node2D" parent="World"]
+
+[node name="Projectiles" type="Node2D" parent="World"]
+
+[node name="SpawnTimer" type="Timer" parent="World"]
+process_callback = 0
+one_shot = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Status" type="HBoxContainer" parent="HUD"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 24.0
+offset_top = 20.0
+offset_right = -24.0
+offset_bottom = 49.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="HealthText" type="Label" parent="HUD/Status"]
+custom_minimum_size = Vector2(142, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.83, 0.97, 0.94, 1)
+theme_override_font_sizes/font_size = 19
+text = "生命  100 / 100"
+
+[node name="HealthBar" type="ProgressBar" parent="HUD/Status"]
+custom_minimum_size = Vector2(168, 10)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_health_background")
+theme_override_styles/fill = SubResource("StyleBoxFlat_health_fill")
+value = 100.0
+show_percentage = false
+
+[node name="Controls" type="Label" parent="HUD/Status"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.75, 0.83, 0.86, 1)
+theme_override_font_sizes/font_size = 17
+text = "WASD 移动    鼠标瞄准    左键射击    右键近战"
+horizontal_alignment = 2
+
+[node name="EndScreen" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.035, 0.056, 0.07, 0.74)
+
+[node name="Message" type="VBoxContainer" parent="HUD/EndScreen"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -130.0
+offset_top = -49.0
+offset_right = 130.0
+offset_bottom = 49.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="HUD/EndScreen/Message"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 37
+text = "本轮结束"
+horizontal_alignment = 1
+
+[node name="Restart" type="Label" parent="HUD/EndScreen/Message"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.59, 0.95, 0.87, 1)
+theme_override_font_sizes/font_size = 21
+text = "按 R 重开"
+horizontal_alignment = 1

@@ -1,0 +1,46 @@
+class_name ShooterProjectile
+extends Node2D
+
+const PLAYER_SPEED := 780.0
+const ENEMY_SPEED := 340.0
+const LIFETIME := 2.5
+
+var direction: Vector2
+var from_player: bool
+var damage: int
+var _time_left := LIFETIME
+
+
+func _ready() -> void:
+	z_index = 1
+	process_physics_priority = 20
+
+
+func _physics_process(delta: float) -> void:
+	var step_time := minf(delta, _time_left)
+	var speed := PLAYER_SPEED if from_player else ENEMY_SPEED
+	var destination := global_position + direction * speed * step_time
+	var targets := ShooterArena.ENEMY if from_player else ShooterArena.PLAYER
+	var ray := PhysicsRayQueryParameters2D.create(
+		global_position, destination, ShooterArena.WORLD | targets)
+	ray.hit_from_inside = true
+	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty():
+		var fighter := hit.collider as ShooterFighter
+		if fighter != null:
+			fighter.take_damage(damage)
+		queue_free()
+		return
+	global_position = destination
+	_time_left -= step_time
+	if _time_left <= 0.0:
+		queue_free()
+
+
+func _draw() -> void:
+	var color := ShooterPlayer.SHOT_COLOR if from_player else ShooterEnemy.SHOT_COLOR
+	if from_player:
+		draw_line(-direction * 11.0, Vector2.ZERO, color, 3.0, true)
+	else:
+		draw_circle(Vector2.ZERO, 5.0, color, true, -1.0, true)
+		draw_circle(Vector2.ZERO, 2.0, Color("#fff0dd"), true, -1.0, true)

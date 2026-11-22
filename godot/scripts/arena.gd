@@ -1,0 +1,115 @@
+class_name ShooterArena
+extends Node2D
+
+const WORLD := 1
+const PLAYER := 2
+const ENEMY := 4
+const BODY_RADIUS := 14.0
+const FIELD := Rect2(24, 72, 976, 624)
+const OBSTACLES: Array[Rect2] = [
+	Rect2(242, 205, 152, 48),
+	Rect2(650, 186, 78, 152),
+	Rect2(442, 452, 140, 72),
+	Rect2(188, 460, 54, 98),
+	Rect2(740, 490, 120, 48),
+]
+const SPAWN_POINTS: Array[Vector2] = [
+	Vector2(90, 135), Vector2(298, 135), Vector2(513, 125),
+	Vector2(760, 128), Vector2(930, 135), Vector2(939, 368),
+	Vector2(932, 633), Vector2(715, 630), Vector2(500, 638),
+	Vector2(293, 629), Vector2(90, 632), Vector2(85, 380),
+]
+
+const CELL_SIZE := 24
+const CLEARANCE := 16.0
+var _routes := AStarGrid2D.new()
+var _route_probe := CircleShape2D.new()
+
+
+func _ready() -> void:
+	for box in OBSTACLES:
+		_add_wall(box)
+	_add_wall(Rect2(FIELD.position - Vector2(12, 12), Vector2(FIELD.size.x + 24, 12)))
+	_add_wall(Rect2(FIELD.position - Vector2(12, 0), Vector2(12, FIELD.size.y)))
+	_add_wall(Rect2(FIELD.end.x, FIELD.position.y, 12, FIELD.size.y))
+	_add_wall(Rect2(FIELD.position.x - 12, FIELD.end.y, FIELD.size.x + 24, 12))
+	_build_routes()
+	_route_probe.radius = BODY_RADIUS - 0.1
+
+
+func _add_wall(box: Rect2) -> void:
+	var wall := StaticBody2D.new()
+	wall.position = box.get_center()
+	wall.collision_layer = WORLD
+	wall.collision_mask = 0
+	var collider := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = box.size
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child(wall)
+
+
+func _draw() -> void:
+	draw_rect(FIELD, Color("#142229"))
+	var grid_color := Color("#20323a")
+	for x in range(48, 1000, 24):
+		draw_line(Vector2(x, FIELD.position.y), Vector2(x, FIELD.end.y), grid_color)
+	for y in range(96, 696, 24):
+		draw_line(Vector2(FIELD.position.x, y), Vector2(FIELD.end.x, y), grid_color)
+	draw_rect(FIELD, Color("#6b8691"), false, 2.0)
+	for box in OBSTACLES:
+		draw_rect(box, Color("#3c515b"))
+		draw_rect(box, Color("#788e98"), false, 2.0)
+
+
+func _build_routes() -> void:
+	_routes.region = Rect2i(0, 0, 43, 30)
+	_routes.cell_size = Vector2(CELL_SIZE, CELL_SIZE)
+	_routes.offset = _routes.cell_size * 0.5
+	_routes.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_routes.update()
+	for x in range(_routes.region.size.x):
+		for y in range(_routes.region.size.y):
+			var cell := Vector2i(x, y)
+			var center := _routes.get_point_position(cell)
+			if not FIELD.grow(-CLEARANCE).has_point(center):
+				_routes.set_point_solid(cell)
+				continue
+			for box in OBSTACLES:
+				if box.grow(CLEARANCE).has_point(center):
+					_routes.set_point_solid(cell)
+					break
+
+
+func route_to(origin: Vector2, destination: Vector2) -> PackedVector2Array:
+	var start := _nearest_open_cell(origin)
+	var goal := _nearest_open_cell(destination)
+	if start == Vector2i(-1, -1) or goal == Vector2i(-1, -1):
+		return PackedVector2Array()
+	return _routes.get_point_path(start, goal)
+
+
+func has_open_route(origin: Vector2, destination: Vector2) -> bool:
+	var probe := PhysicsShapeQueryParameters2D.new()
+	probe.shape = _route_probe
+	probe.transform = Transform2D(0.0, origin)
+	probe.motion = destination - origin
+	probe.collision_mask = WORLD
+	return get_world_2d().direct_space_state.cast_motion(probe)[0] >= 1.0
+
+
+func _nearest_open_cell(point: Vector2) -> Vector2i:
+	var cell := Vector2i((point / CELL_SIZE).floor())
+	var nearest := Vector2i(-1, -1)
+	var best_distance := INF
+	for x in range(cell.x - 1, cell.x + 2):
+		for y in range(cell.y - 1, cell.y + 2):
+			var candidate := Vector2i(x, y)
+			if not _routes.region.has_point(candidate) or _routes.is_point_solid(candidate):
+				continue
+			var distance := point.distance_squared_to(_routes.get_point_position(candidate))
+			if distance < best_distance:
+				best_distance = distance
+				nearest = candidate
+	return nearest

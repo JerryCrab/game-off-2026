@@ -1,0 +1,300 @@
+extends SceneTree
+
+const MAIN := preload("res://scenes/main.tscn")
+const MELEE := preload("res://scenes/melee_enemy.tscn")
+const RANGED := preload("res://scenes/ranged_enemy.tscn")
+
+var _round: Node2D
+var _player: ShooterPlayer
+var _arena: ShooterArena
+var _enemies: Node2D
+var _shots: Node2D
+var _timer: Timer
+var _mouse_position: Vector2
+var _failures := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	create_timer(30.0).timeout.connect(_timeout)
+	var result := change_scene_to_packed(MAIN)
+	if result != OK:
+		push_error("Could not load the main scene")
+		quit(1)
+		return
+	await scene_changed
+	_bind_round()
+	await _test_player()
+	await _restart_round()
+	await _test_melee_enemy()
+	await _restart_round()
+	await _test_ranged_enemy_and_spawns()
+	await _restart_round()
+	print("Combat smoke checks: %d total, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _timeout() -> void:
+	push_error("Combat smoke tests did not finish")
+	quit(1)
+
+
+func _bind_round() -> void:
+	_round = current_scene as Node2D
+	_player = _round.get_node("World/Player")
+	_arena = _round.get_node("World/Arena")
+	_enemies = _round.get_node("World/Enemies")
+	_shots = _round.get_node("World/Projectiles")
+	_timer = _round.get_node("World/SpawnTimer")
+
+
+func _test_player() -> void:
+	_timer.stop()
+	var start := _player.position
+	_aim(Vector2(900, 354))
+	_set_key(KEY_D, true)
+	await _ticks(12)
+	_set_key(KEY_D, false)
+	var straight := _player.position.distance_to(start)
+	_check(_player.position.x > start.x and _player.facing.dot(Vector2.RIGHT) > 0.95,
+		"D moves the player right while the mouse controls aim")
+	_player.position = start
+	_set_key(KEY_D, true)
+	_set_key(KEY_W, true)
+	await _ticks(12)
+	_set_key(KEY_D, false)
+	_set_key(KEY_W, false)
+	var diagonal := _player.position - start
+	_check(diagonal.x > 0.0 and diagonal.y < 0.0 and absf(diagonal.length() - straight) < 0.3,
+		"Diagonal and straight movement cover the same distance")
+
+	_player.position = Vector2(62, 354)
+	_set_key(KEY_A, true)
+	await _ticks(30)
+	_set_key(KEY_A, false)
+	_check(_player.position.x >= ShooterArena.FIELD.position.x + ShooterArena.BODY_RADIUS - 0.2,
+		"Left boundary blocks the player")
+
+	_player.position = Vector2(210, 225)
+	_set_key(KEY_D, true)
+	await _ticks(30)
+	_set_key(KEY_D, false)
+	_check(_player.position.x < 229.0, "An obstacle blocks player movement")
+	_player.position = Vector2(300, 184)
+	var covered := _fixture(MELEE, Vector2(300, 270))
+	_aim(covered.position)
+	await _ticks(2)
+	await _click(MOUSE_BUTTON_LEFT)
+	await _ticks(15)
+	_check(covered.health == covered.max_health and _shots.get_child_count() == 0,
+		"A wall absorbs a player shot")
+	var reach: float = _player.melee_range
+	_player.melee_range = 110.0
+	await _click(MOUSE_BUTTON_RIGHT)
+	_check(covered.health == covered.max_health, "A wall blocks melee even when in reach")
+	_player.melee_range = reach
+	covered.queue_free()
+
+	_player.position = Vector2(420, 365)
+	var close := _fixture(MELEE, Vector2(477, 365))
+	var far := _fixture(MELEE, Vector2(604, 365))
+	var behind := _fixture(MELEE, Vector2(366, 365))
+	var ranged_only := _fixture(MELEE, Vector2(510, 407))
+	_aim(far.position)
+	await _ticks(31)
+	await _click(MOUSE_BUTTON_RIGHT)
+	await _ticks(11)
+	_check(close.health == close.max_health - _player.melee_damage,
+		"One swing applies exactly one hit to its nearby target")
+	_check(far.health == far.max_health and behind.health == behind.max_health,
+		"Melee excludes distant targets and targets behind the player")
+	await _click(MOUSE_BUTTON_LEFT)
+	await _ticks(11)
+	_check(not is_instance_valid(close), "A left-click shot kills and removes a wounded enemy")
+	_check(far.health == far.max_health, "A projectile disappears at the first target")
+	ranged_only.position = Vector2(584, 407)
+	_aim(ranged_only.position)
+	await _ticks(13)
+	await _click(MOUSE_BUTTON_LEFT)
+	await _ticks(16)
+	_check(ranged_only.health == ranged_only.max_health - _player.shot_damage,
+		"A shot reaches targets beyond melee range")
+	print("Round 1: movement, cover, melee reach and projectile hits")
+
+
+func _test_melee_enemy() -> void:
+	_timer.stop()
+	_player.position = Vector2(321, 287)
+	var melee := _fixture(MELEE, Vector2(321, 167))
+	melee.set_physics_process(true)
+	await _ticks(160)
+	_check(_player.health < _player.max_health,
+		"A melee enemy routes around an obstacle and lands an attack")
+	var health_bar: ProgressBar = _round.get_node("HUD/Status/HealthBar")
+	var health_text: Label = _round.get_node("HUD/Status/HealthText")
+	_check(health_bar.value == _player.health and health_text.text.contains(str(_player.health)),
+		"The player HUD matches health after an enemy hit")
+	print("Round 2: melee pathfinding, windup and player health")
+
+
+func _test_ranged_enemy_and_spawns() -> void:
+	_timer.stop()
+	_round.set("spawn_safe_distance", 2000.0)
+	_round.call("_try_spawn")
+	_check(_enemies.get_child_count() == 0, "An empty candidate list skips the spawn")
+	_round.set("spawn_safe_distance", 240.0)
+	await _test_spawn_timer()
+	_timer.stop()
+	for enemy in _enemies.get_children():
+		enemy.queue_free()
+	for shot in _shots.get_children():
+		shot.queue_free()
+	await _ticks(2)
+
+	_round.set("max_enemies", 2)
+	var observed: Array[int] = []
+	for mode in [1, 2, 0]:
+		_round.set("spawn_mode", mode)
+		_round.call("_try_spawn")
+		await _ticks(1)
+		if mode != 0 and _enemies.get_child_count() == mode:
+			var enemy := _enemies.get_child(mode - 1) as ShooterEnemy
+			observed.append(enemy.kind)
+			_check(enemy.position.distance_to(_player.position) >= 240.0,
+				"Enemy spawns outside the initial safety radius")
+	_check(observed == [ShooterEnemy.Kind.MELEE, ShooterEnemy.Kind.RANGED],
+		"Both enemy kinds can spawn in their isolated observation modes")
+	_check(_enemies.get_child_count() == 2, "A full round refuses additional spawns")
+	_timer.stop()
+	for enemy in _enemies.get_children():
+		enemy.queue_free()
+	await _ticks(2)
+
+	_player.position = Vector2(690, 364)
+	var ranged := _fixture(RANGED, Vector2(690, 147))
+	ranged.move_speed = 0.0
+	ranged.set_physics_process(true)
+	await _ticks(60)
+	_check(_shots.get_child_count() == 0 and _player.health == _player.max_health,
+		"A ranged enemy does not shoot through an obstacle")
+
+	_player.position = Vector2(512, 357)
+	ranged.position = Vector2(512, 157)
+	await _ticks(34)
+	_check(_shots.get_child_count() == 1, "A clear aim produces an enemy projectile after windup")
+	_set_key(KEY_D, true)
+	await _ticks(33)
+	_set_key(KEY_D, false)
+	_check(_player.health == _player.max_health, "Moving sideways dodges a committed shot")
+	_player.position = Vector2(512, 357)
+	await _ticks(125)
+	_check(_player.health < _player.max_health, "An enemy bullet hits a stationary player")
+	print("Round 3: spawn rules, cover, ranged windup and dodging")
+
+
+func _test_spawn_timer() -> void:
+	_round.set("max_enemies", ShooterArena.SPAWN_POINTS.size() + 1)
+	for point in ShooterArena.SPAWN_POINTS:
+		_fixture(MELEE, point)
+	await _ticks(2)
+	_round.call("_try_spawn")
+	_check(_enemies.get_child_count() == ShooterArena.SPAWN_POINTS.size(),
+		"Occupied spawn points reject overlapping enemies")
+	for enemy in _enemies.get_children():
+		enemy.queue_free()
+	await _ticks(2)
+
+	var rng: RandomNumberGenerator = _round.get("_rng")
+	rng.seed = 20261122
+	_round.set("spawn_interval", 0.15)
+	_timer.start(0.1)
+	await _ticks(45)
+	var kinds: Dictionary = {}
+	for node in _enemies.get_children():
+		var enemy := node as ShooterEnemy
+		kinds[enemy.kind] = true
+	_check(_enemies.get_child_count() >= 4 and kinds.size() == 2,
+		"The physics timer spawns both kinds in seeded mixed mode")
+	_round.set("spawn_interval", 2.0)
+
+
+func _fixture(scene: PackedScene, at: Vector2) -> ShooterEnemy:
+	var enemy := scene.instantiate() as ShooterEnemy
+	enemy.position = at
+	enemy.target = _player
+	enemy.arena = _arena
+	enemy.died.connect(enemy.queue_free)
+	enemy.projectile_requested.connect(Callable(_round, "_spawn_projectile"))
+	_enemies.add_child(enemy)
+	enemy.set_physics_process(false)
+	return enemy
+
+
+func _restart_round() -> void:
+	var previous := _round
+	_check(_player.health > 0, "The round remains active until a lethal hit")
+	_player.projectile_requested.emit(_player.global_position, Vector2.RIGHT, true, 1)
+	var surviving_shot := _shots.get_child(-1) as ShooterProjectile
+	var frozen_position := surviving_shot.position
+	_player.take_damage(_player.max_health)
+	await _ticks(8)
+	var overlay: Control = _round.get_node("HUD/EndScreen")
+	_check(overlay.visible and _timer.is_stopped() and not _shots.can_process(),
+		"Death shows the restart overlay and freezes spawning and combat")
+	_check(surviving_shot.position == frozen_position, "Projectiles stop moving on death")
+	_set_key(KEY_R, true)
+	await _ticks(3)
+	_set_key(KEY_R, false)
+	if current_scene == null or current_scene == previous:
+		push_error("Restart key did not reload the scene")
+		quit(1)
+		return
+	_bind_round()
+	_check(_player.health == _player.max_health and _enemies.get_child_count() == 0
+		and _shots.get_child_count() == 0 and _timer.time_left > 1.0,
+		"R resets health, enemies, shots and the first spawn timer")
+
+
+func _aim(at: Vector2) -> void:
+	_mouse_position = at
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+func _set_key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _click(button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.position = _mouse_position
+	event.global_position = _mouse_position
+	event.pressed = true
+	Input.parse_input_event(event)
+	await _ticks(2)
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+
+
+func _ticks(count: int) -> void:
+	for _frame in range(count):
+		await physics_frame
+		await process_frame
+
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		push_error("FAILED: " + description)

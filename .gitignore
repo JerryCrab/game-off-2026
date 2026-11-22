@@ -1,0 +1,11 @@
+/.vs/
+/.vscode/
+.godot/
+*.translation
+/tmp/
+/build/
+/dist/
+/exports/
+/godot/build/
+/godot/dist/
+/godot/exports/

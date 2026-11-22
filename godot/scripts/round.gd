@@ -1,17 +1,16 @@
 extends Node2D
 
-enum SpawnMode { MIXED, MELEE_ONLY, RANGED_ONLY }
-
 const MELEE_ENEMY := preload("res://scenes/melee_enemy.tscn")
 const RANGED_ENEMY := preload("res://scenes/ranged_enemy.tscn")
 
 static var _tuning := ShooterTuning.new()
+static var _session_spawn_settings: ShooterTuning.SpawnSettings
 
 @export_range(0.1, 30.0, 0.05) var first_spawn_delay := 1.2
 @export_range(0.1, 30.0, 0.05) var spawn_interval := 2.0
 @export_range(1, 24, 1) var max_enemies := 8
 @export_range(50.0, 500.0) var spawn_safe_distance := 240.0
-@export var spawn_mode := SpawnMode.MIXED
+@export var spawn_mode := ShooterTuning.SpawnMode.MIXED
 
 @onready var _world: Node2D = $World
 @onready var _arena: ShooterArena = $World/Arena
@@ -23,6 +22,7 @@ static var _tuning := ShooterTuning.new()
 @onready var _health_bar: ProgressBar = $HUD/Status/HealthBar
 @onready var _end_screen: Control = $HUD/EndScreen
 @onready var _pause_menu: ShooterPauseMenu = $HUD/PauseMenu
+@onready var _spawn_defaults := ShooterTuning.SpawnSettings.new(spawn_interval, max_enemies, spawn_mode)
 
 var _rng := RandomNumberGenerator.new()
 var _spawn_shape := CircleShape2D.new()
@@ -32,6 +32,8 @@ var _finished := false
 func _ready() -> void:
 	_spawn_shape.radius = ShooterArena.BODY_RADIUS + 4.0
 	_player.tuning = _tuning
+	if _session_spawn_settings != null:
+		_apply_spawn_settings(_session_spawn_settings)
 	_pause_menu.continue_requested.connect(_resume)
 	_player.health_changed.connect(_update_health)
 	_player.died.connect(_finish)
@@ -46,19 +48,30 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if _pause_menu.visible:
-		_resume()
+		if not _pause_menu.close_spawn_choices():
+			_resume()
 	else:
 		get_tree().paused = true
-		_pause_menu.open(_tuning)
+		var settings := ShooterTuning.SpawnSettings.new(spawn_interval, max_enemies, spawn_mode)
+		_pause_menu.open(_tuning, settings, _spawn_defaults)
 
 
 func _resume() -> void:
-	_pause_menu.apply_to(_tuning)
+	_session_spawn_settings = _pause_menu.apply_to(_tuning)
+	_apply_spawn_settings(_session_spawn_settings)
 	for child in _enemies.get_children():
 		var enemy := child as ShooterEnemy
 		enemy.update_max_health()
 	_player.resume_input()
 	get_tree().paused = false
+
+
+func _apply_spawn_settings(settings: ShooterTuning.SpawnSettings) -> void:
+	if not is_equal_approx(spawn_interval, settings.interval) and not _spawn_timer.is_stopped():
+		_spawn_timer.start(settings.interval)
+	spawn_interval = settings.interval
+	max_enemies = settings.limit
+	spawn_mode = settings.mode
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -86,8 +99,8 @@ func _try_spawn() -> void:
 			candidates.append(point)
 	if candidates.is_empty():
 		return
-	var use_ranged := spawn_mode == SpawnMode.RANGED_ONLY
-	if spawn_mode == SpawnMode.MIXED:
+	var use_ranged := spawn_mode == ShooterTuning.SpawnMode.RANGED_ONLY
+	if spawn_mode == ShooterTuning.SpawnMode.MIXED:
 		use_ranged = _rng.randi_range(0, 1) == 1
 	var scene := RANGED_ENEMY if use_ranged else MELEE_ENEMY
 	var enemy := scene.instantiate() as ShooterEnemy

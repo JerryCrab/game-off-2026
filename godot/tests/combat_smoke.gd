@@ -35,6 +35,7 @@ func _run() -> void:
 	await _test_ranged_enemy_and_spawns()
 	await _restart_round()
 	await _test_pause_tuning()
+	await _test_pause_spawn_settings()
 	print("Combat smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -321,6 +322,69 @@ func _test_pause_tuning() -> void:
 
 func _pause_menu() -> ShooterPauseMenu:
 	return _round.get_node("HUD/PauseMenu")
+
+
+func _test_pause_spawn_settings() -> void:
+	await _press_key(KEY_ESCAPE)
+	var interval: SpinBox = _pause_menu().get_node("%SpawnInterval")
+	var limit: SpinBox = _pause_menu().get_node("%SpawnLimit")
+	var mode: OptionButton = _pause_menu().get_node("%SpawnMode")
+	_check(interval.value == 2.0 and limit.value == 8.0
+		and mode.get_selected_id() == ShooterTuning.SpawnMode.MIXED,
+		"The menu starts with the scene's spawn defaults")
+	mode.show_popup()
+	await _ticks(2)
+	_check(mode.get_popup().visible, "The spawn dropdown opens while paused")
+	await _press_key(KEY_ESCAPE)
+	_check(paused and not mode.get_popup().visible, "Escape closes only the open dropdown")
+
+	interval.value = 0.2
+	limit.value = 3
+	mode.select(mode.get_item_index(ShooterTuning.SpawnMode.MELEE_ONLY))
+	_check(_round.get("spawn_interval") == 2.0 and _round.get("max_enemies") == 8,
+		"Spawn settings are pending until the round resumes")
+	await _press_key(KEY_ESCAPE)
+	_check(_timer.time_left > 0.0 and _timer.time_left <= 0.2 and _enemies.get_child_count() == 0,
+		"Changing the interval starts a new countdown with the chosen duration")
+	await _ticks(47)
+	_check(_enemies.get_child_count() == 3, "The chosen cap limits automatic spawns")
+	for node in _enemies.get_children():
+		var enemy := node as ShooterEnemy
+		_check(enemy.kind == ShooterEnemy.Kind.MELEE, "Melee-only mode spawns melee enemies")
+
+	await _press_key(KEY_ESCAPE)
+	limit.value = 1
+	mode.select(mode.get_item_index(ShooterTuning.SpawnMode.RANGED_ONLY))
+	await _press_key(KEY_ESCAPE)
+	await _ticks(16)
+	_check(_enemies.get_child_count() == 3,
+		"Changing type and lowering the cap preserve enemies already on the field")
+	for node in _enemies.get_children():
+		var enemy := node as ShooterEnemy
+		enemy.take_damage(enemy.max_health)
+	await _ticks(18)
+	var ranged := _enemies.get_child(0) as ShooterEnemy if _enemies.get_child_count() == 1 else null
+	_check(ranged != null and ranged.kind == ShooterEnemy.Kind.RANGED,
+		"Ranged-only mode fills the freed slot with a ranged enemy")
+
+	await _restart_round()
+	await _press_key(KEY_ESCAPE)
+	interval = _pause_menu().get_node("%SpawnInterval")
+	limit = _pause_menu().get_node("%SpawnLimit")
+	mode = _pause_menu().get_node("%SpawnMode")
+	_check(is_equal_approx(interval.value, 0.2) and limit.value == 1.0
+		and mode.get_selected_id() == ShooterTuning.SpawnMode.RANGED_ONLY,
+		"Restart carries the interval, limit and mode into the new round")
+	var reset: Button = _pause_menu().get_node("%Reset")
+	reset.pressed.emit()
+	_check(interval.value == 2.0 and limit.value == 8.0
+		and mode.get_selected_id() == ShooterTuning.SpawnMode.MIXED,
+		"Reset restores all three scene defaults")
+	await _press_key(KEY_ESCAPE)
+	_check(_round.get("spawn_interval") == 2.0 and _round.get("max_enemies") == 8
+		and _round.get("spawn_mode") == ShooterTuning.SpawnMode.MIXED,
+		"Resuming after reset restores mixed spawning and the original cadence and cap")
+	print("Pause spawn settings: cadence, cap, types and round persistence")
 
 
 func _tuning_input(field: StringName) -> SpinBox:

@@ -2,11 +2,15 @@ class_name ShooterPlayer
 extends ShooterFighter
 
 signal pigment_changed(hue: ShooterColor.Hue, amount: float)
+signal weapon_context_changed
+signal weapon_projectile_requested(
+	origin: Vector2, direction: Vector2, damage: int, hue: ShooterColor.Hue, speed: float, reach: float
+)
 
+const DEFAULT_WEAPON: ShooterWeapon = preload("res://resources/weapons/knife.tres")
 const SWING_TIME := 0.15
 const MELEE_HALF_ANGLE := PI * 0.30
 const PIGMENT_MAX := 100.0
-const KNIFE_PIGMENT_COST := 2.0
 const COLOR_SWITCH_INTERVAL := 0.5
 
 @export_range(1, 1000, 1) var shot_damage := 22
@@ -17,11 +21,18 @@ const COLOR_SWITCH_INTERVAL := 0.5
 
 var tuning := ShooterTuning.new()
 var arena: ShooterArena
+var weapon := DEFAULT_WEAPON
+var nearby_weapon: ShooterWeaponPickup
 var _shot_cooldown := 0.0
-var _melee_cooldown := 0.0
+var _attack_cooldown := 0.0
+var _weapon_windup := 0.0
+var _automatic_fire_time := 0.0
 var _swing_left := 0.0
 var _swing_direction := Vector2.RIGHT
 var _swing_color := ShooterColor.Hue.WHITE
+var _swing_origin: Vector2
+var _swing_reach := 0.0
+var _swing_half_angle := 0.0
 var _aim_position: Vector2
 var _wait_for_shoot_release := false
 var _wait_for_melee_release := false
@@ -49,23 +60,28 @@ func _physics_process(delta: float) -> void:
 	if pigment_experiment:
 		_update_color_switch(delta)
 	_shot_cooldown = maxf(0.0, _shot_cooldown - delta)
-	_melee_cooldown = maxf(0.0, _melee_cooldown - delta)
+	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_swing_left = maxf(0.0, _swing_left - delta)
-	velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * move_speed
+	var shooting := Input.is_action_pressed("shoot")
+	_wait_for_shoot_release = _wait_for_shoot_release and shooting
+	_wait_for_melee_release = _wait_for_melee_release and Input.is_action_pressed("melee")
+	var speed := move_speed
+	if pigment_experiment and shooting and not _wait_for_shoot_release:
+		speed *= weapon.firing_move_scale
+	velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * speed
 	move_and_slide()
 	if not pigment_experiment and arena != null:
 		combat_color = arena.color_at(global_position, combat_color)
 	var aim := global_position.direction_to(_aim_position)
 	if not aim.is_zero_approx():
 		facing = aim
-	var shooting := Input.is_action_pressed("shoot")
-	_wait_for_shoot_release = _wait_for_shoot_release and shooting
-	_wait_for_melee_release = _wait_for_melee_release and Input.is_action_pressed("melee")
 	if pigment_experiment:
-		if not _wait_for_shoot_release and Input.is_action_just_pressed("shoot") and _melee_cooldown == 0.0:
-			_swing()
-	elif not _wait_for_melee_release and Input.is_action_just_pressed("melee") and _melee_cooldown == 0.0:
-		_swing()
+		_update_weapon_pickup()
+		_update_weapon_attack(delta, shooting and not _wait_for_shoot_release)
+	elif not _wait_for_melee_release and Input.is_action_just_pressed("melee") and _attack_cooldown == 0.0:
+		_attack_cooldown = melee_interval
+		var damage := ShooterTuning.scaled_stat(melee_damage, tuning.player_melee_damage)
+		_swing(damage, combat_color, melee_range, MELEE_HALF_ANGLE)
 	elif shooting and not _wait_for_shoot_release and _shot_cooldown == 0.0:
 		_shot_cooldown = shot_interval
 		var damage := ShooterTuning.scaled_stat(shot_damage, tuning.player_shot_damage)
@@ -73,23 +89,102 @@ func _physics_process(delta: float) -> void:
 	tick_feedback(delta)
 
 
-func _swing() -> void:
-	_melee_cooldown = melee_interval
+func _update_weapon_pickup() -> void:
+	var nearest: ShooterWeaponPickup
+	var nearest_distance := ShooterWeaponPickup.PICKUP_RADIUS * ShooterWeaponPickup.PICKUP_RADIUS
+	for node in get_tree().get_nodes_in_group(&"shooter_weapon_pickups"):
+		var pickup := node as ShooterWeaponPickup
+		var distance := global_position.distance_squared_to(pickup.global_position)
+		if distance <= nearest_distance and pickup.weapon != null and has_clear_shot(pickup.global_position):
+			nearest = pickup
+			nearest_distance = distance
+	var changed := nearest != nearby_weapon
+	nearby_weapon = nearest
+	if nearby_weapon != null and _weapon_windup == 0.0 and Input.is_action_just_pressed("swap_weapon"):
+		var previous := weapon
+		weapon = nearby_weapon.weapon
+		nearby_weapon.weapon = previous
+		_automatic_fire_time = 0.0
+		changed = true
+	if changed:
+		weapon_context_changed.emit()
+
+
+func _update_weapon_attack(delta: float, shooting: bool) -> void:
+	var automatic := weapon.kind == ShooterWeapon.Kind.AUTOMATIC
+	if not automatic or not shooting:
+		_automatic_fire_time = 0.0
+	if _weapon_windup > 0.0:
+		_weapon_windup = maxf(0.0, _weapon_windup - delta)
+		if _weapon_windup == 0.0:
+			_fire_weapon()
+		return
+	if shooting and (automatic or Input.is_action_just_pressed("shoot")) and is_zero_approx(_attack_cooldown):
+		_attack_cooldown = weapon.interval
+		_weapon_windup = weapon.windup
+		if _weapon_windup == 0.0:
+			_fire_weapon()
+	if automatic and shooting:
+		_automatic_fire_time += delta
+
+
+func _fire_weapon() -> void:
+	var attack_color := combat_color
+	if attack_color in ShooterColor.PIGMENTS:
+		_set_pigment(attack_color, pigment_amount(attack_color) - weapon.pigment_cost)
+	if weapon.projectile_count == 0:
+		var damage := ShooterTuning.scaled_stat(weapon.damage, tuning.player_melee_damage)
+		_swing(damage, attack_color, weapon.reach, deg_to_rad(weapon.sweep_degrees) * 0.5, weapon)
+	else:
+		var damage := ShooterTuning.scaled_stat(weapon.damage, tuning.player_shot_damage)
+		var half_spread := deg_to_rad(weapon.spread_degrees) * 0.5
+		if weapon.kind == ShooterWeapon.Kind.AUTOMATIC:
+			var spread := half_spread * clampf(_automatic_fire_time / weapon.spread_ramp_time, 0.0, 1.0)
+			_emit_weapon_shot(facing.rotated(randf_range(-spread, spread)), damage, attack_color)
+		elif weapon.projectile_count == 1:
+			_emit_weapon_shot(facing, damage, attack_color)
+		else:
+			for index in range(weapon.projectile_count):
+				var angle := lerpf(-half_spread, half_spread, float(index) / (weapon.projectile_count - 1))
+				_emit_weapon_shot(facing.rotated(angle), damage, attack_color)
+	if weapon.player_displacement != 0.0:
+		move_and_collide(facing * weapon.player_displacement)
+
+
+func _emit_weapon_shot(direction: Vector2, damage: int, attack_color: ShooterColor.Hue) -> void:
+	weapon_projectile_requested.emit(
+		global_position, direction, damage, attack_color, weapon.projectile_speed, weapon.reach
+	)
+
+
+func _swing(
+	damage: int, hue: ShooterColor.Hue, reach: float, half_angle: float, melee_weapon: ShooterWeapon = null
+) -> void:
 	_swing_left = SWING_TIME
 	_swing_direction = facing
-	_swing_color = combat_color
-	if pigment_experiment and _swing_color in ShooterColor.PIGMENTS:
-		_set_pigment(_swing_color, pigment_amount(_swing_color) - KNIFE_PIGMENT_COST)
-	var damage := ShooterTuning.scaled_stat(melee_damage, tuning.player_melee_damage)
+	_swing_color = hue
+	_swing_origin = global_position
+	_swing_reach = reach
+	_swing_half_angle = half_angle
 	for node in get_tree().get_nodes_in_group(&"shooter_enemies"):
 		var enemy := node as ShooterFighter
-		var offset := enemy.global_position - global_position
-		if offset.length_squared() > melee_range * melee_range:
-			continue
-		if absf(facing.angle_to(offset)) > MELEE_HALF_ANGLE:
-			continue
-		if has_clear_shot(enemy.global_position):
-			enemy.receive_attack(damage, _swing_color)
+		if _in_swing(enemy.global_position, reach, half_angle):
+			enemy.receive_attack(damage, hue)
+			if melee_weapon != null and melee_weapon.knockback > 0.0 and enemy.health > 0.0:
+				var direction := global_position.direction_to(enemy.global_position)
+				enemy.move_and_collide(direction * melee_weapon.knockback)
+	if melee_weapon != null and melee_weapon.kind == ShooterWeapon.Kind.KNIFE:
+		for node in get_tree().get_nodes_in_group(&"shooter_projectiles"):
+			var projectile := node as ShooterProjectile
+			if not projectile.from_player and _in_swing(projectile.global_position, reach, half_angle):
+				projectile.set_physics_process(false)
+				projectile.queue_free()
+
+
+func _in_swing(at: Vector2, reach: float, half_angle: float) -> bool:
+	var offset := at - global_position
+	return (offset.length_squared() <= reach * reach and absf(facing.angle_to(offset)) <= half_angle
+		and has_clear_shot(at))
 
 
 func pigment_amount(hue: ShooterColor.Hue) -> float:
@@ -152,14 +247,19 @@ func _draw() -> void:
 	if _swing_left > 0.0:
 		var swing_tint := ShooterColor.PALETTE[_swing_color]
 		var angle := _swing_direction.angle()
-		var arc := PackedVector2Array([Vector2.ZERO])
+		var origin := to_local(_swing_origin) if pigment_experiment else Vector2.ZERO
+		var arc := PackedVector2Array([origin])
 		for step in range(25):
-			var arc_angle := angle + lerpf(-MELEE_HALF_ANGLE, MELEE_HALF_ANGLE, step / 24.0)
-			arc.append(Vector2.from_angle(arc_angle) * melee_range)
+			var arc_angle := angle + lerpf(-_swing_half_angle, _swing_half_angle, step / 24.0)
+			arc.append(origin + Vector2.from_angle(arc_angle) * _swing_reach)
 		draw_colored_polygon(arc, Color(swing_tint, 0.20 * _swing_left / SWING_TIME))
-		draw_arc(Vector2.ZERO, melee_range, angle - MELEE_HALF_ANGLE,
-			angle + MELEE_HALF_ANGLE, 24, swing_tint, 2.0, true)
+		draw_arc(origin, _swing_reach, angle - _swing_half_angle,
+			angle + _swing_half_angle, 24, swing_tint, 2.0, true)
 	var tint := ShooterColor.PALETTE[combat_color]
+	if _weapon_windup > 0.0:
+		var half_angle := deg_to_rad(weapon.sweep_degrees) * 0.5
+		draw_arc(Vector2.ZERO, weapon.reach, facing.angle() - half_angle, facing.angle() + half_angle,
+			24, Color(tint, 0.45), 2.0, true)
 	var color := Color("#ffcc8e") if hit_flash > 0.0 else tint
 	draw_circle(Vector2.ZERO, BODY_RADIUS, color, true, -1.0, true)
 	draw_circle(Vector2.ZERO, BODY_RADIUS, tint.lightened(0.4), false, 2.0, true)

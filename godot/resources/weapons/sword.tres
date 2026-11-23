@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ShooterWeapon" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+title = "剑"
+kind = 1
+damage = 18
+interval = 0.7
+pigment_cost = 4
+reach = 144.0
+sweep_degrees = 144.0
+windup = 0.24
+knockback = 40.0

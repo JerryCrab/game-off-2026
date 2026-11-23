@@ -125,11 +125,13 @@ func _check_switch_and_knife() -> void:
 	Input.action_press("melee")
 	await _ticks(2)
 	Input.action_release("melee")
-	_check(_projectiles.get_child_count() == 0 and _player.get("_melee_cooldown") == 0.0,
+	_check(_projectiles.get_child_count() == 0 and _player.get("_attack_cooldown") == 0.0,
 		"The old right-click attack and left-click shot are inactive")
 
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
 	_check(_player.combat_color == BLUE, "With red and green empty, the cycle reaches blue")
+	_player.position = Vector2(420, 365)
+	_aim(Vector2(350, 365))
 	await _click_knife()
 	_check(_player.pigment_amount(BLUE) == 98.0, "A missed knife attack still spends two pigment")
 	await _ticks(31)

@@ -27,6 +27,8 @@ static var _session_spawn_settings: ShooterTuning.SpawnSettings
 @onready var _color_text: Label = $HUD/Status/PlayerColor
 @onready var _coin_text: Label = $HUD/Status/Coins
 @onready var _pigments: HBoxContainer = $HUD/Pigments
+@onready var _weapon_text: Label = $HUD/Status/Weapon
+@onready var _weapon_hint: Label = $HUD/WeaponHint
 @onready var _end_screen: Control = $HUD/EndScreen
 @onready var _pause_menu: ShooterPauseMenu = $HUD/PauseMenu
 @onready var _spawn_defaults := ShooterTuning.SpawnSettings.new(spawn_interval, max_enemies, spawn_mode)
@@ -63,12 +65,13 @@ func _setup_pigment_experiment() -> void:
 	_arena.show_color_zones = false
 	_player.pigment_experiment = true
 	_player.process_physics_priority = -10
-	_player.melee_damage = 10
-	_player.melee_interval = 0.30
-	_player.melee_range = 72.0
+	_player.weapon_context_changed.connect(_update_weapon_hud)
+	_player.weapon_projectile_requested.connect(_spawn_weapon_projectile)
+	_weapon_text.show()
+	_update_weapon_hud()
 	_health_bar.step = 0.0
 	_coin_text.hide()
-	$HUD/Status/Controls.text = "WASD 移动    左键 小刀    左 Shift 换色    Esc 暂停"
+	$HUD/Status/Controls.text = "WASD  左键攻击  E 换装  左 Shift 换色  Esc"
 	_pause_menu.configure_pigment_experiment()
 
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
@@ -228,7 +231,8 @@ func _collect_coins(amount: int) -> void:
 
 
 func _spawn_projectile(
-	origin: Vector2, direction: Vector2, from_player: bool, damage: int, attack_color: ShooterColor.Hue
+	origin: Vector2, direction: Vector2, from_player: bool, damage: int, attack_color: ShooterColor.Hue,
+	speed := 0.0, reach := INF
 ) -> void:
 	if _finished:
 		return
@@ -238,7 +242,23 @@ func _spawn_projectile(
 	projectile.from_player = from_player
 	projectile.damage = damage
 	projectile.combat_color = attack_color
+	projectile.launch_speed = speed
+	projectile.distance_left = reach
 	_projectiles.add_child(projectile)
+
+
+func _spawn_weapon_projectile(
+	origin: Vector2, direction: Vector2, damage: int, hue: ShooterColor.Hue, speed: float, reach: float
+) -> void:
+	_spawn_projectile(origin, direction, true, damage, hue, speed, reach)
+
+
+func _update_weapon_hud() -> void:
+	_weapon_text.text = "武器  " + _player.weapon.title
+	var pickup := _player.nearby_weapon
+	_weapon_hint.visible = pickup != null
+	if pickup != null:
+		_weapon_hint.text = "E 换为 %s  ·  每次消耗 %d 颜料" % [pickup.weapon.title, pickup.weapon.pigment_cost]
 
 
 func _update_health(current: float, maximum: int) -> void:

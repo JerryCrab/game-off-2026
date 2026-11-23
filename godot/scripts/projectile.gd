@@ -9,18 +9,24 @@ var direction: Vector2
 var from_player: bool
 var damage: int
 var combat_color := ShooterColor.Hue.WHITE
+var launch_speed := 0.0
+var distance_left := INF
 var _time_left := LIFETIME
 
 
 func _ready() -> void:
 	z_index = 1
 	process_physics_priority = 20
+	add_to_group(&"shooter_projectiles")
 
 
 func _physics_process(delta: float) -> void:
 	var step_time := minf(delta, _time_left)
-	var speed := PLAYER_SPEED if from_player else ENEMY_SPEED
-	var destination := global_position + direction * speed * step_time
+	var speed := launch_speed
+	if speed <= 0.0:
+		speed = PLAYER_SPEED if from_player else ENEMY_SPEED
+	var distance := minf(distance_left, speed * step_time)
+	var destination := global_position + direction * distance
 	var targets := ShooterArena.ENEMY if from_player else ShooterArena.PLAYER
 	var ray := PhysicsRayQueryParameters2D.create(
 		global_position, destination, ShooterArena.WORLD | targets)
@@ -33,8 +39,9 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	global_position = destination
+	distance_left -= distance
 	_time_left -= step_time
-	if _time_left <= 0.0:
+	if _time_left <= 0.0 or distance_left <= 0.0:
 		queue_free()
 
 

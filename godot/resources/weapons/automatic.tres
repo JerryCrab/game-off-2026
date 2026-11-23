@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShooterWeapon" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+title = "自动枪"
+kind = 3
+damage = 4
+interval = 0.1
+pigment_cost = 1
+reach = 480.0
+projectile_count = 1
+projectile_speed = 960.0
+spread_degrees = 8.0
+firing_move_scale = 0.85
+spread_ramp_time = 0.6

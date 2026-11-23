@@ -80,9 +80,6 @@ func configure_pigment_experiment() -> void:
 		else:
 			label.hide()
 			input.hide()
-	var shot_input := _inputs[&"player_shot_damage"]
-	_fields.get_child(shot_input.get_index() - 1).hide()
-	shot_input.hide()
 
 
 func open(

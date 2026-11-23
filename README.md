@@ -1,13 +1,14 @@
 # 2D 射击冒险原型实验室
 
-用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前实验版本为 **0.4.1**，完成 [颜料与武器实验关卡开发案](dev_log/dev_plan_v0.4.0-v0.4.3_颜料与武器实验关卡.md) 的阶段一修订。
+用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前实验版本为 **0.4.2**，完成 [颜料与武器实验关卡开发案](dev_log/dev_plan_v0.4.0-v0.4.3_颜料与武器实验关卡.md) 的阶段二。
 
 ## 打开工程
 
 在工作区提供的 Godot 4.7.2 项目管理器中导入 [godot/project.godot](godot/project.godot)，按 F5 进入 [颜料实验](godot/scenes/pigment_experiment.tscn)。
 
-- WASD 移动、鼠标瞄准、左键挥小刀、左 Shift 换色、Esc 暂停，阵亡后按 R 重开。
-- 白色开局，红、绿、蓝三槽各 100 点。左 Shift 只在红、绿、蓝之间循环，跳过空槽。角色脚下的圆环显示 0.5 秒换色冷却。彩色出刀或同色防御会扣颜料，耗尽立即回白。余量不足时仍可完整出刀，最后一刀保留原色。
+- WASD 移动、鼠标瞄准、左键攻击、E 交换武器、左 Shift 换色、Esc 暂停，阵亡后按 R 重开。
+- 开局持小刀。场地下方从左到右摆放小刀、剑、手枪、自动枪和散弹枪。靠近可看见耗料提示，按 E 换装，旧武器留在交换点。自动枪支持按住左键连射，其余武器逐次点击。
+- 白色开局，红、绿、蓝三槽各 100 点。左 Shift 只在红、绿、蓝之间循环，跳过空槽。角色脚下的圆环显示 0.5 秒换色冷却。彩色攻击或同色防御会扣颜料，耗尽立即回白。余量不足时，最后一次攻击仍保留原色与完整伤害。
 - 红、绿、蓝小怪的掉落补 8 点对应颜料，并默认恢复 25 点生命。按 Esc 可调整每份颜料回血量。场地上方的三个颜料桶分别补 40 点颜料。白色和黑色小怪用于对照。
 
 ## 对照场景
@@ -24,6 +25,7 @@
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/combat_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/loot_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/pigment_smoke.gd
+& '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/weapon_smoke.gd
 ```
 
 ## 目录

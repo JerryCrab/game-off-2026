@@ -130,15 +130,25 @@ func _update_color_switch(delta: float) -> void:
 	_switch_cooldown = maxf(0.0, _switch_cooldown - delta)
 	if not is_zero_approx(_switch_cooldown) or not Input.is_action_just_pressed("shift_color"):
 		return
-	for step in range(1, 4):
-		var hue := ((combat_color + step) % 4) as ShooterColor.Hue
-		if hue == ShooterColor.Hue.WHITE or pigment_amount(hue) > 0.0:
+	var colors := ShooterColor.PIGMENTS
+	var current := colors.find(combat_color)
+	for offset in range(1, colors.size() + 1):
+		var hue := colors[(current + offset) % colors.size()]
+		if hue != combat_color and pigment_amount(hue) > 0.0:
 			combat_color = hue
 			_switch_cooldown = COLOR_SWITCH_INTERVAL
 			return
 
 
 func _draw() -> void:
+	if pigment_experiment and not is_zero_approx(_switch_cooldown):
+		var radius := BODY_RADIUS + 8.0
+		var start_angle := -PI / 2.0
+		var remaining := _switch_cooldown / COLOR_SWITCH_INTERVAL
+		draw_arc(Vector2.ZERO, radius, start_angle, start_angle + TAU, 32,
+			Color("#456270"), 3.0, true)
+		draw_arc(Vector2.ZERO, radius, start_angle, start_angle + TAU * remaining, 32,
+			Color("#ffe299"), 3.0, true)
 	if _swing_left > 0.0:
 		var swing_tint := ShooterColor.PALETTE[_swing_color]
 		var angle := _swing_direction.angle()

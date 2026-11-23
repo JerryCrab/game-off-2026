@@ -12,6 +12,7 @@ const COIN_COLOR := Color("#ffd269")
 
 var kind: Kind
 var amount: int
+var heal_amount := 0
 var player: ShooterPlayer
 var pigment_color := ShooterColor.Hue.RED
 
@@ -32,7 +33,12 @@ func _physics_process(_delta: float) -> void:
 				return
 		Kind.COIN:
 			coins_collected.emit(amount)
-		Kind.PIGMENT, Kind.PIGMENT_BARREL:
+		Kind.PIGMENT:
+			var restored := player.restore_pigment(pigment_color, amount)
+			var healed := player.heal(heal_amount)
+			if not restored and not healed:
+				return
+		Kind.PIGMENT_BARREL:
 			if not player.restore_pigment(pigment_color, amount):
 				return
 	set_physics_process(false)

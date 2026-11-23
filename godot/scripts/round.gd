@@ -193,7 +193,7 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 	if pigment_experiment:
 		if enemy.combat_color in ShooterColor.PIGMENTS:
 			_add_pigment_pickup(enemy.global_position, enemy.combat_color,
-				ENEMY_PIGMENT, ShooterPickup.Kind.PIGMENT)
+				ENEMY_PIGMENT, ShooterPickup.Kind.PIGMENT, _tuning.heal_amount)
 	elif _loot_rng.randi_range(1, 100) <= _tuning.drop_chance:
 		var pickup := ShooterPickup.new()
 		pickup.position = _pickups.to_local(enemy.global_position)
@@ -210,13 +210,14 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 
 
 func _add_pigment_pickup(
-	at: Vector2, hue: ShooterColor.Hue, amount: int, kind: ShooterPickup.Kind
+	at: Vector2, hue: ShooterColor.Hue, amount: int, kind: ShooterPickup.Kind, heal_amount := 0
 ) -> void:
 	var pickup := ShooterPickup.new()
 	pickup.position = _pickups.to_local(at)
 	pickup.player = _player
 	pickup.kind = kind
 	pickup.amount = amount
+	pickup.heal_amount = heal_amount
 	pickup.pigment_color = hue
 	_pickups.add_child(pickup)
 

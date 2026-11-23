@@ -31,6 +31,11 @@ func _run() -> void:
 	await _check_switch_and_knife()
 	await _check_shield_and_projectiles()
 	await _check_replenishment()
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		_set_pigment(hue, 0.0)
+	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
+	_check(_player.combat_color == WHITE and is_zero_approx(_player.get("_switch_cooldown")),
+		"With all pigment empty, Shift leaves the white fallback active")
 	_player.take_damage(_player.health)
 	await _key(KEY_R)
 	_bind_round()
@@ -89,8 +94,17 @@ func _check_switch_and_knife() -> void:
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
 	_check(_player.combat_color == RED and _player.pigment_amount(RED) == 100.0,
 		"Left Shift switches immediately without spending pigment")
+	var started_cooldown: float = _player.get("_switch_cooldown")
+	_check(started_cooldown > 0.45 and started_cooldown <= 0.5,
+		"A successful switch starts the half-second cooldown")
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
 	_check(_player.combat_color == RED, "The cooldown rejects an early second switch")
+	await _key(KEY_ESCAPE)
+	var paused_cooldown: float = _player.get("_switch_cooldown")
+	await _ticks(8)
+	_check(paused and _player.get("_switch_cooldown") == paused_cooldown,
+		"The visible cooldown is driven by the paused gameplay timer")
+	await _key(KEY_ESCAPE)
 
 	var target := _spawn(Vector2(570, 354), false, GREEN)
 	_aim(target.position)
@@ -120,7 +134,12 @@ func _check_switch_and_knife() -> void:
 	_check(_player.pigment_amount(BLUE) == 98.0, "A missed knife attack still spends two pigment")
 	await _ticks(31)
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
-	_check(_player.combat_color == WHITE, "Blue cycles back to white")
+	_check(_player.combat_color == BLUE and is_zero_approx(_player.get("_switch_cooldown")),
+		"When blue is the only available color, Shift keeps it without starting cooldown")
+	_set_pigment(RED, 1.0)
+	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
+	_check(_player.combat_color == RED, "Blue wraps directly to red")
+	_set_pigment(RED, 0.0)
 
 
 func _check_shield_and_projectiles() -> void:
@@ -172,13 +191,16 @@ func _check_replenishment() -> void:
 		enemy.take_damage(enemy.health)
 		var drop := _pickups.get_child(-1) as ShooterPickup
 		_check(drop.kind == ShooterPickup.Kind.PIGMENT and drop.pigment_color == hue
-			and drop.amount == 8 and drop.global_position == point,
-			"Enemy hue %d drops eight matching pigment" % hue)
+			and drop.amount == 8 and drop.heal_amount == 25 and drop.global_position == point,
+			"Enemy hue %d drops eight matching pigment and twenty-five healing" % hue)
 		_set_pigment(hue, 25.0)
+		_player.take_damage(30.0)
+		var before := _player.health
 		_player.position = point
 		await _ticks(2)
 		_check(_player.pigment_amount(hue) == 33.0 and _player.combat_color == GREEN
-			and _pickups.get_child_count() == baseline, "Drops refill their own slots once")
+			and _player.health == before + 25.0 and _pickups.get_child_count() == baseline,
+			"Drops refill their own slots and heal once")
 		_player.position = Vector2(512, 354)
 		await _ticks(1)
 
@@ -188,7 +210,9 @@ func _check_replenishment() -> void:
 		await _ticks(2)
 		_check(_pickups.get_child_count() == baseline, "Enemy hue %d yields no pigment" % hue)
 
+	await _check_heal_only_drop()
 	var barrels := _pickups.get_children()
+	var health_before_barrels := _player.health
 	for item in barrels:
 		var barrel := item as ShooterPickup
 		if barrel.kind != ShooterPickup.Kind.PIGMENT_BARREL:
@@ -211,6 +235,45 @@ func _check_replenishment() -> void:
 		_check(not is_instance_valid(barrel)
 			and _player.pigment_amount(hue) == (90.0 if hue == RED else 100.0),
 			"Barrel adds up to forty once and caps at one hundred")
+	_check(_player.health == health_before_barrels, "Barrels only refill pigment")
+
+
+func _check_heal_only_drop() -> void:
+	var point := Vector2(850, 372)
+	_player.heal(100)
+	_set_pigment(RED, 100.0)
+	var enemy := _spawn(point, false, RED)
+	enemy.take_damage(enemy.health)
+	var drop := _pickups.get_child(-1) as ShooterPickup
+	_player.position = point
+	await _ticks(2)
+	_check(is_instance_valid(drop), "Full health and full matching pigment leave the drop intact")
+	_player.take_damage(10.0)
+	await _ticks(2)
+	_check(not is_instance_valid(drop) and _player.health == 100.0,
+		"Full pigment still allows healing, capped at maximum health")
+
+	enemy = _spawn(point, false, RED)
+	enemy.take_damage(enemy.health)
+	drop = _pickups.get_child(-1) as ShooterPickup
+	_set_pigment(RED, 90.0)
+	await _ticks(2)
+	_check(not is_instance_valid(drop) and _player.health == 100.0
+		and _player.pigment_amount(RED) == 98.0, "Full health still allows pigment pickup")
+
+	await _key(KEY_ESCAPE)
+	var menu: ShooterPauseMenu = _round.get_node("HUD/PauseMenu")
+	var healing: SpinBox = menu.get_node("%LootFields/heal_amount")
+	_check(healing.is_visible_in_tree(), "The combined drop healing is adjustable in the pause menu")
+	healing.value = 7
+	await _key(KEY_ESCAPE)
+	enemy = _spawn(point, false, RED)
+	enemy.take_damage(enemy.health)
+	drop = _pickups.get_child(-1) as ShooterPickup
+	_player.take_damage(20.0)
+	await _ticks(2)
+	_check(not is_instance_valid(drop) and _player.health == 87.0
+		and _player.pigment_amount(RED) == 100.0, "A new drop uses the adjusted healing value")
 
 
 func _spawn(at: Vector2, ranged: bool, hue: ShooterColor.Hue) -> ShooterEnemy:

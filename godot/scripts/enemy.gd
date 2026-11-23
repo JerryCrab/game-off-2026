@@ -22,26 +22,23 @@ var _route := PackedVector2Array()
 var _waypoint := 0
 
 
-func configure_pigment_stats() -> void:
-	if kind == Kind.RANGED:
-		max_health = 30
-		attack_damage = 8
-		attack_interval = 1.5
-	else:
-		max_health = 40
-		attack_damage = 10
-		attack_interval = 1.2
-		match combat_color:
-			ShooterColor.Hue.WHITE:
-				attack_damage = 8
-			ShooterColor.Hue.BLACK:
-				max_health = 60
-				attack_damage = 12
+func apply_experiment_stats(settings: ShooterExperimentSettings) -> void:
+	var stats := settings.enemy_stats[ShooterExperimentSettings.enemy_profile(kind == Kind.RANGED, combat_color)]
+	if stats.health != max_health:
+		health *= float(stats.health) / max_health
+		max_health = stats.health
+		if is_node_ready():
+			health_changed.emit(health, max_health)
+			queue_redraw()
+	move_speed = stats.speed
+	attack_damage = stats.damage
+	attack_interval = stats.interval
 
 
 func _ready() -> void:
 	_base_health = max_health
-	max_health = ShooterTuning.scaled_stat(_base_health, tuning.enemy_health)
+	if not pigment_experiment:
+		max_health = ShooterTuning.scaled_stat(_base_health, tuning.enemy_health)
 	super._ready()
 
 
@@ -49,11 +46,7 @@ func update_max_health() -> void:
 	var new_max := ShooterTuning.scaled_stat(_base_health, tuning.enemy_health)
 	if new_max == max_health or health == 0:
 		return
-	var health_ratio := float(new_max) / max_health
-	if pigment_experiment:
-		health *= health_ratio
-	else:
-		health = ShooterTuning.scaled_stat(roundi(health), health_ratio)
+	health = ShooterTuning.scaled_stat(roundi(health), float(new_max) / max_health)
 	max_health = new_max
 	health_changed.emit(health, max_health)
 	queue_redraw()
@@ -62,7 +55,7 @@ func update_max_health() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(target) or target.health == 0:
 		return
-	var attack_delta := delta * tuning.enemy_attack_speed
+	var attack_delta := delta if pigment_experiment else delta * tuning.enemy_attack_speed
 	_cooldown = maxf(0.0, _cooldown - attack_delta)
 	_route_left = maxf(0.0, _route_left - delta)
 	var offset := target.global_position - global_position
@@ -73,18 +66,20 @@ func _physics_process(delta: float) -> void:
 	elif offset.length_squared() <= attack_range * attack_range and has_clear_shot(target.global_position):
 		velocity = Vector2.ZERO
 		facing = offset.normalized()
-		if _cooldown == 0.0:
+		if is_zero_approx(_cooldown):
 			_windup_left = windup_time
+			if pigment_experiment:
+				_cooldown = attack_interval
+				_windup_left = minf(windup_time, attack_interval * 0.5)
 	else:
 		_chase()
 	tick_feedback(delta)
 
 
 func _attack() -> void:
-	_cooldown = attack_interval
-	if pigment_experiment:
-		_cooldown = maxf(0.0, attack_interval - windup_time)
-	var damage := ShooterTuning.scaled_stat(attack_damage, tuning.enemy_damage)
+	if not pigment_experiment:
+		_cooldown = attack_interval
+	var damage := attack_damage if pigment_experiment else ShooterTuning.scaled_stat(attack_damage, tuning.enemy_damage)
 	if kind == Kind.RANGED:
 		projectile_requested.emit(global_position, facing, false, damage, combat_color)
 		return
@@ -111,7 +106,9 @@ func _chase() -> void:
 	var direction := global_position.direction_to(destination)
 	if not direction.is_zero_approx():
 		facing = direction
-	velocity = direction * move_speed * tuning.enemy_move_speed
+	velocity = direction * move_speed
+	if not pigment_experiment:
+		velocity *= tuning.enemy_move_speed
 	move_and_slide()
 
 

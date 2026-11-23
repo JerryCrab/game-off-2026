@@ -24,10 +24,20 @@ const SPAWN_POINTS: Array[Vector2] = [
 	Vector2(932, 633), Vector2(715, 630), Vector2(500, 638),
 	Vector2(293, 629), Vector2(90, 632), Vector2(85, 380),
 ]
+const EXPERIMENT_SPAWN_POINTS: Array[Vector2] = [
+	Vector2(100, 128), Vector2(924, 128), Vector2(90, 360), Vector2(934, 362),
+	Vector2(92, 636), Vector2(936, 636), Vector2(315, 128), Vector2(705, 128),
+	Vector2(130, 267), Vector2(912, 260), Vector2(94, 503), Vector2(934, 503),
+]
+const EXPERIMENT_ZONES := [
+	Rect2(412, 92, 200, 116),
+	Rect2(332, 552, 360, 86),
+]
 
 const CELL_SIZE := 24
 const CLEARANCE := 16.0
 var show_color_zones := true
+var show_experiment_zones := false
 var _routes := AStarGrid2D.new()
 var _route_probe := CircleShape2D.new()
 
@@ -71,10 +81,20 @@ func _draw() -> void:
 			draw_rect(region, Color(tint, 0.78), false, 2.0)
 			draw_string(ThemeDB.fallback_font, region.position + Vector2(0.0, region.size.y * 0.5 + 6.0),
 				ShooterColor.LABELS[hue] + "区", HORIZONTAL_ALIGNMENT_CENTER, region.size.x, 17, tint)
+	if show_experiment_zones:
+		_draw_experiment_zone(EXPERIMENT_ZONES[0], "颜料补给区")
+		_draw_experiment_zone(EXPERIMENT_ZONES[1], "武器区")
 	draw_rect(FIELD, Color("#6b8691"), false, 2.0)
 	for box in OBSTACLES:
 		draw_rect(box, Color("#3c515b"))
 		draw_rect(box, Color("#788e98"), false, 2.0)
+
+
+func _draw_experiment_zone(bounds: Rect2, title: String) -> void:
+	draw_rect(bounds, Color("#1b3038"))
+	draw_rect(bounds, Color("#49636b"), false, 1.0)
+	draw_string(ThemeDB.fallback_font, bounds.position + Vector2(0, 20), title,
+		HORIZONTAL_ALIGNMENT_CENTER, bounds.size.x, 15, Color("#bbd0d6"))
 
 
 func color_at(point: Vector2, current: ShooterColor.Hue) -> ShooterColor.Hue:

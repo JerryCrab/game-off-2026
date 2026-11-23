@@ -40,7 +40,7 @@ func _run() -> void:
 	await _key(KEY_R)
 	_bind_round()
 	_check(_player.combat_color == WHITE and _player.health == 100.0
-		and _pickups.get_child_count() == 3, "Restart restores the white start and all barrels")
+		and _pickups.get_child_count() == 6, "Restart restores the white start and all barrels")
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		_check(_player.pigment_amount(hue) == 100.0, "Restart refills pigment %d" % hue)
 	print("Pigment smoke checks: %d total, %d failed" % [_checks, _failures])
@@ -76,9 +76,9 @@ func _check_matrix() -> void:
 func _check_switch_and_knife() -> void:
 	_check(_player.combat_color == WHITE and _player.move_speed == 260.0,
 		"The player starts white at the existing movement speed")
-	_check(_enemies.get_child_count() == 2, "The experiment starts with two melee controls")
-	var white := _enemies.get_child(0) as ShooterEnemy
-	var black := _enemies.get_child(1) as ShooterEnemy
+	_check(_enemies.get_child_count() == 0, "Random mode starts clean until its first timed spawn")
+	var white := _spawn(Vector2(298, 135), false, WHITE)
+	var black := _spawn(Vector2(930, 135), false, BLACK)
 	_check(white.combat_color == WHITE and white.health == 40.0 and white.attack_damage == 8
 		and black.combat_color == BLACK and black.health == 60.0 and black.attack_damage == 12
 		and black.move_speed == 158.0, "White and black controls use the planned melee stats")
@@ -264,8 +264,10 @@ func _check_heal_only_drop() -> void:
 		and _player.pigment_amount(RED) == 98.0, "Full health still allows pigment pickup")
 
 	await _key(KEY_ESCAPE)
-	var menu: ShooterPauseMenu = _round.get_node("HUD/PauseMenu")
-	var healing: SpinBox = menu.get_node("%LootFields/heal_amount")
+	var menu: ShooterExperimentMenu = _round.get_node("HUD/ExperimentMenu")
+	var tabs := menu.find_child("Tabs", true, false) as TabContainer
+	tabs.current_tab = 1
+	var healing := menu.find_child("DropHealing", true, false) as SpinBox
 	_check(healing.is_visible_in_tree(), "The combined drop healing is adjustable in the pause menu")
 	healing.value = 7
 	await _key(KEY_ESCAPE)

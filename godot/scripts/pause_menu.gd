@@ -68,20 +68,6 @@ func _add_loot_input(field: StringName, title: String, minimum: int, maximum: in
 	_loot_inputs[field] = input
 
 
-func configure_pigment_experiment() -> void:
-	var loot_title: Label = _loot_fields.get_parent().get_node("LootTitle")
-	loot_title.text = "颜料掉落"
-	for field: StringName in _loot_inputs:
-		var input := _loot_inputs[field]
-		var label := _loot_fields.get_child(input.get_index() - 1) as Label
-		if field == &"heal_amount":
-			label.text = "每份颜料回血量"
-			input.get_line_edit().accessibility_name = label.text
-		else:
-			label.hide()
-			input.hide()
-
-
 func open(
 	tuning: ShooterTuning, spawn: ShooterTuning.SpawnSettings, defaults: ShooterTuning.SpawnSettings
 ) -> void:

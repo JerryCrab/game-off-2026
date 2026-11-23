@@ -7,6 +7,7 @@ const BARREL_PIGMENT := 40
 
 static var _tuning := ShooterTuning.new()
 static var _session_spawn_settings: ShooterTuning.SpawnSettings
+static var _experiment_settings := ShooterExperimentSettings.new()
 
 @export_range(0.1, 30.0, 0.05) var first_spawn_delay := 1.2
 @export_range(0.1, 30.0, 0.05) var spawn_interval := 2.0
@@ -31,6 +32,8 @@ static var _session_spawn_settings: ShooterTuning.SpawnSettings
 @onready var _weapon_hint: Label = $HUD/WeaponHint
 @onready var _end_screen: Control = $HUD/EndScreen
 @onready var _pause_menu: ShooterPauseMenu = $HUD/PauseMenu
+@onready var _experiment_menu: ShooterExperimentMenu = get_node_or_null("HUD/ExperimentMenu")
+@onready var _spawn_status: Label = get_node_or_null("HUD/SpawnStatus")
 @onready var _spawn_defaults := ShooterTuning.SpawnSettings.new(spawn_interval, max_enemies, spawn_mode)
 
 var _rng := RandomNumberGenerator.new()
@@ -38,6 +41,7 @@ var _loot_rng := RandomNumberGenerator.new()
 var _spawn_shape := CircleShape2D.new()
 var _finished := false
 var _coins := 0
+var _fixed_batch_started := false
 var _pigment_labels: Dictionary[ShooterColor.Hue, Label]
 var _pigment_bars: Dictionary[ShooterColor.Hue, ProgressBar]
 
@@ -46,7 +50,7 @@ func _ready() -> void:
 	_spawn_shape.radius = ShooterArena.BODY_RADIUS + 4.0
 	_player.tuning = _tuning
 	_player.arena = _arena
-	if _session_spawn_settings != null:
+	if not pigment_experiment and _session_spawn_settings != null:
 		_apply_spawn_settings(_session_spawn_settings)
 	_pause_menu.continue_requested.connect(_resume)
 	_player.health_changed.connect(_update_health)
@@ -58,12 +62,19 @@ func _ready() -> void:
 		_setup_pigment_experiment()
 	_update_health(_player.health, _player.max_health)
 	_update_color(_player.combat_color)
-	_spawn_timer.start(first_spawn_delay)
+	if pigment_experiment and _experiment_settings.strategy == ShooterExperimentSettings.SpawnStrategy.FIXED:
+		_spawn_fixed_batch()
+	else:
+		_spawn_timer.start(first_spawn_delay)
+	_update_spawn_status()
 
 
 func _setup_pigment_experiment() -> void:
 	_arena.show_color_zones = false
+	_arena.show_experiment_zones = true
 	_player.pigment_experiment = true
+	_apply_experiment_parameters()
+	_experiment_menu.apply_requested.connect(_apply_experiment_menu)
 	_player.process_physics_priority = -10
 	_player.weapon_context_changed.connect(_update_weapon_hud)
 	_player.weapon_projectile_requested.connect(_spawn_weapon_projectile)
@@ -72,8 +83,6 @@ func _setup_pigment_experiment() -> void:
 	_health_bar.step = 0.0
 	_coin_text.hide()
 	$HUD/Status/Controls.text = "WASD  左键攻击  E 换装  左 Shift 换色  Esc"
-	_pause_menu.configure_pigment_experiment()
-
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		var slot := HBoxContainer.new()
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -97,27 +106,127 @@ func _setup_pigment_experiment() -> void:
 		_pigment_bars[hue] = bar
 		_update_pigment(hue, _player.pigment_amount(hue))
 		var x := 512.0 + (hue - ShooterColor.Hue.GREEN) * 54.0
-		_add_pigment_pickup(Vector2(x, 166), hue, BARREL_PIGMENT, ShooterPickup.Kind.PIGMENT_BARREL)
+		for y in [133.0, 183.0]:
+			_add_pigment_pickup(Vector2(x, y), hue, BARREL_PIGMENT, ShooterPickup.Kind.PIGMENT_BARREL)
 	_player.pigment_changed.connect(_update_pigment)
 	_pigments.show()
-
-	if spawn_mode != ShooterTuning.SpawnMode.RANGED_ONLY:
-		_spawn_enemy(Vector2(298, 135), false, ShooterColor.Hue.WHITE)
-		if max_enemies > 1:
-			_spawn_enemy(Vector2(930, 135), false, ShooterColor.Hue.BLACK)
-
 
 func _input(event: InputEvent) -> void:
 	if _finished or not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
-	if _pause_menu.visible:
+	if pigment_experiment:
+		if not _experiment_menu.visible:
+			get_tree().paused = true
+			_experiment_menu.open(_experiment_settings, _spawn_status.text)
+		elif not _experiment_menu.close_spawn_choices():
+			_apply_experiment_menu(false)
+	elif _pause_menu.visible:
 		if not _pause_menu.close_spawn_choices():
 			_resume()
 	else:
 		get_tree().paused = true
 		var settings := ShooterTuning.SpawnSettings.new(spawn_interval, max_enemies, spawn_mode)
 		_pause_menu.open(_tuning, settings, _spawn_defaults)
+
+
+func _apply_experiment_menu(restart: bool) -> void:
+	var settings := _experiment_menu.read_settings()
+	var fixed := settings.strategy == ShooterExperimentSettings.SpawnStrategy.FIXED
+	var queue_batch := _experiment_menu.batch_queued and fixed
+	if fixed and settings.batch_size() > ShooterArena.EXPERIMENT_SPAWN_POINTS.size():
+		_experiment_menu.show_message("共 %d 只，固定出生点最多 %d 个。请减少数量。" % [
+			settings.batch_size(), ShooterArena.EXPERIMENT_SPAWN_POINTS.size(),
+		])
+		return
+	if queue_batch and not restart and not _fixed_points_clear(settings.batch_size()):
+		_experiment_menu.show_message("玩家挡住了固定出生点。请用重开，或继续后移开再生成。")
+		_experiment_menu.batch_queued = false
+		return
+
+	var mode_changed := settings.strategy != _experiment_settings.strategy
+	var interval_changed := not is_equal_approx(settings.spawn_interval, _experiment_settings.spawn_interval)
+	_experiment_settings = settings
+	if restart:
+		get_tree().paused = false
+		get_tree().reload_current_scene()
+		return
+
+	if mode_changed or queue_batch:
+		_clear_encounter()
+		_fixed_batch_started = false
+	_apply_experiment_parameters()
+	if fixed:
+		_spawn_timer.stop()
+		if queue_batch:
+			_spawn_fixed_batch()
+	elif mode_changed or interval_changed:
+		_spawn_timer.start(spawn_interval)
+	_update_spawn_status()
+	_experiment_menu.hide()
+	_player.resume_input()
+	get_tree().paused = false
+
+
+func _apply_experiment_parameters() -> void:
+	spawn_mode = _experiment_settings.spawn_mode
+	spawn_interval = _experiment_settings.spawn_interval
+	max_enemies = _experiment_settings.max_enemies
+	_player.experiment_settings = _experiment_settings
+	_player.move_speed = _experiment_settings.player_speed
+	for node in _enemies.get_children():
+		var enemy := node as ShooterEnemy
+		enemy.apply_experiment_stats(_experiment_settings)
+
+
+func _fixed_points_clear(count: int) -> bool:
+	var clearance := 2.0 * ShooterArena.BODY_RADIUS + 1.0
+	for index in range(count):
+		if _player.global_position.distance_squared_to(ShooterArena.EXPERIMENT_SPAWN_POINTS[index]) < clearance * clearance:
+			return false
+	return true
+
+
+func _spawn_fixed_batch() -> void:
+	var point_index := 0
+	var color_index := 0
+	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
+		for _copy in range(_experiment_settings.count_by_hue[hue]):
+			var ranged := false
+			if hue in ShooterColor.PIGMENTS:
+				ranged = spawn_mode == ShooterTuning.SpawnMode.RANGED_ONLY or (
+					spawn_mode == ShooterTuning.SpawnMode.MIXED and color_index % 2 == 1
+				)
+				color_index += 1
+			_spawn_enemy(ShooterArena.EXPERIMENT_SPAWN_POINTS[point_index], ranged, hue)
+			point_index += 1
+	_fixed_batch_started = true
+
+
+func _clear_encounter() -> void:
+	for enemy in _enemies.get_children():
+		_enemies.remove_child(enemy)
+		enemy.queue_free()
+	for node in _projectiles.get_children():
+		var projectile := node as ShooterProjectile
+		if not projectile.from_player:
+			_projectiles.remove_child(projectile)
+			projectile.queue_free()
+
+
+func _update_spawn_status() -> void:
+	if not pigment_experiment:
+		return
+	var alive := 0
+	for enemy in _enemies.get_children():
+		if not enemy.is_queued_for_deletion():
+			alive += 1
+	if _experiment_settings.strategy == ShooterExperimentSettings.SpawnStrategy.RANDOM:
+		_spawn_status.text = "随机无限  ·  场上 %d / %d" % [alive, max_enemies]
+	elif _fixed_batch_started:
+		_spawn_status.text = "固定批次  ·  场上 %d 只" % alive
+	else:
+		_spawn_status.text = "固定批次  ·  待生成"
 
 
 func _resume() -> void:
@@ -147,6 +256,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _try_spawn() -> void:
 	if _finished:
 		return
+	if pigment_experiment and _experiment_settings.strategy == ShooterExperimentSettings.SpawnStrategy.FIXED:
+		return
 	_spawn_timer.start(spawn_interval)
 	if _enemies.get_child_count() >= max_enemies:
 		return
@@ -155,7 +266,8 @@ func _try_spawn() -> void:
 	query.shape = _spawn_shape
 	query.collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER | ShooterArena.ENEMY
 	var space := _arena.get_world_2d().direct_space_state
-	for point in ShooterArena.SPAWN_POINTS:
+	var points := ShooterArena.EXPERIMENT_SPAWN_POINTS if pigment_experiment else ShooterArena.SPAWN_POINTS
+	for point in points:
 		if point.distance_squared_to(_player.global_position) < spawn_safe_distance * spawn_safe_distance:
 			continue
 		query.transform = Transform2D(0.0, point)
@@ -182,10 +294,11 @@ func _spawn_enemy(at: Vector2, use_ranged: bool, hue: ShooterColor.Hue) -> Shoot
 	enemy.combat_color = hue
 	enemy.pigment_experiment = pigment_experiment
 	if pigment_experiment:
-		enemy.configure_pigment_stats()
+		enemy.apply_experiment_stats(_experiment_settings)
 	enemy.projectile_requested.connect(_spawn_projectile)
 	enemy.died.connect(_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
+	_update_spawn_status()
 	return enemy
 
 
@@ -196,7 +309,7 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 	if pigment_experiment:
 		if enemy.combat_color in ShooterColor.PIGMENTS:
 			_add_pigment_pickup(enemy.global_position, enemy.combat_color,
-				ENEMY_PIGMENT, ShooterPickup.Kind.PIGMENT, _tuning.heal_amount)
+				ENEMY_PIGMENT, ShooterPickup.Kind.PIGMENT, _experiment_settings.heal_amount)
 	elif _loot_rng.randi_range(1, 100) <= _tuning.drop_chance:
 		var pickup := ShooterPickup.new()
 		pickup.position = _pickups.to_local(enemy.global_position)
@@ -210,6 +323,7 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 			pickup.coins_collected.connect(_collect_coins)
 		_pickups.add_child(pickup)
 	enemy.queue_free()
+	_update_spawn_status.call_deferred()
 
 
 func _add_pigment_pickup(

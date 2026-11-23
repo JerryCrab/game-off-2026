@@ -1,0 +1,305 @@
+extends SceneTree
+
+const SCENE := preload("res://scenes/pigment_experiment.tscn")
+const RED := ShooterColor.Hue.RED
+const GREEN := ShooterColor.Hue.GREEN
+const BLUE := ShooterColor.Hue.BLUE
+const BLACK := ShooterColor.Hue.BLACK
+const WHITE := ShooterColor.Hue.WHITE
+
+var _round: Node2D
+var _player: ShooterPlayer
+var _enemies: Node2D
+var _projectiles: Node2D
+var _pickups: Node2D
+var _timer: Timer
+var _menu: ShooterExperimentMenu
+var _tabs: TabContainer
+var _checks := 0
+var _failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	create_timer(45.0).timeout.connect(func() -> void: quit(1))
+	if change_scene_to_packed(SCENE) != OK:
+		quit(1)
+		return
+	await scene_changed
+	_bind()
+	_check_map()
+	await _test_fixed_batch_and_parameters()
+	await _test_live_restart()
+	await _test_random_and_reset()
+	print("Experiment smoke checks: %d total, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _bind() -> void:
+	_round = current_scene as Node2D
+	_player = _round.get_node("World/Player")
+	_enemies = _round.get_node("World/Enemies")
+	_projectiles = _round.get_node("World/Projectiles")
+	_pickups = _round.get_node("World/Pickups")
+	_timer = _round.get_node("World/SpawnTimer")
+	_menu = _round.get_node("HUD/ExperimentMenu")
+	_tabs = _menu.find_child("Tabs", true, false) as TabContainer
+
+
+func _check_map() -> void:
+	var samples: Node2D = _round.get_node("World/WeaponSamples")
+	_check(samples.get_child_count() == 5 and _pickups.get_child_count() == 6,
+		"Weapon zone has all five samples and supply zone has two barrels of each color")
+	var counts := [0, 0, 0, 0]
+	for node in _pickups.get_children():
+		var barrel := node as ShooterPickup
+		counts[barrel.pigment_color] += 1
+	_check(counts == [0, 2, 2, 2], "All three barrel colors are represented")
+	for point in ShooterArena.EXPERIMENT_SPAWN_POINTS:
+		var legal := ShooterArena.FIELD.grow(-ShooterArena.BODY_RADIUS).has_point(point)
+		for obstacle in ShooterArena.OBSTACLES:
+			legal = legal and not obstacle.grow(ShooterArena.BODY_RADIUS).has_point(point)
+		for zone: Rect2 in ShooterArena.EXPERIMENT_ZONES:
+			legal = legal and not zone.grow(50.0).has_point(point)
+		_check(legal and point.distance_to(_player.position) >= 240.0,
+			"Spawn point %s avoids obstacles, supply zones and the player start" % point)
+
+
+func _test_fixed_batch_and_parameters() -> void:
+	_round.call("_try_spawn")
+	_round.call("_spawn_projectile", Vector2(500, 160), Vector2.RIGHT, false, 8, RED)
+	await _key(KEY_ESCAPE)
+	_check(paused and _menu.visible and _tabs.get_tab_count() == 2, "Escape opens two paused tabs")
+	_set_option("Strategy", 1)
+	_set_counts(12, 12, 0, 0, 0)
+	_press("QueueBatch")
+	_press("Continue")
+	_check(paused and _enemies.get_child_count() == 1
+		and _player.experiment_settings.strategy == ShooterExperimentSettings.SpawnStrategy.RANDOM,
+		"An oversized batch leaves current settings and enemies intact")
+
+	_set_counts(2, 1, 0, 0, 1)
+	_tabs.current_tab = 1
+	var speed_input := _spin("Speed0").get_line_edit()
+	speed_input.grab_focus()
+	speed_input.edit()
+	await _ticks(2)
+	speed_input.text = "180"
+	_spin("Damage0").value = 14
+	_spin("Health0").value = 50
+	_spin("Interval0").value = 0.5
+	_spin("Weapon0").value = 16
+	_spin("PlayerSpeed").value = 280
+	_tabs.current_tab = 0
+	await _ticks(2)
+	_check(_spin("Count1").value == 2.0 and _spin("Count4").value == 1.0,
+		"Changing tabs preserves drafted counts")
+	_press("QueueBatch")
+	_press("Continue")
+	var first := _snapshot()
+	var expected := [
+		[RED, ShooterEnemy.Kind.MELEE], [RED, ShooterEnemy.Kind.RANGED],
+		[GREEN, ShooterEnemy.Kind.MELEE], [BLACK, ShooterEnemy.Kind.MELEE],
+	]
+	var types: Array = []
+	for enemy: ShooterEnemy in _enemies.get_children():
+		types.append([enemy.combat_color, enemy.kind])
+	_check(not paused and _timer.is_stopped() and types == expected,
+		"The fixed batch has the exact hues and deterministic type distribution")
+	_check(_player.move_speed == 280.0 and _projectiles.get_child_count() == 0
+		and _pickups.get_child_count() == 6, "Parameters apply and clean-up leaves no old shots or loot")
+	_freeze_enemies()
+	await _ticks(260)
+	_check(_snapshot() == first and _timer.is_stopped(),
+		"No extra enemies spawn after multiple random intervals")
+
+	await _key(KEY_ESCAPE)
+	_player.position = ShooterArena.EXPERIMENT_SPAWN_POINTS[0]
+	_press("QueueBatch")
+	_press("Continue")
+	_check(paused and _snapshot() == first, "A blocked spawn point preserves the current batch")
+	_player.position = Vector2(512, 354)
+	_press("QueueBatch")
+	_press("Continue")
+	_check(_snapshot() == first, "Repeating a valid batch uses the same spawn positions and types")
+	_freeze_enemies()
+
+	var melee := _enemies.get_child(2) as ShooterEnemy
+	_check(melee.move_speed == 180.0 and melee.attack_damage == 14
+		and melee.max_health == 50 and melee.attack_interval == 0.5,
+		"Melee values match the actual absolute entries from both tabs")
+	_player.position = Vector2(465, 360)
+	melee.position = Vector2(420, 360)
+	melee.call("_chase")
+	_check(is_equal_approx(melee.velocity.length(), 180.0), "Actual chasing runs at 180 px/s")
+	var player_health := _player.health
+	melee.call("_attack")
+	_check(_player.health == player_health - 14.0, "A neutral hit actually deals fourteen damage")
+	_player.combat_color = RED
+	var melee_health := melee.health
+	var aim := InputEventMouseMotion.new()
+	aim.position = melee.position
+	aim.global_position = aim.position
+	root.push_input(aim, true)
+	Input.action_press("shoot")
+	await _ticks(2)
+	Input.action_release("shoot")
+	_check(melee.health == melee_health - 32.0, "Sixteen knife damage is doubled by favorable red")
+	await _ticks(18)
+	_player.position = Vector2(465, 360)
+	_player.combat_color = BLUE
+	Input.action_press("shoot")
+	await _ticks(2)
+	Input.action_release("shoot")
+	_check(melee.health == melee_health - 40.0, "The same green enemy takes eight from inverse blue")
+	_player.position = Vector2(465, 360)
+	_player.combat_color = GREEN
+	_player.call("_set_pigment", GREEN, 4.0)
+	player_health = _player.health
+	melee.call("_attack")
+	_check(_player.health == player_health - 10.0 and _player.combat_color == WHITE
+		and _player.pigment_amount(GREEN) == 0.0,
+		"The same enemy's fourteen damage empties four matching pigment and deals ten health damage")
+
+
+func _test_live_restart() -> void:
+	await _key(KEY_ESCAPE)
+	_set_counts(0, 0, 0, 0, 0)
+	_press("QueueBatch")
+	_press("Continue")
+	_check(_enemies.get_child_count() == 0 and _timer.is_stopped(), "Zero counts produce a quiet arena")
+
+	_player.take_damage(12)
+	_player.call("_set_pigment", RED, 30.0)
+	var sample: ShooterWeaponPickup = _round.get_node("World/WeaponSamples/Shotgun")
+	_player.position = sample.global_position
+	await _key(KEY_E)
+	_pickups.get_child(0).queue_free()
+	_round.call("_spawn_projectile", Vector2(450, 260), Vector2.RIGHT, true, 10, WHITE)
+	await _key(KEY_ESCAPE)
+	_check(_player.health > 0 and _player.weapon.kind == ShooterWeapon.Kind.SHOTGUN,
+		"Restart is tested from a live round with a swapped weapon")
+	_set_counts(2, 1, 0, 0, 1)
+	_tabs.current_tab = 1
+	var speed := _spin("PlayerSpeed").get_line_edit()
+	speed.grab_focus()
+	speed.edit()
+	await _ticks(2)
+	speed.text = "300"
+	_press("Restart")
+	await scene_changed
+	_bind()
+	_check(not paused and not _menu.visible and _player.health == 100.0 and _player.combat_color == WHITE
+		and _player.pigment_amount(RED) == 100.0 and _player.move_speed == 300.0
+		and _player.weapon.kind == ShooterWeapon.Kind.KNIFE,
+		"Living restart applies unsubmitted values and resets combat state")
+	sample = _round.get_node("World/WeaponSamples/Shotgun")
+	_check(_pickups.get_child_count() == 6 and _projectiles.get_child_count() == 0
+		and _enemies.get_child_count() == 4 and _timer.is_stopped()
+		and sample.weapon.kind == ShooterWeapon.Kind.SHOTGUN,
+		"Fixed restart restores samples and barrels, clears shots, and starts exactly one batch")
+
+
+func _test_random_and_reset() -> void:
+	await _key(KEY_ESCAPE)
+	_set_option("Strategy", 0)
+	_set_option("EnemyType", 2)
+	_spin("SpawnInterval").value = 0.10
+	_spin("SpawnLimit").value = 2
+	_press("Continue")
+	_check(not paused and _enemies.get_child_count() == 0 and not _timer.is_stopped(),
+		"Returning to random discards the fixed encounter and starts its timer")
+	await _ticks(32)
+	var correct_enemies := _enemies.get_child_count() == 2
+	for enemy: ShooterEnemy in _enemies.get_children():
+		correct_enemies = (correct_enemies and enemy.kind == ShooterEnemy.Kind.RANGED
+			and enemy.combat_color in ShooterColor.PIGMENTS)
+	_check(correct_enemies, "Random ranged mode respects type and the selected cap")
+
+	await _key(KEY_ESCAPE)
+	_set_option("EnemyType", 1)
+	_spin("SpawnLimit").value = 1
+	_press("Restart")
+	await scene_changed
+	_bind()
+	_check(_enemies.get_child_count() == 0 and _timer.time_left > 1.0,
+		"Random restart begins the original first-spawn delay")
+	var rng: RandomNumberGenerator = _round.get("_rng")
+	rng.seed = 14
+	var saw_black := false
+	for _attempt in range(20):
+		_round.call("_try_spawn")
+		_timer.stop()
+		var enemy := _enemies.get_child(0) as ShooterEnemy
+		saw_black = saw_black or (enemy.combat_color == BLACK and enemy.kind == ShooterEnemy.Kind.MELEE)
+		enemy.queue_free()
+		await _ticks(2)
+	_check(saw_black, "Black melee enemies are in the random melee pool")
+
+	await _key(KEY_ESCAPE)
+	_press("Reset")
+	_check(_spin("PlayerSpeed").value == 260.0 and _spin("Speed0").value == 158.0
+		and _spin("Weapon0").value == 10.0 and _spin("SpawnInterval").value == 2.0
+		and _spin("SpawnLimit").value == 8.0 and _spin("Count4").value == 0.0,
+		"Restore defaults repopulates both tabs")
+	_press("Continue")
+	_check(_player.move_speed == 260.0 and _player.experiment_settings.weapon_damage[0] == 10,
+		"Continuing applies the restored defaults")
+
+
+func _snapshot() -> Array:
+	var result: Array = []
+	for enemy: ShooterEnemy in _enemies.get_children():
+		result.append([enemy.position, enemy.combat_color, enemy.kind])
+	return result
+
+
+func _freeze_enemies() -> void:
+	for enemy in _enemies.get_children():
+		enemy.set_physics_process(false)
+
+
+func _set_counts(red: int, green: int, blue: int, white: int, black: int) -> void:
+	for hue in range(5):
+		_spin("Count%d" % hue).value = [white, red, green, blue, black][hue]
+
+
+func _set_option(id: String, index: int) -> void:
+	var option := _menu.find_child(id, true, false) as OptionButton
+	option.select(index)
+	option.item_selected.emit(index)
+
+
+func _spin(id: String) -> SpinBox:
+	return _menu.find_child(id, true, false) as SpinBox
+
+
+func _press(id: String) -> void:
+	var button := _menu.find_child(id, true, false) as Button
+	button.pressed.emit()
+
+
+func _key(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _ticks(1)
+
+
+func _ticks(count: int) -> void:
+	for _frame in range(count):
+		await physics_frame
+		await process_frame
+
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		push_error("FAILED: " + description)

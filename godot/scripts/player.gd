@@ -20,6 +20,7 @@ const COLOR_SWITCH_INTERVAL := 0.5
 @export_range(32.0, 160.0) var melee_range := 76.0
 
 var tuning := ShooterTuning.new()
+var experiment_settings: ShooterExperimentSettings
 var arena: ShooterArena
 var weapon := DEFAULT_WEAPON
 var nearby_weapon: ShooterWeaponPickup
@@ -130,13 +131,12 @@ func _update_weapon_attack(delta: float, shooting: bool) -> void:
 
 func _fire_weapon() -> void:
 	var attack_color := combat_color
+	var damage := experiment_settings.weapon_damage[weapon.kind]
 	if attack_color in ShooterColor.PIGMENTS:
 		_set_pigment(attack_color, pigment_amount(attack_color) - weapon.pigment_cost)
 	if weapon.projectile_count == 0:
-		var damage := ShooterTuning.scaled_stat(weapon.damage, tuning.player_melee_damage)
 		_swing(damage, attack_color, weapon.reach, deg_to_rad(weapon.sweep_degrees) * 0.5, weapon)
 	else:
-		var damage := ShooterTuning.scaled_stat(weapon.damage, tuning.player_shot_damage)
 		var half_spread := deg_to_rad(weapon.spread_degrees) * 0.5
 		if weapon.kind == ShooterWeapon.Kind.AUTOMATIC:
 			var spread := half_spread * clampf(_automatic_fire_time / weapon.spread_ramp_time, 0.0, 1.0)

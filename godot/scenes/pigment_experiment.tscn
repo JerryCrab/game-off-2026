@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/main.tscn" id="1_arena"]
 [ext_resource type="Script" path="res://scripts/weapon_pickup.gd" id="2_pickup"]
@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://resources/weapons/pistol.tres" id="5_pistol"]
 [ext_resource type="Resource" path="res://resources/weapons/automatic.tres" id="6_auto"]
 [ext_resource type="Resource" path="res://resources/weapons/shotgun.tres" id="7_shotgun"]
+[ext_resource type="Script" path="res://scripts/experiment_menu.gd" id="8_menu"]
 
 [node name="PigmentExperiment" instance=ExtResource("1_arena")]
 pigment_experiment = true
@@ -37,3 +38,22 @@ weapon = ExtResource("6_auto")
 position = Vector2(144, 0)
 script = ExtResource("2_pickup")
 weapon = ExtResource("7_shotgun")
+
+[node name="SpawnStatus" type="Label" parent="HUD" index="1"]
+offset_left = 24.0
+offset_top = 49.0
+offset_right = 450.0
+offset_bottom = 70.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.69, 0.79, 0.82, 1)
+theme_override_font_sizes/font_size = 14
+
+[node name="ExperimentMenu" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.035, 0.056, 0.07, 0.82)
+script = ExtResource("8_menu")

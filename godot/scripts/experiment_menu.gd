@@ -2,12 +2,15 @@ class_name ShooterExperimentMenu
 extends ColorRect
 
 signal apply_requested(restart: bool)
+signal clear_enemies_requested
+signal clear_drops_requested
+signal refill_requested
 
 const PROFILE_LABELS := {
 	ShooterExperimentSettings.Profile.COLOR_MELEE: "彩色近战",
 	ShooterExperimentSettings.Profile.COLOR_RANGED: "彩色远程",
-	ShooterExperimentSettings.Profile.WHITE_MELEE: "白色近战",
-	ShooterExperimentSettings.Profile.BLACK_MELEE: "黑色近战",
+	ShooterExperimentSettings.Profile.WHITE: "白色",
+	ShooterExperimentSettings.Profile.BLACK: "黑色",
 }
 
 var _strategy: OptionButton
@@ -18,7 +21,9 @@ var _player_speed: SpinBox
 var _heal: SpinBox
 var _continue: Button
 var _message: Label
-var _count_inputs: Dictionary[ShooterColor.Hue, SpinBox]
+var _batch_total: Label
+var _count_inputs: Dictionary[ShooterColor.Hue, Array]
+var _loading_counts := false
 var _weapon_inputs: Dictionary[ShooterWeapon.Kind, SpinBox]
 var _enemy_inputs: Dictionary[ShooterExperimentSettings.Profile, Array]
 var batch_queued := false
@@ -67,28 +72,65 @@ func _ready() -> void:
 
 func _build_spawn_page(tabs: TabContainer) -> void:
 	var page := _page(tabs, "怪物生成")
-	var options := _grid(page, 2, 340.0)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 340.0
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 8)
+	page.add_child(left)
+	var options := GridContainer.new()
+	options.columns = 2
+	options.add_theme_constant_override("v_separation", 7)
+	left.add_child(options)
 	_label(options, "生成模式")
 	_strategy = _option(options, "Strategy", ["随机无限", "固定批次"])
 	_strategy.item_selected.connect(_on_strategy_changed)
-	_label(options, "敌人类型")
+	_label(options, "随机敌人类型")
 	_mode = _option(options, "EnemyType", ["混合", "仅近战", "仅远程"])
 	_interval = _named_number(options, "SpawnInterval", "随机刷新间隔（秒）", 0.1, 30.0, 0.05)
 	_limit = _named_number(options, "SpawnLimit", "随机场上上限", 1, 24)
+	_button(left, "ClearEnemies", "清除场上所有怪物").pressed.connect(clear_enemies_requested.emit)
+	_button(left, "ClearDrops", "清除掉落物").pressed.connect(clear_drops_requested.emit)
+	_button(left, "RefillPigment", "补充燃料").pressed.connect(refill_requested.emit)
 
 	var fixed := VBoxContainer.new()
 	fixed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(fixed)
-	_label(fixed, "固定批次 · 最多 %d 只" % ShooterArena.EXPERIMENT_SPAWN_POINTS.size())
+	_batch_total = _label(fixed, "")
 	var counts := GridContainer.new()
-	counts.columns = 2
+	counts.columns = 3
 	counts.add_theme_constant_override("h_separation", 12)
 	counts.add_theme_constant_override("v_separation", 5)
 	fixed.add_child(counts)
+	for title in ["颜色", "近战", "远程"]:
+		_label(counts, title).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var capacity := ShooterArena.FIXED_SPAWN_POINTS.size()
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
-		_count_inputs[hue] = _named_number(counts, "Count%d" % hue, ShooterColor.LABELS[hue],
-			0, ShooterArena.EXPERIMENT_SPAWN_POINTS.size())
+		var color := ShooterColor.LABELS[hue]
+		_label(counts, color)
+		var melee := _number(counts, "MeleeCount%d" % hue, 0, capacity)
+		var ranged := _number(counts, "RangedCount%d" % hue, 0, capacity)
+		melee.update_on_text_changed = true
+		ranged.update_on_text_changed = true
+		melee.get_line_edit().accessibility_name = color + "色近战数量"
+		ranged.get_line_edit().accessibility_name = color + "色远程数量"
+		melee.value_changed.connect(_update_batch_limits)
+		ranged.value_changed.connect(_update_batch_limits)
+		_count_inputs[hue] = [melee, ranged]
 	_button(fixed, "QueueBatch", "生成一批").pressed.connect(_queue_batch)
+
+
+func _update_batch_limits(_value := 0.0) -> void:
+	if _loading_counts:
+		return
+	var total := 0
+	for pair in _count_inputs.values():
+		total += int(pair[0].value) + int(pair[1].value)
+	var capacity := ShooterArena.FIXED_SPAWN_POINTS.size()
+	var remaining := maxi(0, capacity - total)
+	for pair in _count_inputs.values():
+		for spin: SpinBox in pair:
+			spin.max_value = spin.value + remaining
+	_batch_total.text = "固定批次  %d / %d 只" % [total, capacity]
 
 
 func _build_parameter_page(tabs: TabContainer) -> void:
@@ -202,7 +244,9 @@ func read_settings() -> ShooterExperimentSettings:
 	settings.player_speed = _read_number(_player_speed)
 	settings.heal_amount = int(_read_number(_heal))
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
-		settings.count_by_hue[hue] = int(_read_number(_count_inputs[hue]))
+		var inputs := _count_inputs[hue]
+		settings.melee_count_by_hue[hue] = int(_read_number(inputs[0]))
+		settings.ranged_count_by_hue[hue] = int(_read_number(inputs[1]))
 	for profile: ShooterExperimentSettings.Profile in _enemy_inputs:
 		var inputs := _enemy_inputs[profile]
 		settings.enemy_stats[profile] = ShooterExperimentSettings.EnemyStats.new(
@@ -221,8 +265,15 @@ func _load(settings: ShooterExperimentSettings) -> void:
 	_limit.value = settings.max_enemies
 	_player_speed.value = settings.player_speed
 	_heal.value = settings.heal_amount
+	_loading_counts = true
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
-		_count_inputs[hue].value = settings.count_by_hue[hue]
+		var inputs := _count_inputs[hue]
+		inputs[0].max_value = ShooterArena.FIXED_SPAWN_POINTS.size()
+		inputs[1].max_value = ShooterArena.FIXED_SPAWN_POINTS.size()
+		inputs[0].value = settings.melee_count_by_hue[hue]
+		inputs[1].value = settings.ranged_count_by_hue[hue]
+	_loading_counts = false
+	_update_batch_limits()
 	for profile: ShooterExperimentSettings.Profile in _enemy_inputs:
 		var inputs := _enemy_inputs[profile]
 		var stats := settings.enemy_stats[profile]

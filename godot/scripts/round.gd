@@ -75,6 +75,9 @@ func _setup_pigment_experiment() -> void:
 	_player.pigment_experiment = true
 	_apply_experiment_parameters()
 	_experiment_menu.apply_requested.connect(_apply_experiment_menu)
+	_experiment_menu.clear_enemies_requested.connect(_clear_enemies_from_menu)
+	_experiment_menu.clear_drops_requested.connect(_clear_drops_from_menu)
+	_experiment_menu.refill_requested.connect(_refill_from_menu)
 	_player.process_physics_priority = -10
 	_player.weapon_context_changed.connect(_update_weapon_hud)
 	_player.weapon_projectile_requested.connect(_spawn_weapon_projectile)
@@ -134,9 +137,9 @@ func _apply_experiment_menu(restart: bool) -> void:
 	var settings := _experiment_menu.read_settings()
 	var fixed := settings.strategy == ShooterExperimentSettings.SpawnStrategy.FIXED
 	var queue_batch := _experiment_menu.batch_queued and fixed
-	if fixed and settings.batch_size() > ShooterArena.EXPERIMENT_SPAWN_POINTS.size():
+	if fixed and settings.batch_size() > ShooterArena.FIXED_SPAWN_POINTS.size():
 		_experiment_menu.show_message("共 %d 只，固定出生点最多 %d 个。请减少数量。" % [
-			settings.batch_size(), ShooterArena.EXPERIMENT_SPAWN_POINTS.size(),
+			settings.batch_size(), ShooterArena.FIXED_SPAWN_POINTS.size(),
 		])
 		return
 	if queue_batch and not restart and not _fixed_points_clear(settings.batch_size()):
@@ -182,23 +185,19 @@ func _apply_experiment_parameters() -> void:
 func _fixed_points_clear(count: int) -> bool:
 	var clearance := 2.0 * ShooterArena.BODY_RADIUS + 1.0
 	for index in range(count):
-		if _player.global_position.distance_squared_to(ShooterArena.EXPERIMENT_SPAWN_POINTS[index]) < clearance * clearance:
+		if _player.global_position.distance_squared_to(ShooterArena.FIXED_SPAWN_POINTS[index]) < clearance * clearance:
 			return false
 	return true
 
 
 func _spawn_fixed_batch() -> void:
 	var point_index := 0
-	var color_index := 0
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
-		for _copy in range(_experiment_settings.count_by_hue[hue]):
-			var ranged := false
-			if hue in ShooterColor.PIGMENTS:
-				ranged = spawn_mode == ShooterTuning.SpawnMode.RANGED_ONLY or (
-					spawn_mode == ShooterTuning.SpawnMode.MIXED and color_index % 2 == 1
-				)
-				color_index += 1
-			_spawn_enemy(ShooterArena.EXPERIMENT_SPAWN_POINTS[point_index], ranged, hue)
+		for _copy in range(_experiment_settings.melee_count_by_hue[hue]):
+			_spawn_enemy(ShooterArena.FIXED_SPAWN_POINTS[point_index], false, hue)
+			point_index += 1
+		for _copy in range(_experiment_settings.ranged_count_by_hue[hue]):
+			_spawn_enemy(ShooterArena.FIXED_SPAWN_POINTS[point_index], true, hue)
 			point_index += 1
 	_fixed_batch_started = true
 
@@ -212,6 +211,26 @@ func _clear_encounter() -> void:
 		if not projectile.from_player:
 			_projectiles.remove_child(projectile)
 			projectile.queue_free()
+
+
+func _clear_enemies_from_menu() -> void:
+	_clear_encounter()
+	_update_spawn_status()
+	_experiment_menu.show_message("已清除场上怪物和敌弹。")
+
+
+func _clear_drops_from_menu() -> void:
+	for node in _pickups.get_children():
+		var pickup := node as ShooterPickup
+		if pickup.kind != ShooterPickup.Kind.PIGMENT_BARREL:
+			_pickups.remove_child(pickup)
+			pickup.queue_free()
+	_experiment_menu.show_message("已清除掉落物，颜料桶保留。")
+
+
+func _refill_from_menu() -> void:
+	_player.refill_pigments()
+	_experiment_menu.show_message("三色颜料已补满。")
 
 
 func _update_spawn_status() -> void:

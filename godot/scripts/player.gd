@@ -203,6 +203,11 @@ func restore_pigment(hue: ShooterColor.Hue, amount: float) -> bool:
 	return true
 
 
+func refill_pigments() -> void:
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		restore_pigment(hue, PIGMENT_MAX)
+
+
 func resolve_attack_damage(base_damage: int, attack_color: ShooterColor.Hue) -> float:
 	var damage := super.resolve_attack_damage(base_damage, attack_color)
 	if pigment_experiment and attack_color == combat_color and attack_color in ShooterColor.PIGMENTS:

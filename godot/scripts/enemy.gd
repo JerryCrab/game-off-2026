@@ -122,7 +122,15 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, attack_range, angle - PI / 3.0, angle + PI / 3.0,
 				24, color, 2.5, true)
 	var body_color := Color.WHITE if hit_flash > 0.0 else color
-	if kind == Kind.MELEE:
+	if kind == Kind.MELEE and pigment_experiment:
+		var side := Vector2(-facing.y, facing.x)
+		var triangle := PackedVector2Array([
+			facing * 17.0, -facing * 12.0 + side * 13.0, -facing * 12.0 - side * 13.0,
+		])
+		draw_colored_polygon(triangle, body_color)
+		triangle.append(triangle[0])
+		draw_polyline(triangle, Color("#d9e4e8"), 2.0, true)
+	elif kind == Kind.MELEE:
 		var diamond := PackedVector2Array([
 			Vector2(16, 0), Vector2(0, 16), Vector2(-16, 0), Vector2(0, -16),
 		])
@@ -132,6 +140,8 @@ func _draw() -> void:
 			draw_polyline(diamond, Color("#a7adbd"), 2.0, true)
 	else:
 		draw_rect(Rect2(-12, -12, 24, 24), body_color)
+		if combat_color == ShooterColor.Hue.BLACK:
+			draw_rect(Rect2(-12, -12, 24, 24), Color("#a7adbd"), false, 2.0)
 	draw_line(facing * 5.0, facing * 20.0, color.darkened(0.68), 3.0, true)
 	if health < max_health:
 		draw_health_bar()

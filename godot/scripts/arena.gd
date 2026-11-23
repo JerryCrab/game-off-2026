@@ -29,6 +29,14 @@ const EXPERIMENT_SPAWN_POINTS: Array[Vector2] = [
 	Vector2(92, 636), Vector2(936, 636), Vector2(315, 128), Vector2(705, 128),
 	Vector2(130, 267), Vector2(912, 260), Vector2(94, 503), Vector2(934, 503),
 ]
+const FIXED_SPAWN_REGION := Rect2(890, 88, 100, 564)
+const FIXED_SPAWN_POINTS: Array[Vector2] = [
+	Vector2(914, 124), Vector2(966, 124), Vector2(914, 180), Vector2(966, 180),
+	Vector2(914, 236), Vector2(966, 236), Vector2(914, 292), Vector2(966, 292),
+	Vector2(914, 348), Vector2(966, 348), Vector2(914, 404), Vector2(966, 404),
+	Vector2(914, 460), Vector2(966, 460), Vector2(914, 516), Vector2(966, 516),
+	Vector2(914, 572), Vector2(966, 572), Vector2(914, 628), Vector2(966, 628),
+]
 const EXPERIMENT_ZONES := [
 	Rect2(412, 92, 200, 116),
 	Rect2(332, 552, 360, 86),
@@ -84,6 +92,9 @@ func _draw() -> void:
 	if show_experiment_zones:
 		_draw_experiment_zone(EXPERIMENT_ZONES[0], "颜料补给区")
 		_draw_experiment_zone(EXPERIMENT_ZONES[1], "武器区")
+		_draw_experiment_zone(FIXED_SPAWN_REGION, "固定生成区")
+		for point in FIXED_SPAWN_POINTS:
+			draw_circle(point, 4.0, Color("#49636b"), false, 1.0, true)
 	draw_rect(FIELD, Color("#6b8691"), false, 2.0)
 	for box in OBSTACLES:
 		draw_rect(box, Color("#3c515b"))

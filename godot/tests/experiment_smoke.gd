@@ -34,6 +34,7 @@ func _run() -> void:
 	await _test_fixed_batch_and_parameters()
 	await _test_live_restart()
 	await _test_random_and_reset()
+	await _test_batch_cap_and_actions()
 	print("Experiment smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -58,7 +59,7 @@ func _check_map() -> void:
 		var barrel := node as ShooterPickup
 		counts[barrel.pigment_color] += 1
 	_check(counts == [0, 2, 2, 2], "All three barrel colors are represented")
-	for point in ShooterArena.EXPERIMENT_SPAWN_POINTS:
+	for point in ShooterArena.EXPERIMENT_SPAWN_POINTS + ShooterArena.FIXED_SPAWN_POINTS:
 		var legal := ShooterArena.FIELD.grow(-ShooterArena.BODY_RADIUS).has_point(point)
 		for obstacle in ShooterArena.OBSTACLES:
 			legal = legal and not obstacle.grow(ShooterArena.BODY_RADIUS).has_point(point)
@@ -66,6 +67,11 @@ func _check_map() -> void:
 			legal = legal and not zone.grow(50.0).has_point(point)
 		_check(legal and point.distance_to(_player.position) >= 240.0,
 			"Spawn point %s avoids obstacles, supply zones and the player start" % point)
+	var right_side_only := true
+	for point in ShooterArena.FIXED_SPAWN_POINTS:
+		right_side_only = right_side_only and ShooterArena.FIXED_SPAWN_REGION.has_point(point)
+	_check(ShooterArena.FIXED_SPAWN_POINTS.size() == 20 and right_side_only,
+		"Exactly twenty fixed spawn points sit inside the single right-hand zone")
 
 
 func _test_fixed_batch_and_parameters() -> void:
@@ -75,13 +81,11 @@ func _test_fixed_batch_and_parameters() -> void:
 	_check(paused and _menu.visible and _tabs.get_tab_count() == 2, "Escape opens two paused tabs")
 	_set_option("Strategy", 1)
 	_set_counts(12, 12, 0, 0, 0)
-	_press("QueueBatch")
-	_press("Continue")
-	_check(paused and _enemies.get_child_count() == 1
-		and _player.experiment_settings.strategy == ShooterExperimentSettings.SpawnStrategy.RANDOM,
-		"An oversized batch leaves current settings and enemies intact")
+	_check(_spin("MeleeCount2").value == 8 and _menu.read_settings().batch_size() == 20,
+		"The field caps an excessive increment immediately")
 
-	_set_counts(2, 1, 0, 0, 1)
+	_set_counts(1, 1, 0, 0, 1)
+	_spin("RangedCount1").value = 1
 	_tabs.current_tab = 1
 	var speed_input := _spin("Speed0").get_line_edit()
 	speed_input.grab_focus()
@@ -95,7 +99,8 @@ func _test_fixed_batch_and_parameters() -> void:
 	_spin("PlayerSpeed").value = 280
 	_tabs.current_tab = 0
 	await _ticks(2)
-	_check(_spin("Count1").value == 2.0 and _spin("Count4").value == 1.0,
+	_check(_spin("MeleeCount1").value == 1.0 and _spin("RangedCount1").value == 1.0
+		and _spin("MeleeCount4").value == 1.0,
 		"Changing tabs preserves drafted counts")
 	_press("QueueBatch")
 	_press("Continue")
@@ -117,7 +122,7 @@ func _test_fixed_batch_and_parameters() -> void:
 		"No extra enemies spawn after multiple random intervals")
 
 	await _key(KEY_ESCAPE)
-	_player.position = ShooterArena.EXPERIMENT_SPAWN_POINTS[0]
+	_player.position = ShooterArena.FIXED_SPAWN_POINTS[0]
 	_press("QueueBatch")
 	_press("Continue")
 	_check(paused and _snapshot() == first, "A blocked spawn point preserves the current batch")
@@ -182,7 +187,8 @@ func _test_live_restart() -> void:
 	await _key(KEY_ESCAPE)
 	_check(_player.health > 0 and _player.weapon.kind == ShooterWeapon.Kind.SHOTGUN,
 		"Restart is tested from a live round with a swapped weapon")
-	_set_counts(2, 1, 0, 0, 1)
+	_set_counts(1, 1, 0, 0, 1)
+	_spin("RangedCount1").value = 1
 	_tabs.current_tab = 1
 	var speed := _spin("PlayerSpeed").get_line_edit()
 	speed.grab_focus()
@@ -243,7 +249,8 @@ func _test_random_and_reset() -> void:
 	_press("Reset")
 	_check(_spin("PlayerSpeed").value == 260.0 and _spin("Speed0").value == 158.0
 		and _spin("Weapon0").value == 10.0 and _spin("SpawnInterval").value == 2.0
-		and _spin("SpawnLimit").value == 8.0 and _spin("Count4").value == 0.0,
+		and _spin("SpawnLimit").value == 8.0 and _spin("MeleeCount4").value == 0.0
+		and _spin("RangedCount4").value == 0.0,
 		"Restore defaults repopulates both tabs")
 	_press("Continue")
 	_check(_player.move_speed == 260.0 and _player.experiment_settings.weapon_damage[0] == 10,
@@ -257,6 +264,61 @@ func _snapshot() -> Array:
 	return result
 
 
+func _test_batch_cap_and_actions() -> void:
+	await _key(KEY_ESCAPE)
+	_tabs.current_tab = 0
+	_set_option("Strategy", 1)
+	_set_counts(10, 0, 0, 0, 0)
+	_spin("RangedCount4").value = 10
+	var white_ranged := _spin("RangedCount0")
+	white_ranged.get_line_edit().grab_focus()
+	white_ranged.get_line_edit().edit()
+	await _ticks(2)
+	white_ranged.get_line_edit().text = "4"
+	white_ranged.get_line_edit().text_changed.emit("4")
+	await _ticks(2)
+	_check(white_ranged.max_value == 0 and white_ranged.value == 0,
+		"Typing into any field cannot exceed the shared limit")
+	_spin("MeleeCount1").value = 9
+	white_ranged.get_line_edit().text = "4"
+	white_ranged.get_line_edit().text_changed.emit("4")
+	await _ticks(2)
+	_check(white_ranged.value == 1 and _menu.read_settings().batch_size() == 20,
+		"Reducing one count restores capacity in every other field")
+	_press("QueueBatch")
+	_press("Continue")
+	_check(_enemies.get_child_count() == 20 and _timer.is_stopped(),
+		"A full batch uses twenty slots independently of the random cap")
+	var black_ranged := _enemies.get_child(-1) as ShooterEnemy
+	_check(black_ranged.kind == ShooterEnemy.Kind.RANGED and black_ranged.combat_color == BLACK
+		and black_ranged.max_health == 60, "Black ranged uses ranged behavior and the black stat profile")
+	_freeze_enemies()
+	var victim := _enemies.get_child(0) as ShooterEnemy
+	victim.take_damage(victim.health)
+	await _ticks(2)
+	_round.call("_spawn_projectile", Vector2(735, 360), Vector2.DOWN, false, 8, RED)
+	_round.call("_spawn_projectile", Vector2(450, 390), Vector2.RIGHT, true, 8, RED)
+	_player.combat_color = RED
+	_player.call("_set_pigment", RED, 5.0)
+	_player.call("_set_pigment", GREEN, 20.0)
+	_player.take_damage(30.0)
+	await _key(KEY_ESCAPE)
+	_check(_pickups.get_child_count() == 7, "The arena contains existing loot before clearing")
+	_press("ClearEnemies")
+	_check(paused and _enemies.get_child_count() == 0 and _projectiles.get_child_count() == 1
+		and _pickups.get_child_count() == 7, "Clear enemies removes hostile shots and creates no loot")
+	_press("ClearDrops")
+	_check(_pickups.get_child_count() == 6, "Clear loot preserves all six supply barrels")
+	_press("RefillPigment")
+	_check(_player.pigment_amount(RED) == 100.0 and _player.pigment_amount(GREEN) == 100.0
+		and _player.pigment_amount(BLUE) == 100.0 and _player.health == 70.0
+		and _player.combat_color == RED, "Refill restores pigment without healing or recoloring")
+	_check(_menu.read_settings().batch_size() == 20, "Debug actions preserve menu drafts")
+	_press("Continue")
+	_check(_enemies.get_child_count() == 0 and _timer.is_stopped(),
+		"Continuing after clearing a fixed batch does not respawn it")
+
+
 func _freeze_enemies() -> void:
 	for enemy in _enemies.get_children():
 		enemy.set_physics_process(false)
@@ -264,7 +326,10 @@ func _freeze_enemies() -> void:
 
 func _set_counts(red: int, green: int, blue: int, white: int, black: int) -> void:
 	for hue in range(5):
-		_spin("Count%d" % hue).value = [white, red, green, blue, black][hue]
+		_spin("MeleeCount%d" % hue).value = 0
+		_spin("RangedCount%d" % hue).value = 0
+	for hue in range(5):
+		_spin("MeleeCount%d" % hue).value = [white, red, green, blue, black][hue]
 
 
 func _set_option(id: String, index: int) -> void:

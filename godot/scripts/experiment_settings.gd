@@ -38,10 +38,10 @@ var ranged_count_by_hue: Array[int] = [0, 1, 0, 1, 0]
 var player_speed := 260.0
 var heal_amount := 25
 var enemy_stats: Dictionary[Profile, EnemyStats] = {
-	Profile.COLOR_MELEE: EnemyStats.new(158.0, 40, 10, 1.2),
-	Profile.COLOR_RANGED: EnemyStats.new(122.0, 30, 8, 1.5),
-	Profile.WHITE: EnemyStats.new(158.0, 40, 8, 1.2),
-	Profile.BLACK: EnemyStats.new(158.0, 60, 12, 1.2),
+	Profile.COLOR_MELEE: EnemyStats.new(160.0, 40, 10, 1.2),
+	Profile.COLOR_RANGED: EnemyStats.new(80.0, 30, 8, 1.5),
+	Profile.WHITE: EnemyStats.new(80.0, 40, 8, 1.2),
+	Profile.BLACK: EnemyStats.new(80.0, 60, 12, 1.2),
 }
 var weapon_damage: Dictionary[ShooterWeapon.Kind, int]
 

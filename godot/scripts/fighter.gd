@@ -1,7 +1,7 @@
 class_name ShooterFighter
 extends CharacterBody2D
 
-signal health_changed(current: int, maximum: int)
+signal health_changed(current: float, maximum: int)
 signal died
 signal color_changed(hue: ShooterColor.Hue)
 signal projectile_requested(
@@ -15,7 +15,8 @@ const IMMUNE_FLASH_TIME := 0.32
 @export_range(1, 1000, 1) var max_health := 100
 @export_range(1.0, 1000.0) var move_speed := 200.0
 
-var health: int
+var health: float
+var pigment_experiment := false
 var hit_flash := 0.0
 var immune_flash := 0.0
 var facing := Vector2.RIGHT
@@ -38,10 +39,10 @@ func _ready() -> void:
 	add_child(collider)
 
 
-func take_damage(amount: int) -> void:
+func take_damage(amount: float) -> void:
 	if health == 0 or amount <= 0:
 		return
-	health = maxi(0, health - amount)
+	health = maxf(0.0, health - amount)
 	hit_flash = HIT_FLASH_TIME
 	queue_redraw()
 	health_changed.emit(health, max_health)
@@ -54,12 +55,18 @@ func take_damage(amount: int) -> void:
 func receive_attack(base_damage: int, attack_color: ShooterColor.Hue) -> void:
 	if health == 0 or base_damage <= 0:
 		return
-	var amount := ShooterColor.damage(base_damage, attack_color, combat_color)
+	var amount := resolve_attack_damage(base_damage, attack_color)
 	if amount == 0:
 		immune_flash = IMMUNE_FLASH_TIME
 		queue_redraw()
 		return
 	take_damage(amount)
+
+
+func resolve_attack_damage(base_damage: int, attack_color: ShooterColor.Hue) -> float:
+	if pigment_experiment:
+		return ShooterColor.pigment_damage(base_damage, attack_color, combat_color)
+	return ShooterColor.damage(base_damage, attack_color, combat_color)
 
 
 func tick_feedback(delta: float) -> void:
@@ -71,7 +78,7 @@ func tick_feedback(delta: float) -> void:
 func heal(amount: int) -> bool:
 	if health == 0 or health >= max_health or amount <= 0:
 		return false
-	health = mini(max_health, health + amount)
+	health = minf(max_health, health + amount)
 	health_changed.emit(health, max_health)
 	queue_redraw()
 	return true

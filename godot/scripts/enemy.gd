@@ -22,6 +22,23 @@ var _route := PackedVector2Array()
 var _waypoint := 0
 
 
+func configure_pigment_stats() -> void:
+	if kind == Kind.RANGED:
+		max_health = 30
+		attack_damage = 8
+		attack_interval = 1.5
+	else:
+		max_health = 40
+		attack_damage = 10
+		attack_interval = 1.2
+		match combat_color:
+			ShooterColor.Hue.WHITE:
+				attack_damage = 8
+			ShooterColor.Hue.BLACK:
+				max_health = 60
+				attack_damage = 12
+
+
 func _ready() -> void:
 	_base_health = max_health
 	max_health = ShooterTuning.scaled_stat(_base_health, tuning.enemy_health)
@@ -32,7 +49,11 @@ func update_max_health() -> void:
 	var new_max := ShooterTuning.scaled_stat(_base_health, tuning.enemy_health)
 	if new_max == max_health or health == 0:
 		return
-	health = ShooterTuning.scaled_stat(health, float(new_max) / max_health)
+	var health_ratio := float(new_max) / max_health
+	if pigment_experiment:
+		health *= health_ratio
+	else:
+		health = ShooterTuning.scaled_stat(roundi(health), health_ratio)
 	max_health = new_max
 	health_changed.emit(health, max_health)
 	queue_redraw()
@@ -61,6 +82,8 @@ func _physics_process(delta: float) -> void:
 
 func _attack() -> void:
 	_cooldown = attack_interval
+	if pigment_experiment:
+		_cooldown = maxf(0.0, attack_interval - windup_time)
 	var damage := ShooterTuning.scaled_stat(attack_damage, tuning.enemy_damage)
 	if kind == Kind.RANGED:
 		projectile_requested.emit(global_position, facing, false, damage, combat_color)
@@ -107,6 +130,9 @@ func _draw() -> void:
 			Vector2(16, 0), Vector2(0, 16), Vector2(-16, 0), Vector2(0, -16),
 		])
 		draw_colored_polygon(diamond, body_color)
+		if combat_color == ShooterColor.Hue.BLACK:
+			diamond.append(diamond[0])
+			draw_polyline(diamond, Color("#a7adbd"), 2.0, true)
 	else:
 		draw_rect(Rect2(-12, -12, 24, 24), body_color)
 	draw_line(facing * 5.0, facing * 20.0, color.darkened(0.68), 3.0, true)

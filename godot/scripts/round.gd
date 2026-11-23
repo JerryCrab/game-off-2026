@@ -2,6 +2,8 @@ extends Node2D
 
 const MELEE_ENEMY := preload("res://scenes/melee_enemy.tscn")
 const RANGED_ENEMY := preload("res://scenes/ranged_enemy.tscn")
+const ENEMY_PIGMENT := 8
+const BARREL_PIGMENT := 40
 
 static var _tuning := ShooterTuning.new()
 static var _session_spawn_settings: ShooterTuning.SpawnSettings
@@ -11,6 +13,7 @@ static var _session_spawn_settings: ShooterTuning.SpawnSettings
 @export_range(1, 24, 1) var max_enemies := 8
 @export_range(50.0, 500.0) var spawn_safe_distance := 240.0
 @export var spawn_mode := ShooterTuning.SpawnMode.MIXED
+@export var pigment_experiment := false
 
 @onready var _world: Node2D = $World
 @onready var _arena: ShooterArena = $World/Arena
@@ -23,6 +26,7 @@ static var _session_spawn_settings: ShooterTuning.SpawnSettings
 @onready var _health_bar: ProgressBar = $HUD/Status/HealthBar
 @onready var _color_text: Label = $HUD/Status/PlayerColor
 @onready var _coin_text: Label = $HUD/Status/Coins
+@onready var _pigments: HBoxContainer = $HUD/Pigments
 @onready var _end_screen: Control = $HUD/EndScreen
 @onready var _pause_menu: ShooterPauseMenu = $HUD/PauseMenu
 @onready var _spawn_defaults := ShooterTuning.SpawnSettings.new(spawn_interval, max_enemies, spawn_mode)
@@ -32,6 +36,8 @@ var _loot_rng := RandomNumberGenerator.new()
 var _spawn_shape := CircleShape2D.new()
 var _finished := false
 var _coins := 0
+var _pigment_labels: Dictionary[ShooterColor.Hue, Label]
+var _pigment_bars: Dictionary[ShooterColor.Hue, ProgressBar]
 
 
 func _ready() -> void:
@@ -46,9 +52,56 @@ func _ready() -> void:
 	_player.died.connect(_finish)
 	_player.projectile_requested.connect(_spawn_projectile)
 	_spawn_timer.timeout.connect(_try_spawn)
+	if pigment_experiment:
+		_setup_pigment_experiment()
 	_update_health(_player.health, _player.max_health)
 	_update_color(_player.combat_color)
 	_spawn_timer.start(first_spawn_delay)
+
+
+func _setup_pigment_experiment() -> void:
+	_arena.show_color_zones = false
+	_player.pigment_experiment = true
+	_player.process_physics_priority = -10
+	_player.melee_damage = 10
+	_player.melee_interval = 0.30
+	_player.melee_range = 72.0
+	_health_bar.step = 0.0
+	_coin_text.hide()
+	$HUD/Status/Controls.text = "WASD 移动    左键 小刀    左 Shift 换色    Esc 暂停"
+	_pause_menu.configure_pigment_experiment()
+
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		var slot := HBoxContainer.new()
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_pigments.add_child(slot)
+		var label := Label.new()
+		label.custom_minimum_size.x = 85.0
+		label.add_theme_color_override("font_color", ShooterColor.PALETTE[hue])
+		slot.add_child(label)
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size.y = 8.0
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.show_percentage = false
+		bar.step = 0.0
+		bar.max_value = ShooterPlayer.PIGMENT_MAX
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = ShooterColor.PALETTE[hue]
+		bar.add_theme_stylebox_override("fill", fill)
+		slot.add_child(bar)
+		_pigment_labels[hue] = label
+		_pigment_bars[hue] = bar
+		_update_pigment(hue, _player.pigment_amount(hue))
+		var x := 512.0 + (hue - ShooterColor.Hue.GREEN) * 54.0
+		_add_pigment_pickup(Vector2(x, 166), hue, BARREL_PIGMENT, ShooterPickup.Kind.PIGMENT_BARREL)
+	_player.pigment_changed.connect(_update_pigment)
+	_pigments.show()
+
+	if spawn_mode != ShooterTuning.SpawnMode.RANGED_ONLY:
+		_spawn_enemy(Vector2(298, 135), false, ShooterColor.Hue.WHITE)
+		if max_enemies > 1:
+			_spawn_enemy(Vector2(930, 135), false, ShooterColor.Hue.BLACK)
 
 
 func _input(event: InputEvent) -> void:
@@ -110,20 +163,38 @@ func _try_spawn() -> void:
 	var use_ranged := spawn_mode == ShooterTuning.SpawnMode.RANGED_ONLY
 	if spawn_mode == ShooterTuning.SpawnMode.MIXED:
 		use_ranged = _rng.randi_range(0, 1) == 1
+	var spawn_point := candidates[_rng.randi_range(0, candidates.size() - 1)]
+	var last_hue := ShooterColor.Hue.BLACK if pigment_experiment and not use_ranged else ShooterColor.Hue.BLUE
+	var hue := _rng.randi_range(ShooterColor.Hue.RED, last_hue) as ShooterColor.Hue
+	_spawn_enemy(spawn_point, use_ranged, hue)
+
+
+func _spawn_enemy(at: Vector2, use_ranged: bool, hue: ShooterColor.Hue) -> ShooterEnemy:
 	var scene := RANGED_ENEMY if use_ranged else MELEE_ENEMY
 	var enemy := scene.instantiate() as ShooterEnemy
-	enemy.position = candidates[_rng.randi_range(0, candidates.size() - 1)]
+	enemy.position = at
 	enemy.target = _player
 	enemy.arena = _arena
 	enemy.tuning = _tuning
-	enemy.combat_color = _rng.randi_range(ShooterColor.Hue.RED, ShooterColor.Hue.BLUE) as ShooterColor.Hue
+	enemy.combat_color = hue
+	enemy.pigment_experiment = pigment_experiment
+	if pigment_experiment:
+		enemy.configure_pigment_stats()
 	enemy.projectile_requested.connect(_spawn_projectile)
 	enemy.died.connect(_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
+	return enemy
 
 
 func _enemy_died(enemy: ShooterEnemy) -> void:
-	if not _finished and _loot_rng.randi_range(1, 100) <= _tuning.drop_chance:
+	if _finished:
+		enemy.queue_free()
+		return
+	if pigment_experiment:
+		if enemy.combat_color in ShooterColor.PIGMENTS:
+			_add_pigment_pickup(enemy.global_position, enemy.combat_color,
+				ENEMY_PIGMENT, ShooterPickup.Kind.PIGMENT)
+	elif _loot_rng.randi_range(1, 100) <= _tuning.drop_chance:
 		var pickup := ShooterPickup.new()
 		pickup.position = _pickups.to_local(enemy.global_position)
 		pickup.player = _player
@@ -136,6 +207,18 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 			pickup.coins_collected.connect(_collect_coins)
 		_pickups.add_child(pickup)
 	enemy.queue_free()
+
+
+func _add_pigment_pickup(
+	at: Vector2, hue: ShooterColor.Hue, amount: int, kind: ShooterPickup.Kind
+) -> void:
+	var pickup := ShooterPickup.new()
+	pickup.position = _pickups.to_local(at)
+	pickup.player = _player
+	pickup.kind = kind
+	pickup.amount = amount
+	pickup.pigment_color = hue
+	_pickups.add_child(pickup)
 
 
 func _collect_coins(amount: int) -> void:
@@ -157,8 +240,8 @@ func _spawn_projectile(
 	_projectiles.add_child(projectile)
 
 
-func _update_health(current: int, maximum: int) -> void:
-	_health_text.text = "生命  %d / %d" % [current, maximum]
+func _update_health(current: float, maximum: int) -> void:
+	_health_text.text = "生命  %s / %d" % [String.num(current, 2).trim_suffix(".0"), maximum]
 	_health_bar.max_value = maximum
 	_health_bar.value = current
 
@@ -166,6 +249,13 @@ func _update_health(current: int, maximum: int) -> void:
 func _update_color(hue: ShooterColor.Hue) -> void:
 	_color_text.text = "颜色  " + ShooterColor.LABELS[hue]
 	_color_text.add_theme_color_override("font_color", ShooterColor.PALETTE[hue])
+
+
+func _update_pigment(hue: ShooterColor.Hue, amount: float) -> void:
+	_pigment_labels[hue].text = "%s  %s" % [
+		ShooterColor.LABELS[hue], String.num(amount, 2).trim_suffix(".0"),
+	]
+	_pigment_bars[hue].value = amount
 
 
 func _finish() -> void:

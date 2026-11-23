@@ -165,7 +165,7 @@ func _test_melee_enemy() -> void:
 		"A melee enemy routes around an obstacle and lands an attack")
 	var health_bar: ProgressBar = _round.get_node("HUD/Status/HealthBar")
 	var health_text: Label = _round.get_node("HUD/Status/HealthText")
-	_check(health_bar.value == _player.health and health_text.text.contains(str(_player.health)),
+	_check(health_bar.value == _player.health and health_text.text.contains(str(roundi(_player.health))),
 		"The player HUD matches health after an enemy hit")
 	print("Round 2: melee pathfinding, windup and player health")
 

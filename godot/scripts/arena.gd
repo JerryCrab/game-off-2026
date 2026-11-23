@@ -27,6 +27,7 @@ const SPAWN_POINTS: Array[Vector2] = [
 
 const CELL_SIZE := 24
 const CLEARANCE := 16.0
+var show_color_zones := true
 var _routes := AStarGrid2D.new()
 var _route_probe := CircleShape2D.new()
 
@@ -62,13 +63,14 @@ func _draw() -> void:
 		draw_line(Vector2(x, FIELD.position.y), Vector2(x, FIELD.end.y), grid_color)
 	for y in range(96, 696, 24):
 		draw_line(Vector2(FIELD.position.x, y), Vector2(FIELD.end.x, y), grid_color)
-	for hue: ShooterColor.Hue in COLOR_ZONES:
-		var region: Rect2 = COLOR_ZONES[hue]
-		var tint := ShooterColor.PALETTE[hue]
-		draw_rect(region, Color(tint, 0.22))
-		draw_rect(region, Color(tint, 0.78), false, 2.0)
-		draw_string(ThemeDB.fallback_font, region.position + Vector2(0.0, region.size.y * 0.5 + 6.0),
-			ShooterColor.LABELS[hue] + "区", HORIZONTAL_ALIGNMENT_CENTER, region.size.x, 17, tint)
+	if show_color_zones:
+		for hue: ShooterColor.Hue in COLOR_ZONES:
+			var region: Rect2 = COLOR_ZONES[hue]
+			var tint := ShooterColor.PALETTE[hue]
+			draw_rect(region, Color(tint, 0.22))
+			draw_rect(region, Color(tint, 0.78), false, 2.0)
+			draw_string(ThemeDB.fallback_font, region.position + Vector2(0.0, region.size.y * 0.5 + 6.0),
+				ShooterColor.LABELS[hue] + "区", HORIZONTAL_ALIGNMENT_CENTER, region.size.x, 17, tint)
 	draw_rect(FIELD, Color("#6b8691"), false, 2.0)
 	for box in OBSTACLES:
 		draw_rect(box, Color("#3c515b"))

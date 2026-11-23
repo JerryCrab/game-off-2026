@@ -68,6 +68,14 @@ func _add_loot_input(field: StringName, title: String, minimum: int, maximum: in
 	_loot_inputs[field] = input
 
 
+func configure_pigment_experiment() -> void:
+	_loot_fields.get_parent().get_node("LootTitle").hide()
+	_loot_fields.hide()
+	var shot_input := _inputs[&"player_shot_damage"]
+	_fields.get_child(shot_input.get_index() - 1).hide()
+	shot_input.hide()
+
+
 func open(
 	tuning: ShooterTuning, spawn: ShooterTuning.SpawnSettings, defaults: ShooterTuning.SpawnSettings
 ) -> void:

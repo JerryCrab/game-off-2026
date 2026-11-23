@@ -20,6 +20,10 @@ var enemy_health := 1.0
 var enemy_damage := 1.0
 var player_shot_damage := 1.0
 var player_melee_damage := 1.0
+var drop_chance := 50
+var health_drop_share := 40
+var heal_amount := 25
+var coin_amount := 1
 
 
 static func scaled_stat(base: int, multiplier: float) -> int:

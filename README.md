@@ -1,6 +1,6 @@
 # 2D 射击冒险原型实验室
 
-用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前版本为 **0.2.2**，可在一张带掩体的场地中与随机刷新的近战和远程敌人交战。原型范围见 [开发计划](dev_log/dev_plan_v0.2.0_首个可玩原型.md)。
+用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前版本为 **0.2.3**，可在一张带掩体的场地中与随机刷新的近战和远程敌人交战。原型范围见 [开发计划](dev_log/dev_plan_v0.2.0_首个可玩原型.md)。
 
 ## 打开工程
 
@@ -12,6 +12,8 @@ WASD 移动，鼠标瞄准，按住左键连续射击，点击右键近战，阵
 
 主场景根节点的刷新设置用于游戏初始值和菜单的「恢复默认」。玩家和敌人的移动速度、血量、攻击间隔和伤害可在各自场景的检查器中调整，暂停菜单的战斗倍率以这些参数为基准。
 
+敌人死亡后有概率掉落回血道具或金币，靠近即可拾取。满血时会保留回血道具，金币数量显示在 HUD 上，重开清零。Esc 菜单可调整总掉落概率、掉落中的回血道具占比、单次回血量和每枚金币价值。同一次运行中，重开会保留这些设置。
+
 ## 验证
 
 在项目根目录运行以下命令，依次导入工程、启动主场景并执行战斗集成检查。
@@ -20,6 +22,7 @@ WASD 移动，鼠标瞄准，按住左键连续射击，点击右键近战，阵
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --editor --import
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --quit-after 240
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/combat_smoke.gd
+& '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/loot_smoke.gd
 ```
 
 ## 目录

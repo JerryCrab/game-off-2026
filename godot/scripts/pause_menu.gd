@@ -13,6 +13,7 @@ const FIELDS := {
 }
 
 @onready var _fields: GridContainer = %Fields
+@onready var _loot_fields: GridContainer = %LootFields
 @onready var _continue: Button = %Continue
 @onready var _reset: Button = %Reset
 @onready var _spawn_interval: SpinBox = %SpawnInterval
@@ -20,27 +21,22 @@ const FIELDS := {
 @onready var _spawn_mode: OptionButton = %SpawnMode
 
 var _inputs: Dictionary[StringName, SpinBox]
+var _loot_inputs: Dictionary[StringName, SpinBox]
 var _spawn_defaults: ShooterTuning.SpawnSettings
 
 
 func _ready() -> void:
 	for field: StringName in FIELDS:
-		var label := Label.new()
-		label.text = FIELDS[field]
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_fields.add_child(label)
-
-		var input := SpinBox.new()
-		input.name = field
-		input.custom_minimum_size = Vector2(128.0, 34.0)
+		var input := _add_input(_fields, field, FIELDS[field])
 		input.min_value = 0.25
 		input.max_value = 4.0
 		input.step = 0.05
 		input.suffix = "×"
-		input.select_all_on_focus = true
-		input.get_line_edit().accessibility_name = label.text
-		_fields.add_child(input)
 		_inputs[field] = input
+	_add_loot_input(&"drop_chance", "掉落概率", 0, 100, "%")
+	_add_loot_input(&"health_drop_share", "掉落中回血物品占比", 0, 100, "%")
+	_add_loot_input(&"heal_amount", "单次回血量", 1, 1000, "")
+	_add_loot_input(&"coin_amount", "每枚金币价值", 1, 1000, "")
 
 	_continue.pressed.connect(continue_requested.emit)
 	_reset.pressed.connect(_reset_values)
@@ -49,11 +45,36 @@ func _ready() -> void:
 	_spawn_mode.add_item("仅远程", ShooterTuning.SpawnMode.RANGED_ONLY)
 
 
+func _add_input(grid: GridContainer, field: StringName, title: String) -> SpinBox:
+	var label := Label.new()
+	label.text = title
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_child(label)
+	var input := SpinBox.new()
+	input.name = field
+	input.custom_minimum_size = Vector2(128.0, 34.0)
+	input.select_all_on_focus = true
+	input.get_line_edit().accessibility_name = title
+	grid.add_child(input)
+	return input
+
+
+func _add_loot_input(field: StringName, title: String, minimum: int, maximum: int, suffix: String) -> void:
+	var input := _add_input(_loot_fields, field, title)
+	input.min_value = minimum
+	input.max_value = maximum
+	input.step = 1.0
+	input.suffix = suffix
+	_loot_inputs[field] = input
+
+
 func open(
 	tuning: ShooterTuning, spawn: ShooterTuning.SpawnSettings, defaults: ShooterTuning.SpawnSettings
 ) -> void:
 	for field: StringName in _inputs:
 		_inputs[field].value = tuning.get(field)
+	for field: StringName in _loot_inputs:
+		_loot_inputs[field].value = tuning.get(field)
 	_spawn_defaults = defaults
 	_show_spawn_settings(spawn)
 	show()
@@ -65,6 +86,10 @@ func apply_to(tuning: ShooterTuning) -> ShooterTuning.SpawnSettings:
 		var input := _inputs[field]
 		input.apply()
 		tuning.set(field, input.value)
+	for field: StringName in _loot_inputs:
+		var input := _loot_inputs[field]
+		input.apply()
+		tuning.set(field, int(input.value))
 	_spawn_interval.apply()
 	_spawn_limit.apply()
 	var settings := ShooterTuning.SpawnSettings.new(
@@ -86,6 +111,11 @@ func _reset_values() -> void:
 	for input: SpinBox in _inputs.values():
 		input.apply()
 		input.value = 1.0
+	var defaults := ShooterTuning.new()
+	for field: StringName in _loot_inputs:
+		var input := _loot_inputs[field]
+		input.apply()
+		input.value = defaults.get(field)
 	_spawn_interval.apply()
 	_spawn_limit.apply()
 	_show_spawn_settings(_spawn_defaults)

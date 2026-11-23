@@ -44,6 +44,15 @@ func tick_feedback(delta: float) -> void:
 	queue_redraw()
 
 
+func heal(amount: int) -> bool:
+	if health == 0 or health >= max_health or amount <= 0:
+		return false
+	health = mini(max_health, health + amount)
+	health_changed.emit(health, max_health)
+	queue_redraw()
+	return true
+
+
 func has_clear_shot(target: Vector2) -> bool:
 	var ray := PhysicsRayQueryParameters2D.create(global_position, target, ShooterArena.WORLD)
 	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()

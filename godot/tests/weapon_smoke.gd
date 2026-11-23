@@ -144,7 +144,7 @@ func _test_automatic() -> void:
 	_set_red(100.0)
 	var directions: Array[Vector2] = []
 	var shot_times: Array[int] = []
-	var collect := func(_p: Vector2, dir: Vector2, _d: int, _c: ShooterColor.Hue,
+	var collect := func(_p: Vector2, dir: Vector2, _d: float, _c: ShooterColor.Hue,
 			_speed: float, _r: float) -> void:
 		directions.append(dir)
 		shot_times.append(Engine.get_physics_frames())

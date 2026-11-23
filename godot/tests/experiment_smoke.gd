@@ -168,6 +168,7 @@ func _test_fixed_batch_and_parameters() -> void:
 	_check(_player.health == player_health - 10.0 and _player.combat_color == WHITE
 		and _player.pigment_amount(GREEN) == 0.0,
 		"The same enemy's fourteen damage empties four matching pigment and deals ten health damage")
+	await _ticks(20)
 
 
 func _test_live_restart() -> void:

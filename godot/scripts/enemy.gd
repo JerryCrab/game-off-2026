@@ -87,7 +87,7 @@ func _attack() -> void:
 	var in_reach := offset.length_squared() <= attack_range * attack_range
 	var in_arc := absf(facing.angle_to(offset)) <= PI / 3.0
 	if in_reach and in_arc and has_clear_shot(target.global_position):
-		target.receive_attack(damage, combat_color)
+		target.receive_attack(damage, combat_color, offset.normalized())
 
 
 func _chase() -> void:

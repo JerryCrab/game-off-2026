@@ -27,9 +27,9 @@ const PIGMENT_MULTIPLIERS := [
 ]
 
 
-static func damage(base: int, attack: Hue, target: Hue) -> int:
+static func damage(base: float, attack: Hue, target: Hue) -> int:
 	return roundi(base * MULTIPLIERS[attack][target])
 
 
-static func pigment_damage(base: int, attack: Hue, target: Hue) -> float:
+static func pigment_damage(base: float, attack: Hue, target: Hue) -> float:
 	return base * PIGMENT_MULTIPLIERS[attack][target]

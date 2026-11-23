@@ -1,6 +1,6 @@
 # 2D 射击冒险原型实验室
 
-用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前实验版本为 **0.4.4**，在阶段三上加入清场、补料与右侧固定批次。整体范围见 [颜料与武器实验关卡开发案](dev_log/dev_plan_v0.4.0-v0.4.3_颜料与武器实验关卡.md)。
+用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前实验版本为 **0.4.5**，加入同色防御的破韧与虚弱。整体范围见 [颜料与武器实验关卡开发案](dev_log/dev_plan_v0.4.0-v0.4.3_颜料与武器实验关卡.md)。
 
 ## 打开工程
 
@@ -9,6 +9,7 @@
 - WASD 移动、鼠标瞄准、左键攻击、E 交换武器、左 Shift 换色、Esc 暂停，阵亡后按 R 重开。
 - 开局持小刀。场地下方从左到右摆放小刀、剑、手枪、自动枪和散弹枪。靠近可看见耗料提示，按 E 换装，旧武器留在交换点。自动枪支持按住左键连射，其余武器逐次点击。
 - 白色开局，红、绿、蓝三槽各 100 点。左 Shift 只在红、绿、蓝之间循环，跳过空槽。角色脚下的圆环显示 0.5 秒换色冷却。彩色攻击或同色防御会扣颜料，耗尽立即回白。余量不足时，最后一次攻击仍保留原色与完整伤害。
+- 同色受击扣光颜料会触发破韧，回白并沿受击方向击退最多 96 px，硬直 0.3 秒。接下来的虚弱持续 3 秒，受伤 ×1.5，输出 ×0.75。破韧有扩散环，角色头顶显示虚弱倒计时。
 - 红、绿、蓝小怪的掉落补 8 点对应颜料，并默认恢复 25 点生命。场地上方的补给区每种颜色有两桶，每桶补 40 点颜料。
 
 ## 实验设置
@@ -34,6 +35,7 @@
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/pigment_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/weapon_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/experiment_smoke.gd
+& '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/guard_break_smoke.gd
 ```
 
 ## 目录

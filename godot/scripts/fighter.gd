@@ -5,7 +5,7 @@ signal health_changed(current: float, maximum: int)
 signal died
 signal color_changed(hue: ShooterColor.Hue)
 signal projectile_requested(
-	origin: Vector2, direction: Vector2, from_player: bool, damage: int, attack_color: ShooterColor.Hue
+	origin: Vector2, direction: Vector2, from_player: bool, damage: float, attack_color: ShooterColor.Hue
 )
 
 const BODY_RADIUS := ShooterArena.BODY_RADIUS
@@ -52,10 +52,12 @@ func take_damage(amount: float) -> void:
 		died.emit()
 
 
-func receive_attack(base_damage: int, attack_color: ShooterColor.Hue) -> void:
+func receive_attack(
+	base_damage: float, attack_color: ShooterColor.Hue, impact_direction := Vector2.ZERO
+) -> void:
 	if health == 0 or base_damage <= 0:
 		return
-	var amount := resolve_attack_damage(base_damage, attack_color)
+	var amount := resolve_attack_damage(base_damage, attack_color, impact_direction)
 	if amount == 0:
 		immune_flash = IMMUNE_FLASH_TIME
 		queue_redraw()
@@ -63,7 +65,7 @@ func receive_attack(base_damage: int, attack_color: ShooterColor.Hue) -> void:
 	take_damage(amount)
 
 
-func resolve_attack_damage(base_damage: int, attack_color: ShooterColor.Hue) -> float:
+func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, _impact_direction: Vector2) -> float:
 	if pigment_experiment:
 		return ShooterColor.pigment_damage(base_damage, attack_color, combat_color)
 	return ShooterColor.damage(base_damage, attack_color, combat_color)

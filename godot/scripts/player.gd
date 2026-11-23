@@ -4,7 +4,7 @@ extends ShooterFighter
 signal pigment_changed(hue: ShooterColor.Hue, amount: float)
 signal weapon_context_changed
 signal weapon_projectile_requested(
-	origin: Vector2, direction: Vector2, damage: int, hue: ShooterColor.Hue, speed: float, reach: float
+	origin: Vector2, direction: Vector2, damage: float, hue: ShooterColor.Hue, speed: float, reach: float
 )
 
 const DEFAULT_WEAPON: ShooterWeapon = preload("res://resources/weapons/knife.tres")
@@ -12,6 +12,13 @@ const SWING_TIME := 0.15
 const MELEE_HALF_ANGLE := PI * 0.30
 const PIGMENT_MAX := 100.0
 const COLOR_SWITCH_INTERVAL := 0.5
+const WEAKNESS_DURATION := 3.0
+const WEAKNESS_DAMAGE_TAKEN := 1.5
+const WEAKNESS_DAMAGE_DEALT := 0.75
+const GUARD_BREAK_STAGGER := 0.3
+const GUARD_BREAK_DISTANCE := 96.0
+const GUARD_BREAK_RING_TIME := 0.55
+const WEAKNESS_TINT := Color("#d9befa")
 
 @export_range(1, 1000, 1) var shot_damage := 22
 @export_range(0.05, 5.0, 0.01) var shot_interval := 0.22
@@ -39,6 +46,12 @@ var _wait_for_shoot_release := false
 var _wait_for_melee_release := false
 var _pigment: Array[float] = [PIGMENT_MAX, PIGMENT_MAX, PIGMENT_MAX]
 var _switch_cooldown := 0.0
+var _weakness_left := 0.0
+var _stagger_left := 0.0
+var _knockback_velocity := Vector2.ZERO
+var _break_ring_left := 0.0
+var _break_origin := Vector2.ZERO
+var _break_color := ShooterColor.Hue.WHITE
 
 
 func _ready() -> void:
@@ -58,11 +71,20 @@ func resume_input() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if pigment_experiment:
-		_update_color_switch(delta)
 	_shot_cooldown = maxf(0.0, _shot_cooldown - delta)
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_swing_left = maxf(0.0, _swing_left - delta)
+	if pigment_experiment:
+		_weakness_left = maxf(0.0, _weakness_left - delta)
+		if is_zero_approx(_weakness_left):
+			_weakness_left = 0.0
+		_break_ring_left = maxf(0.0, _break_ring_left - delta)
+		_switch_cooldown = maxf(0.0, _switch_cooldown - delta)
+		if _stagger_left > 0.0:
+			_update_stagger(delta)
+			tick_feedback(delta)
+			return
+		_update_color_switch()
 	var shooting := Input.is_action_pressed("shoot")
 	_wait_for_shoot_release = _wait_for_shoot_release and shooting
 	_wait_for_melee_release = _wait_for_melee_release and Input.is_action_pressed("melee")
@@ -131,7 +153,9 @@ func _update_weapon_attack(delta: float, shooting: bool) -> void:
 
 func _fire_weapon() -> void:
 	var attack_color := combat_color
-	var damage := experiment_settings.weapon_damage[weapon.kind]
+	var damage := float(experiment_settings.weapon_damage[weapon.kind])
+	if _weakness_left > 0.0:
+		damage *= WEAKNESS_DAMAGE_DEALT
 	if attack_color in ShooterColor.PIGMENTS:
 		_set_pigment(attack_color, pigment_amount(attack_color) - weapon.pigment_cost)
 	if weapon.projectile_count == 0:
@@ -151,14 +175,14 @@ func _fire_weapon() -> void:
 		move_and_collide(facing * weapon.player_displacement)
 
 
-func _emit_weapon_shot(direction: Vector2, damage: int, attack_color: ShooterColor.Hue) -> void:
+func _emit_weapon_shot(direction: Vector2, damage: float, attack_color: ShooterColor.Hue) -> void:
 	weapon_projectile_requested.emit(
 		global_position, direction, damage, attack_color, weapon.projectile_speed, weapon.reach
 	)
 
 
 func _swing(
-	damage: int, hue: ShooterColor.Hue, reach: float, half_angle: float, melee_weapon: ShooterWeapon = null
+	damage: float, hue: ShooterColor.Hue, reach: float, half_angle: float, melee_weapon: ShooterWeapon = null
 ) -> void:
 	_swing_left = SWING_TIME
 	_swing_direction = facing
@@ -208,14 +232,39 @@ func refill_pigments() -> void:
 		restore_pigment(hue, PIGMENT_MAX)
 
 
-func resolve_attack_damage(base_damage: int, attack_color: ShooterColor.Hue) -> float:
-	var damage := super.resolve_attack_damage(base_damage, attack_color)
+func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, impact_direction: Vector2) -> float:
+	var damage := super.resolve_attack_damage(base_damage, attack_color, impact_direction)
+	var was_weak := _weakness_left > 0.0
 	if pigment_experiment and attack_color == combat_color and attack_color in ShooterColor.PIGMENTS:
 		var current := pigment_amount(attack_color)
 		var absorbed := minf(current, base_damage - damage)
 		_set_pigment(attack_color, current - absorbed)
-		return base_damage - absorbed
-	return damage
+		damage = base_damage - absorbed
+		if absorbed > 0.0 and absorbed >= current:
+			_break_guard(attack_color, impact_direction)
+	return damage * WEAKNESS_DAMAGE_TAKEN if was_weak else damage
+
+
+func _break_guard(hue: ShooterColor.Hue, impact_direction: Vector2) -> void:
+	_weakness_left = WEAKNESS_DURATION
+	_stagger_left = GUARD_BREAK_STAGGER
+	var direction := -facing if impact_direction.is_zero_approx() else impact_direction.normalized()
+	_knockback_velocity = direction * (GUARD_BREAK_DISTANCE / GUARD_BREAK_STAGGER)
+	_weapon_windup = 0.0
+	_automatic_fire_time = 0.0
+	_break_origin = global_position
+	_break_color = hue
+	_break_ring_left = GUARD_BREAK_RING_TIME
+
+
+func _update_stagger(delta: float) -> void:
+	var step := minf(delta, _stagger_left)
+	_stagger_left = maxf(0.0, _stagger_left - delta)
+	if is_zero_approx(_stagger_left):
+		_stagger_left = 0.0
+	velocity = Vector2.ZERO
+	if not _knockback_velocity.is_zero_approx() and move_and_collide(_knockback_velocity * step):
+		_knockback_velocity = Vector2.ZERO
 
 
 func _set_pigment(hue: ShooterColor.Hue, amount: float) -> void:
@@ -226,8 +275,7 @@ func _set_pigment(hue: ShooterColor.Hue, amount: float) -> void:
 		combat_color = ShooterColor.Hue.WHITE
 
 
-func _update_color_switch(delta: float) -> void:
-	_switch_cooldown = maxf(0.0, _switch_cooldown - delta)
+func _update_color_switch() -> void:
 	if not is_zero_approx(_switch_cooldown) or not Input.is_action_just_pressed("shift_color"):
 		return
 	var colors := ShooterColor.PIGMENTS
@@ -241,6 +289,14 @@ func _update_color_switch(delta: float) -> void:
 
 
 func _draw() -> void:
+	if _break_ring_left > 0.0:
+		var remaining := _break_ring_left / GUARD_BREAK_RING_TIME
+		var radius := lerpf(92.0, BODY_RADIUS + 5.0, remaining)
+		var origin := to_local(_break_origin)
+		draw_circle(origin, radius, Color(ShooterColor.PALETTE[_break_color], remaining),
+			false, 5.0, true)
+		draw_circle(origin, radius + 4.0, Color(1.0, 0.96, 0.85, remaining),
+			false, 2.0, true)
 	if pigment_experiment and not is_zero_approx(_switch_cooldown):
 		var radius := BODY_RADIUS + 8.0
 		var start_angle := -PI / 2.0
@@ -270,3 +326,11 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, BODY_RADIUS, tint.lightened(0.4), false, 2.0, true)
 	draw_line(facing * 8.0, facing * 23.0, tint, 4.0, true)
 	draw_immunity_feedback()
+	if _weakness_left > 0.0:
+		var marker := "硬直 · 虚弱 %.1fs" if _stagger_left > 0.0 else "虚弱 %.1fs"
+		var seconds := ceilf(_weakness_left * 10.0) / 10.0
+		draw_circle(Vector2.ZERO, BODY_RADIUS + 4.0, WEAKNESS_TINT, false, 2.0, true)
+		draw_string_outline(ThemeDB.fallback_font, Vector2(-72, -28), marker % seconds,
+			HORIZONTAL_ALIGNMENT_CENTER, 144, 15, 4, Color("#121820"))
+		draw_string(ThemeDB.fallback_font, Vector2(-72, -28), marker % seconds,
+			HORIZONTAL_ALIGNMENT_CENTER, 144, 15, WEAKNESS_TINT)

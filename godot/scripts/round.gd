@@ -364,7 +364,7 @@ func _collect_coins(amount: int) -> void:
 
 
 func _spawn_projectile(
-	origin: Vector2, direction: Vector2, from_player: bool, damage: int, attack_color: ShooterColor.Hue,
+	origin: Vector2, direction: Vector2, from_player: bool, damage: float, attack_color: ShooterColor.Hue,
 	speed := 0.0, reach := INF
 ) -> void:
 	if _finished:
@@ -381,7 +381,7 @@ func _spawn_projectile(
 
 
 func _spawn_weapon_projectile(
-	origin: Vector2, direction: Vector2, damage: int, hue: ShooterColor.Hue, speed: float, reach: float
+	origin: Vector2, direction: Vector2, damage: float, hue: ShooterColor.Hue, speed: float, reach: float
 ) -> void:
 	_spawn_projectile(origin, direction, true, damage, hue, speed, reach)
 

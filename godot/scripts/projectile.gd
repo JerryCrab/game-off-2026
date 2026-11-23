@@ -7,7 +7,7 @@ const LIFETIME := 2.5
 
 var direction: Vector2
 var from_player: bool
-var damage: int
+var damage: float
 var combat_color := ShooterColor.Hue.WHITE
 var launch_speed := 0.0
 var distance_left := INF
@@ -35,7 +35,7 @@ func _physics_process(delta: float) -> void:
 	if not hit.is_empty():
 		var fighter := hit.collider as ShooterFighter
 		if fighter != null:
-			fighter.receive_attack(damage, combat_color)
+			fighter.receive_attack(damage, combat_color, direction)
 		queue_free()
 		return
 	global_position = destination

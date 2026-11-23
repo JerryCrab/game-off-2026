@@ -157,17 +157,18 @@ func _check_shield_and_projectiles() -> void:
 	_check(health_text.text.contains("97.5"), "HUD shows fractional health")
 
 	_set_pigment(RED, 7.5)
-	_player.receive_attack(10, RED)
+	_player.receive_attack(10, RED, Vector2.LEFT)
 	_check(_player.health == first_hit - 5.0 and _player.combat_color == WHITE
 		and _player.pigment_amount(RED) == 0.0, "Exact shield depletion absorbs 7.5 and returns white")
 	_set_pigment(RED, 4.0)
-	await _ticks(31)
+	await _ticks(181)
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
-	_player.receive_attack(10, RED)
+	_player.receive_attack(10, RED, Vector2.LEFT)
 	_check(_player.health == first_hit - 11.0 and _player.combat_color == WHITE
 		and _player.pigment_amount(RED) == 0.0, "Four pigment absorbs four of the incoming ten")
 
-	await _ticks(31)
+	await _ticks(181)
+	_player.position = Vector2(512, 354)
 	var ranged := _spawn(Vector2(350, 354), true, GREEN)
 	_check(ranged.health == 30.0 and ranged.attack_damage == 8 and ranged.attack_interval == 1.5
 		and ranged.move_speed == 122.0, "Ranged experiment stats follow the plan")

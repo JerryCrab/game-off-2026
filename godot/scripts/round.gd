@@ -17,17 +17,21 @@ static var _session_spawn_settings: ShooterTuning.SpawnSettings
 @onready var _player: ShooterPlayer = $World/Player
 @onready var _enemies: Node2D = $World/Enemies
 @onready var _projectiles: Node2D = $World/Projectiles
+@onready var _pickups: Node2D = $World/Pickups
 @onready var _spawn_timer: Timer = $World/SpawnTimer
 @onready var _health_text: Label = $HUD/Status/HealthText
 @onready var _health_bar: ProgressBar = $HUD/Status/HealthBar
 @onready var _color_text: Label = $HUD/Status/PlayerColor
+@onready var _coin_text: Label = $HUD/Status/Coins
 @onready var _end_screen: Control = $HUD/EndScreen
 @onready var _pause_menu: ShooterPauseMenu = $HUD/PauseMenu
 @onready var _spawn_defaults := ShooterTuning.SpawnSettings.new(spawn_interval, max_enemies, spawn_mode)
 
 var _rng := RandomNumberGenerator.new()
+var _loot_rng := RandomNumberGenerator.new()
 var _spawn_shape := CircleShape2D.new()
 var _finished := false
+var _coins := 0
 
 
 func _ready() -> void:
@@ -114,8 +118,29 @@ func _try_spawn() -> void:
 	enemy.tuning = _tuning
 	enemy.combat_color = _rng.randi_range(ShooterColor.Hue.RED, ShooterColor.Hue.BLUE) as ShooterColor.Hue
 	enemy.projectile_requested.connect(_spawn_projectile)
-	enemy.died.connect(enemy.queue_free)
+	enemy.died.connect(_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
+
+
+func _enemy_died(enemy: ShooterEnemy) -> void:
+	if not _finished and _loot_rng.randi_range(1, 100) <= _tuning.drop_chance:
+		var pickup := ShooterPickup.new()
+		pickup.position = _pickups.to_local(enemy.global_position)
+		pickup.player = _player
+		if _loot_rng.randi_range(1, 100) <= _tuning.health_drop_share:
+			pickup.kind = ShooterPickup.Kind.HEALTH
+			pickup.amount = _tuning.heal_amount
+		else:
+			pickup.kind = ShooterPickup.Kind.COIN
+			pickup.amount = _tuning.coin_amount
+			pickup.coins_collected.connect(_collect_coins)
+		_pickups.add_child(pickup)
+	enemy.queue_free()
+
+
+func _collect_coins(amount: int) -> void:
+	_coins += amount
+	_coin_text.text = "金币  %d" % _coins
 
 
 func _spawn_projectile(

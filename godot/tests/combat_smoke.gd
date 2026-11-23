@@ -42,6 +42,7 @@ func _run() -> void:
 	await _restart_round()
 	_check(_player.tuning.player_shot_damage == 0.75,
 		"Restart resets color while keeping the round's combat tuning")
+	await _test_colored_loot()
 	print("Combat smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -536,6 +537,23 @@ func _test_color_combat() -> void:
 func _enter_zone(hue: ShooterColor.Hue) -> void:
 	var region: Rect2 = ShooterArena.COLOR_ZONES[hue]
 	_player.position = region.get_center()
+	await _ticks(2)
+
+
+func _test_colored_loot() -> void:
+	_player.tuning.drop_chance = 100
+	_player.tuning.health_drop_share = 0
+	_round.call("_try_spawn")
+	_timer.stop()
+	var enemy := _enemies.get_child(0) as ShooterEnemy
+	var pickups: Node2D = _round.get_node("World/Pickups")
+	enemy.combat_color = ShooterColor.Hue.RED
+	enemy.receive_attack(enemy.max_health, ShooterColor.Hue.GREEN)
+	_check(enemy.health == enemy.max_health and pickups.get_child_count() == 0,
+		"An inverse color matchup does not create loot")
+	enemy.receive_attack(ceili(enemy.max_health / 2.0), ShooterColor.Hue.BLUE)
+	_check(enemy.health == 0 and pickups.get_child_count() == 1,
+		"A favorable color kill creates a configured pickup")
 	await _ticks(2)
 
 

@@ -36,6 +36,8 @@ position = Vector2(512, 354)
 
 [node name="Projectiles" type="Node2D" parent="World"]
 
+[node name="Pickups" type="Node2D" parent="World"]
+
 [node name="SpawnTimer" type="Timer" parent="World"]
 process_callback = 0
 one_shot = true
@@ -75,6 +77,13 @@ custom_minimum_size = Vector2(90, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "颜色  白"
+
+[node name="Coins" type="Label" parent="HUD/Status"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.41, 1)
+theme_override_font_sizes/font_size = 19
+text = "金币  0"
 
 [node name="Controls" type="Label" parent="HUD/Status"]
 layout_mode = 2

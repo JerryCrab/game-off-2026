@@ -14,6 +14,8 @@ const ROUTE_INTERVAL := 0.28
 var target: ShooterPlayer
 var arena: ShooterArena
 var tuning := ShooterTuning.new()
+var behavior: ShooterEnemyBehavior
+var _stats_profile: ShooterExperimentSettings.Profile
 var _base_health: int
 var _cooldown := 0.0
 var _windup_left := 0.0
@@ -23,8 +25,12 @@ var _waypoint := 0
 
 
 func apply_experiment_stats(settings: ShooterExperimentSettings) -> void:
+	var ranged := kind == Kind.RANGED
+	if experiment_settings == null:
+		_stats_profile = ShooterExperimentSettings.enemy_profile(ranged, combat_color)
+		behavior = ShooterEnemyBehavior.new(settings.behavior_config(ranged, combat_color), position)
 	experiment_settings = settings
-	var stats := settings.enemy_stats[ShooterExperimentSettings.enemy_profile(kind == Kind.RANGED, combat_color)]
+	var stats := settings.enemy_stats[_stats_profile]
 	if stats.health != max_health:
 		health *= float(stats.health) / max_health
 		max_health = stats.health
@@ -58,9 +64,17 @@ func update_max_health() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(target) or target.health == 0:
 		return
-	var attack_delta := delta if pigment_experiment else delta * tuning.enemy_attack_speed
-	_cooldown = maxf(0.0, _cooldown - attack_delta)
 	_route_left = maxf(0.0, _route_left - delta)
+	if behavior != null:
+		_cooldown = maxf(0.0, _cooldown - delta)
+		behavior.tick(self, delta)
+	else:
+		_tick_legacy_attack(delta * tuning.enemy_attack_speed)
+	tick_feedback(delta)
+
+
+func _tick_legacy_attack(attack_delta: float) -> void:
+	_cooldown = maxf(0.0, _cooldown - attack_delta)
 	var offset := target.global_position - global_position
 	if _windup_left > 0.0:
 		_windup_left = maxf(0.0, _windup_left - attack_delta)
@@ -71,14 +85,10 @@ func _physics_process(delta: float) -> void:
 		facing = offset.normalized()
 		if is_zero_approx(_cooldown):
 			_windup_left = windup_time
-			if pigment_experiment:
-				_cooldown = attack_interval
-				_windup_left = minf(windup_time, attack_interval * 0.5)
 			if _windup_left == 0.0:
 				_attack()
 	else:
-		_chase()
-	tick_feedback(delta)
+		_move_toward(target.global_position)
 
 
 func _attack() -> void:
@@ -95,8 +105,7 @@ func _attack() -> void:
 		target.receive_attack(damage, combat_color, offset.normalized())
 
 
-func _chase() -> void:
-	var destination := target.global_position
+func _move_toward(destination: Vector2) -> void:
 	if not arena.has_open_route(global_position, destination):
 		if _route_left == 0.0 or _waypoint == _route.size():
 			_route = arena.route_to(global_position, destination)
@@ -119,6 +128,8 @@ func _chase() -> void:
 
 func _draw() -> void:
 	var color := ShooterColor.PALETTE[combat_color]
+	if behavior != null:
+		_draw_skill()
 	if _windup_left > 0.0:
 		if kind == Kind.RANGED:
 			draw_line(facing * 18.0, facing * attack_range, Color(color, 0.40), 1.5, true)
@@ -156,6 +167,23 @@ func _draw() -> void:
 	if health < max_health:
 		draw_health_bar()
 	draw_immunity_feedback()
+
+
+func _draw_skill() -> void:
+	match behavior.state:
+		ShooterEnemyBehavior.State.DASH_CHARGE:
+			draw_circle(Vector2.ZERO, 22.0, Color("#ff9d49"), false, 2.0, true)
+			if behavior.time_left > 0.0:
+				draw_arc(Vector2.ZERO, 22.0, -PI * 0.5,
+					-PI * 0.5 + TAU * behavior.time_left / behavior.config.dash.charge, 32, Color("#ffe3ac"), 3.0, true)
+		ShooterEnemyBehavior.State.RECOLOR_CHARGE:
+			for index in range(3):
+				var start := TAU * index / 3.0
+				draw_arc(Vector2.ZERO, 24.0, start, start + TAU / 3.0 - 0.15, 16,
+					ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]], 3.0, true)
+		ShooterEnemyBehavior.State.STUN:
+			draw_circle(Vector2(-5.0, -21.0), 2.5, Color("#ffd578"))
+			draw_circle(Vector2(5.0, -21.0), 2.5, Color("#ffd578"))
 
 
 func _draw_combat_outline(points: PackedVector2Array, default_tint: Color) -> void:

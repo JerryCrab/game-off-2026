@@ -79,7 +79,7 @@ func _test_fixed_batch_and_parameters() -> void:
 	_round.call("_try_spawn")
 	_round.call("_spawn_projectile", Vector2(500, 160), Vector2.RIGHT, false, 8, RED)
 	await _key(KEY_ESCAPE)
-	_check(paused and _menu.visible and _tabs.get_tab_count() == 2, "Escape opens two paused tabs")
+	_check(paused and _menu.visible and _tabs.get_tab_count() == 3, "Escape opens all three paused tabs")
 	_set_option("Strategy", 1)
 	_set_counts(12, 12, 0, 0, 0)
 	_check(_spin("MeleeCount2").value == 8 and _menu.read_settings().batch_size() == 20,
@@ -139,7 +139,7 @@ func _test_fixed_batch_and_parameters() -> void:
 		"Melee values match the actual absolute entries from both tabs")
 	_player.position = Vector2(465, 360)
 	melee.position = Vector2(420, 360)
-	melee.call("_chase")
+	melee.call("_move_toward", _player.global_position)
 	_check(is_equal_approx(melee.velocity.length(), 180.0), "Actual chasing runs at 180 px/s")
 	var player_health := _player.health
 	melee.call("_attack")

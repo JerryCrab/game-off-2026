@@ -57,9 +57,8 @@ func _test_presets() -> void:
 		and ranged.charge_remaining_ratio() == 0.0 and _round.get_node("World/Projectiles").get_child_count() > 0,
 		"Ranged enemy fires from a valid position and its progress disappears")
 	await _clear()
-	var ranged_config := _settings.behavior_config(true, RED)
-	ranged_config.preset = Preset.RANGED_INTERMITTENT
-	ranged_config.pursuit_chance = 100.0
+	_settings.ranged_presets[RED] = Preset.RANGED_INTERMITTENT
+	_settings.behavior_parameters.pursuit_chance = 100.0
 	ranged = _spawn(Vector2(670, 360), true)
 	await _ticks(32)
 	_check(ranged.behavior.state == State.CHASE and ranged.position.x < 670,
@@ -74,9 +73,8 @@ func _test_presets() -> void:
 	_check(melee.behavior.state == State.ATTACK and melee.charge_remaining_ratio() > 0.0
 		and melee.charge_remaining_ratio() < 1.0, "Experimental melee exposes ordinary attack progress")
 	await _clear()
-	var melee_config := _settings.behavior_config(false, RED)
-	melee_config.preset = Preset.MELEE_ALERT
-	melee_config.alert_distance = 120.0
+	_settings.melee_presets[RED] = Preset.MELEE_ALERT
+	_settings.behavior_parameters.alert_distance = 120.0
 	melee = _spawn(Vector2(750, 360))
 	await _ticks(12)
 	_check(melee.behavior.state == State.IDLE and melee.position.x == 750, "Alert guard waits outside its radius")
@@ -86,10 +84,10 @@ func _test_presets() -> void:
 	await _ticks(8)
 	_check(melee.behavior.state == State.CHASE and melee.position.x < 740, "Alert guard stays active after a one-time wakeup")
 	await _clear()
-	melee_config.preset = Preset.WANDER_DISCOVERY
-	melee_config.discovery_distance = 420.0
-	melee_config.lose_sight_time = 0.10
-	melee_config.wander_radius = 12.0
+	_settings.melee_presets[RED] = Preset.WANDER_DISCOVERY
+	_settings.behavior_parameters.discovery_distance = 420.0
+	_settings.behavior_parameters.lose_sight_time = 0.10
+	_settings.behavior_parameters.wander_radius = 12.0
 	_player.position = Vector2(200, 226)
 	melee = _spawn(Vector2(420, 226))
 	await _ticks(6)
@@ -104,8 +102,8 @@ func _test_presets() -> void:
 
 
 func _test_dash() -> void:
-	var config := _settings.behavior_config(false, RED)
-	config.preset = Preset.MELEE_CHASE
+	var config := _settings.behavior_parameters
+	_settings.melee_presets[RED] = Preset.MELEE_CHASE
 	config.dash.enabled = true
 	config.dash.chance = 100.0
 	_player.position = Vector2(500, 365)
@@ -160,9 +158,8 @@ func _test_dash() -> void:
 	await _ticks(10)
 	_check(enemy.behavior.state == State.CHASE, "Zero probability keeps dash inactive")
 	await _clear()
-	var ranged_config := _settings.behavior_config(true, RED)
-	ranged_config.dash.enabled = true
-	ranged_config.dash.chance = 100.0
+	config.dash.chance = 100.0
+	_settings.ranged_presets[RED] = Preset.RANGED_STATIONARY
 	enemy = _spawn(Vector2(705, 365), true)
 	await _ticks(6)
 	_check(enemy.behavior.state == State.ATTACK, "Remote enemy cannot dash even with enabled data")
@@ -170,7 +167,8 @@ func _test_dash() -> void:
 
 
 func _test_recolor() -> void:
-	var config := _settings.behavior_config(true, WHITE)
+	var config := _settings.behavior_parameters
+	config.dash.enabled = false
 	config.recolor.enabled = true
 	config.recolor.chance = 100.0
 	_player.position = Vector2(530, 365)
@@ -204,8 +202,6 @@ func _test_recolor() -> void:
 	_check(_effects._bursts.is_empty(), "Attempted recolor against white creates no burst")
 	await _clear()
 	_player.combat_color = RED
-	_settings.behavior_config(true, BLUE).recolor.enabled = true
-	_settings.behavior_config(true, BLUE).recolor.chance = 100.0
 	enemy = _spawn(Vector2(705, 365), true, BLUE)
 	await _ticks(128)
 	_check(enemy.combat_color == BLUE and _effects._bursts.is_empty(), "Matching the new color creates no burst")
@@ -219,90 +215,76 @@ func _test_recolor() -> void:
 
 func _test_menu() -> void:
 	var present := _spawn(Vector2(730, 360), false, BLUE)
+	var ranged_present := _spawn(Vector2(730, 420), true, GREEN)
 	paused = true
 	_menu.open(_settings, "")
-	var types: OptionButton = _menu.find_child("BehaviorType", true, false)
-	var preset: OptionButton = _menu.find_child("BehaviorPreset", true, false)
-	types.select(BLUE)
-	types.item_selected.emit(BLUE)
-	preset.select(preset.get_item_index(Preset.MELEE_ALERT))
+	var melee_alert: Button = _menu.find_child("PresetMelee%d_%d" % [BLUE, Preset.MELEE_ALERT], true, false)
+	var melee_chase: Button = _menu.find_child("PresetMelee%d_%d" % [BLUE, Preset.MELEE_CHASE], true, false)
+	var ranged_wander: Button = _menu.find_child("PresetRanged%d_%d" % [GREEN, Preset.WANDER_DISCOVERY], true, false)
+	var ranged_stationary: Button = _menu.find_child("PresetRanged%d_%d" % [GREEN, Preset.RANGED_STATIONARY], true, false)
+	_check(melee_chase.button_pressed and ranged_stationary.button_pressed, "Both preset tables load current selections")
+	melee_alert.button_pressed = true
+	ranged_wander.button_pressed = true
+	_check(not melee_chase.button_pressed and not ranged_stationary.button_pressed, "Each row accepts one preset")
 	var dash: CheckBox = _menu.find_child("DashEnabled", true, false)
 	dash.button_pressed = true
-	var dash_chance: SpinBox = _menu.find_child("DashChance", true, false)
-	dash_chance.value = 100
+	_menu.find_child("DashChance", true, false).value = 100
 	var dash_min: SpinBox = _menu.find_child("DashMinDistance", true, false)
 	var dash_max: SpinBox = _menu.find_child("DashMaxDistance", true, false)
 	dash_min.value = 330
 	dash_max.value = 200
 	_check(dash_max.value == 330.0, "Distance range clamps the far edge to the near edge")
-	var ranged_blue := BLUE + ShooterColor.LABELS.size()
-	types.select(ranged_blue)
-	types.item_selected.emit(ranged_blue)
-	_check(preset.get_item_index(Preset.MELEE_ALERT) == -1, "Ranged menu only lists compatible presets")
-	_check(not dash.get_parent().get_parent().visible, "Ranged menu hides all dash controls")
+	_menu.find_child("AlertDistance", true, false).value = 250
 	_round.call("_apply_experiment_menu", false)
 	var next := _spawn(Vector2(730, 400), false, BLUE)
-	_check(present.behavior.config.preset == Preset.MELEE_CHASE and next.behavior.config.preset == Preset.MELEE_ALERT,
-		"Continue keeps present behavior and changes new spawns by birth type")
-	_check(next.behavior.config.dash.enabled and next.behavior.config.dash.chance == 100.0
-		and next.behavior.config.dash.maximum_distance == 330.0,
-		"Switching type in the menu preserves the draft skill settings")
+	var ranged_next := _spawn(Vector2(730, 460), true, GREEN)
+	_check(present.behavior.preset == Preset.MELEE_CHASE and next.behavior.preset == Preset.MELEE_ALERT
+		and ranged_present.behavior.preset == Preset.RANGED_STATIONARY
+		and ranged_next.behavior.preset == Preset.WANDER_DISCOVERY, "Preset rows affect matching new enemies")
+	var shared := present.behavior.parameters
+	_check(shared == next.behavior.parameters and shared == ranged_present.behavior.parameters
+		and shared == ranged_next.behavior.parameters and shared.alert_distance == 250.0
+		and shared.dash.enabled and shared.dash.chance == 100.0 and shared.dash.maximum_distance == 330.0,
+		"Live and new enemies of both kinds share new parameters")
 	paused = true
 	_menu.open(_round.get("_experiment_settings"), "")
-	var reset: Button = _menu.find_child("Reset", true, false)
-	reset.pressed.emit()
+	_check(melee_alert.button_pressed and ranged_wander.button_pressed
+		and dash_max.value == 330.0, "Reopening the menu preserves presets and parameters")
+	_menu.find_child("Reset", true, false).pressed.emit()
 	_round.call("_apply_experiment_menu", true)
 	await scene_changed
 	_bind()
 	next = _spawn(Vector2(730, 400), false, BLUE)
-	_check(next.behavior.config.preset == Preset.MELEE_CHASE and not next.behavior.config.dash.enabled,
-		"Restore defaults and restart apply the original preset and skill state")
+	_check(next.behavior.preset == Preset.MELEE_CHASE and not next.behavior.parameters.dash.enabled,
+		"Restore defaults and restart reset presets and global parameters")
 
 
 func _test_menu_skill_flow() -> void:
 	await _clear()
 	_player.position = Vector2(732, 124)
 	_player.combat_color = BLUE
+	_settings.behavior_parameters.dash.enabled = true
+	_settings.behavior_parameters.dash.chance = 0.0
+	var enemy := _spawn(ShooterArena.FIXED_SPAWN_POINTS[0], false, RED)
+	await _ticks(2)
 	paused = true
 	_menu.open(_settings, "")
-	var types: OptionButton = _menu.find_child("BehaviorType", true, false)
-	var hint: Label = _menu.find_child("BehaviorSpawnHint", true, false)
-	_check(types.selected == RED and hint.text.contains("新生成的红色近战"),
-		"Behavior defaults to a melee type eligible for random and default fixed spawns")
-	types.select(WHITE)
-	types.item_selected.emit(WHITE)
-	_check(hint.text.contains("随机设置不会生成白色近战"), "Random excludes the previously selected white melee")
-	types.select(RED)
-	types.item_selected.emit(RED)
-	var mode: OptionButton = _menu.find_child("EnemyType", true, false)
-	mode.select(ShooterTuning.SpawnMode.RANGED_ONLY)
-	mode.item_selected.emit(mode.selected)
-	_check(hint.text.contains("随机设置不会生成红色近战"), "Random type filter is reflected in the hint")
-	var strategy: OptionButton = _menu.find_child("Strategy", true, false)
-	strategy.select(ShooterExperimentSettings.SpawnStrategy.FIXED)
-	strategy.item_selected.emit(strategy.selected)
-	for hue in ShooterExperimentSettings.BATCH_HUES:
-		_menu.find_child("MeleeCount%d" % hue, true, false).value = 0
-		_menu.find_child("RangedCount%d" % hue, true, false).value = 0
-	_check(hint.text.contains("本批次没有红色近战"), "Fixed batch warns when the selected type has zero count")
-	_menu.find_child("MeleeCount%d" % RED, true, false).value = 1
-	_check(hint.text.contains("新生成的红色近战"), "A matching fixed batch clears the missing-type warning")
 	for prefix in ["Dash", "Recolor"]:
 		_menu.find_child(prefix + "Enabled", true, false).button_pressed = true
 		_menu.find_child(prefix + "Chance", true, false).value = 100.0
-	_menu.find_child("QueueBatch", true, false).pressed.emit()
 	_menu.find_child("Continue", true, false).pressed.emit()
-	var enemies := _round.get_node("World/Enemies")
-	_check(enemies.get_child_count() == 1, "Menu spawns one matching enemy using the actual fixed batch flow")
-	if enemies.get_child_count() != 1:
-		return
-	var enemy: ShooterEnemy = enemies.get_child(0)
 	await _ticks(4)
-	_check(enemy.behavior.state == State.DASH_CHARGE, "Dash enabled in the menu enters charge at 100%")
+	_check(enemy.behavior.state == State.DASH_CHARGE, "Globally enabled dash charges on an existing enemy")
+	var ratio := enemy.charge_remaining_ratio()
+	paused = true
+	_menu.open(_round.get("_experiment_settings"), "")
+	_menu.find_child("DashCharge", true, false).value = 3.0
+	_menu.find_child("Continue", true, false).pressed.emit()
+	_check(enemy.charge_remaining_ratio() == ratio, "Live parameter edits preserve existing charge timing")
 	await _ticks(120)
-	_check(enemy.behavior.state == State.RECOLOR_CHARGE, "Matching enemy charges recolor after its dash")
+	_check(enemy.behavior.state == State.RECOLOR_CHARGE, "Existing enemy charges globally enabled recolor after its dash")
 	await _ticks(118)
-	_check(enemy.combat_color == GREEN, "Recolor enabled in the menu reaches the correct target hue")
+	_check(enemy.combat_color == GREEN, "Recolor reaches the correct target hue")
 
 
 func _test_legacy_windup() -> void:

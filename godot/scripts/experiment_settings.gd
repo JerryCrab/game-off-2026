@@ -64,20 +64,21 @@ var enemy_stats: Dictionary[Profile, EnemyStats] = {
 	Profile.BLACK: EnemyStats.new(80.0, 60, 12, 1.2),
 }
 var weapon_stats: Dictionary[ShooterWeapon.Kind, ShooterWeapon]
-var melee_behaviors: Array[ShooterEnemyBehavior.Config]
-var ranged_behaviors: Array[ShooterEnemyBehavior.Config]
+var melee_presets: Array[ShooterEnemyBehavior.Preset]
+var ranged_presets: Array[ShooterEnemyBehavior.Preset]
+var behavior_parameters := ShooterEnemyBehavior.Parameters.new()
 
 
 func _init() -> void:
 	for weapon in WEAPONS:
 		weapon_stats[weapon.kind] = weapon.duplicate() as ShooterWeapon
 	for hue in ShooterColor.LABELS:
-		melee_behaviors.append(ShooterEnemyBehavior.Config.new(false))
-		ranged_behaviors.append(ShooterEnemyBehavior.Config.new(true))
+		melee_presets.append(ShooterEnemyBehavior.Preset.MELEE_CHASE)
+		ranged_presets.append(ShooterEnemyBehavior.Preset.RANGED_STATIONARY)
 
 
-func behavior_config(ranged: bool, birth_hue: ShooterColor.Hue) -> ShooterEnemyBehavior.Config:
-	return ranged_behaviors[birth_hue] if ranged else melee_behaviors[birth_hue]
+func behavior_preset(ranged: bool, birth_hue: ShooterColor.Hue) -> ShooterEnemyBehavior.Preset:
+	return ranged_presets[birth_hue] if ranged else melee_presets[birth_hue]
 
 
 func batch_size() -> int:

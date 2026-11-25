@@ -35,15 +35,11 @@ var _count_inputs: Dictionary[ShooterColor.Hue, Array]
 var _loading_counts := false
 var _weapon_inputs: Dictionary[ShooterWeapon.Kind, Dictionary]
 var _enemy_inputs: Dictionary[ShooterExperimentSettings.Profile, Array]
-var _behavior_type: OptionButton
-var _behavior_preset: OptionButton
-var _behavior_spawn_hint: Label
-var _dash_section: VBoxContainer
+var _melee_preset_groups: Array[ButtonGroup]
+var _ranged_preset_groups: Array[ButtonGroup]
 var _behavior_inputs: Dictionary[String, SpinBox]
 var _skill_numbers: Dictionary[String, Dictionary]
 var _skill_toggles: Dictionary[String, Dictionary]
-var _behavior_drafts: Array[ShooterEnemyBehavior.Config]
-var _behavior_index: int = ShooterColor.Hue.RED
 var batch_queued := false
 
 
@@ -76,7 +72,8 @@ func _ready() -> void:
 	content.add_child(tabs)
 	_build_spawn_page(tabs)
 	_build_parameter_page(tabs)
-	_build_behavior_page(tabs)
+	_build_preset_page(tabs)
+	_build_behavior_parameters_page(tabs)
 	_message = _label(content, "")
 	_message.custom_minimum_size.y = 24.0
 	_message.add_theme_color_override("font_color", Color("#c7dce0"))
@@ -105,7 +102,6 @@ func _build_spawn_page(tabs: TabContainer) -> void:
 	_strategy.item_selected.connect(_on_strategy_changed)
 	_label(options, "随机敌人类型")
 	_mode = _option(options, "EnemyType", ["混合", "仅近战", "仅远程"])
-	_mode.item_selected.connect(_update_behavior_spawn_hint)
 	_interval = _named_number(options, "SpawnInterval", "随机刷新间隔（秒）", 0.1, 30.0, 0.05)
 	_limit = _named_number(options, "SpawnLimit", "随机场上上限", 1, 24)
 	_button(left, "ClearEnemies", "清除场上所有怪物").pressed.connect(clear_enemies_requested.emit)
@@ -151,7 +147,6 @@ func _update_batch_limits(_value := 0.0) -> void:
 		for spin: SpinBox in pair:
 			spin.max_value = spin.value + remaining
 	_batch_total.text = "固定批次  %d / %d 只" % [total, capacity]
-	_update_behavior_spawn_hint()
 
 
 func _build_parameter_page(tabs: TabContainer) -> void:
@@ -261,9 +256,59 @@ func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
 	_weapon_inputs[weapon.kind] = inputs
 
 
-func _build_behavior_page(tabs: TabContainer) -> void:
+func _build_preset_page(tabs: TabContainer) -> void:
+	var margin := MarginContainer.new()
+	margin.name = "行为预设"
+	tabs.add_child(margin)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 10)
+	margin.add_child(page)
+	_label(page, "按敌人的出生颜色选择预设。新生成的敌人采用新预设。")
+	var tables := HBoxContainer.new()
+	tables.add_theme_constant_override("separation", 22)
+	page.add_child(tables)
+	_build_preset_table(tables, "近战", _melee_preset_groups,
+		[ShooterEnemyBehavior.Preset.MELEE_CHASE, ShooterEnemyBehavior.Preset.MELEE_ALERT,
+			ShooterEnemyBehavior.Preset.WANDER_DISCOVERY])
+	_build_preset_table(tables, "远程", _ranged_preset_groups,
+		[ShooterEnemyBehavior.Preset.RANGED_STATIONARY, ShooterEnemyBehavior.Preset.RANGED_INTERMITTENT,
+			ShooterEnemyBehavior.Preset.WANDER_DISCOVERY])
+	var hint := _label(page, "随机模式只生成红、绿、蓝和黑色近战，以及红、绿、蓝色远程。可用固定批次测试其余类型。")
+	hint.add_theme_color_override("font_color", Color("#b7cdd4"))
+
+
+func _build_preset_table(parent: HBoxContainer, title: String, groups: Array[ButtonGroup],
+		presets: Array[ShooterEnemyBehavior.Preset]) -> void:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(column)
+	_label(column, title).add_theme_font_size_override("font_size", 19)
+	var grid := _grid(column, presets.size() + 1, 0)
+	_label(grid, "颜色")
+	for preset in presets:
+		_label(grid, BEHAVIOR_TITLES[preset]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for hue in range(ShooterColor.LABELS.size()):
+		var color := ShooterColor.LABELS[hue]
+		_label(grid, color)
+		var group := ButtonGroup.new()
+		groups.append(group)
+		for preset in presets:
+			var radio := Button.new()
+			radio.name = "Preset%s%d_%d" % ["Melee" if title == "近战" else "Ranged", hue, preset]
+			radio.accessibility_name = "%s色%s · %s" % [color, title, BEHAVIOR_TITLES[preset]]
+			radio.set_meta("preset", preset)
+			radio.toggle_mode = true
+			radio.button_group = group
+			radio.text = "○"
+			radio.toggled.connect(func(selected: bool) -> void: radio.text = "●" if selected else "○")
+			radio.custom_minimum_size = Vector2(40, 28)
+			radio.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			grid.add_child(radio)
+
+
+func _build_behavior_parameters_page(tabs: TabContainer) -> void:
 	var scroll := ScrollContainer.new()
-	scroll.name = "敌人行为"
+	scroll.name = "行为参数"
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tabs.add_child(scroll)
@@ -271,22 +316,9 @@ func _build_behavior_page(tabs: TabContainer) -> void:
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_theme_constant_override("separation", 10)
 	scroll.add_child(page)
-	var selection := _grid(page, 2, 0)
-	var type_labels: Array[String] = []
-	for kind in ["近战", "远程"]:
-		for hue in ShooterColor.LABELS:
-			type_labels.append("%s色%s" % [hue, kind])
-	_label(selection, "出生类型")
-	_behavior_type = _option(selection, "BehaviorType", type_labels)
-	_behavior_type.item_selected.connect(_select_behavior_type)
-	_label(selection, "行为预设")
-	_behavior_preset = _option(selection, "BehaviorPreset", [])
-	_behavior_spawn_hint = _label(page, "")
-	_behavior_spawn_hint.name = "BehaviorSpawnHint"
-	_behavior_spawn_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var skill_hint := _label(page, "技能概率只在满足触发距离、视线和冷却条件时判定。变色完成时，玩家需处于红、绿或蓝色。")
-	skill_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	skill_hint.add_theme_color_override("font_color", Color("#b7cdd4"))
+	var hint := _label(page, "继续后，场上和之后生成的敌人共用这些参数。已开始的蓄力和冷却按原计时结束。")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color("#b7cdd4"))
 	var behavior_grid := _section(page, "行为条件", 2)
 	_behavior_number(behavior_grid, "alert_distance", "AlertDistance", "警戒距离（px）", 1, 1200)
 	_behavior_number(behavior_grid, "discovery_distance", "DiscoveryDistance", "发现距离（px）", 1, 1200)
@@ -295,15 +327,14 @@ func _build_behavior_page(tabs: TabContainer) -> void:
 	_behavior_number(behavior_grid, "wander_interval", "WanderInterval", "重选游荡点间隔（秒）", 0.05, 30, 0.05)
 	_behavior_number(behavior_grid, "pursuit_chance", "PursuitChance", "攻击后短追击概率（%）", 0, 100)
 	_behavior_number(behavior_grid, "pursuit_time", "PursuitTime", "短追击时长（秒）", 0, 20, 0.05)
-	_dash_section = VBoxContainer.new()
-	page.add_child(_dash_section)
-	var dash_grid := _section(_dash_section, "冲刺", 2)
+	var dash_grid := _section(page, "冲刺（仅近战）", 2)
 	_build_skill_fields(dash_grid, "dash", "Dash")
 	_behavior_number(dash_grid, "dash_speed", "DashSpeed", "冲刺速度（px/s）", 1, 5000)
 	_behavior_number(dash_grid, "dash_distance", "DashDistance", "最大冲刺距离（px）", 1, 1200)
 	_behavior_number(dash_grid, "dash_damage", "DashDamage", "撞击基础伤害", 0, 1000)
 	_behavior_number(dash_grid, "dash_stun", "DashStun", "冲刺后晕厥（秒）", 0, 10, 0.05)
 	_build_skill_fields(_section(page, "变色", 2), "recolor", "Recolor")
+	_label(page, "变色结束时，玩家需处于红、绿或蓝色才会改变敌人的颜色。")
 
 
 func _behavior_number(grid: GridContainer, field: String, id: String, title: String,
@@ -334,90 +365,34 @@ func _build_skill_fields(grid: GridContainer, skill_name: String, id: String) ->
 	minimum.value_changed.connect(func(value: float) -> void: maximum.min_value = value)
 
 
-func _select_behavior_type(index: int) -> void:
-	_save_behavior()
-	_behavior_index = index
-	_show_behavior(_behavior_drafts[index])
-	_update_behavior_spawn_hint()
-
-
-func _update_behavior_spawn_hint(_selected := 0) -> void:
-	if _behavior_spawn_hint == null:
-		return
-	var hue_count := ShooterColor.LABELS.size()
-	var ranged := _behavior_index >= hue_count
-	var hue := (_behavior_index % hue_count) as ShooterColor.Hue
-	var type_label := _behavior_type.get_item_text(_behavior_index)
-	var warning := ""
-	if _strategy.selected == ShooterExperimentSettings.SpawnStrategy.FIXED:
-		var count: SpinBox = _count_inputs[hue][int(ranged)]
-		if count.value == 0.0:
-			warning = "本批次没有%s。请到「怪物生成」增加对应数量。" % type_label
-	else:
-		var excluded_mode := ShooterTuning.SpawnMode.MELEE_ONLY if ranged else ShooterTuning.SpawnMode.RANGED_ONLY
-		var type_allowed := _mode.selected != excluded_mode
-		if not type_allowed or hue < ShooterColor.Hue.RED or hue > ShooterExperimentSettings.last_random_hue(ranged):
-			warning = "当前随机设置不会生成%s。请选择会生成的类型，或使用固定批次。" % type_label
-	_behavior_spawn_hint.text = warning if not warning.is_empty() else "配置仅用于新生成的%s。可用「重开」立即按当前配置开始测试。" % type_label
-	_behavior_spawn_hint.add_theme_color_override("font_color", Color("#ffc58e") if not warning.is_empty() else Color("#c7dce0"))
-
-
-func _show_behavior(config: ShooterEnemyBehavior.Config) -> void:
-	var ranged := _behavior_index >= ShooterColor.LABELS.size()
-	_behavior_preset.clear()
-	var allowed := [ShooterEnemyBehavior.Preset.WANDER_DISCOVERY]
-	if ranged:
-		allowed.push_front(ShooterEnemyBehavior.Preset.RANGED_INTERMITTENT)
-		allowed.push_front(ShooterEnemyBehavior.Preset.RANGED_STATIONARY)
-	else:
-		allowed.push_front(ShooterEnemyBehavior.Preset.MELEE_ALERT)
-		allowed.push_front(ShooterEnemyBehavior.Preset.MELEE_CHASE)
-	for preset in allowed:
-		_behavior_preset.add_item(BEHAVIOR_TITLES[preset], preset)
-	_behavior_preset.select(maxi(0, _behavior_preset.get_item_index(config.preset)))
-	_dash_section.visible = not ranged
+func _read_behavior_parameters(parameters: ShooterEnemyBehavior.Parameters) -> void:
 	for field: String in _behavior_inputs:
-		_behavior_inputs[field].value = config.get(field)
+		parameters.set(field, _read_number(_behavior_inputs[field]))
 	for skill_name: String in _skill_numbers:
-		var skill: ShooterEnemyBehavior.Skill = config.get(skill_name)
-		for field: String in _skill_numbers[skill_name]:
-			_skill_numbers[skill_name][field].value = skill.get(field)
-		for field: String in _skill_toggles[skill_name]:
-			_skill_toggles[skill_name][field].button_pressed = skill.get(field)
-
-
-func _save_behavior() -> void:
-	var config := _behavior_drafts[_behavior_index]
-	config.preset = _behavior_preset.get_selected_id() as ShooterEnemyBehavior.Preset
-	for field: String in _behavior_inputs:
-		config.set(field, _read_number(_behavior_inputs[field]))
-	for skill_name: String in _skill_numbers:
-		var skill: ShooterEnemyBehavior.Skill = config.get(skill_name)
+		var skill: ShooterEnemyBehavior.Skill = parameters.get(skill_name)
 		for field: String in _skill_numbers[skill_name]:
 			skill.set(field, _read_number(_skill_numbers[skill_name][field]))
 		for field: String in _skill_toggles[skill_name]:
 			skill.set(field, _skill_toggles[skill_name][field].button_pressed)
 
 
-func _load_behaviors(settings: ShooterExperimentSettings) -> void:
-	_behavior_drafts.clear()
-	for ranged in [false, true]:
-		for hue in range(ShooterColor.LABELS.size()):
-			var source := settings.behavior_config(ranged, hue as ShooterColor.Hue)
-			var draft := ShooterEnemyBehavior.Config.new(ranged)
-			draft.preset = source.preset
-			for field: String in _behavior_inputs:
-				draft.set(field, source.get(field))
-			for skill_name: String in _skill_numbers:
-				var target: ShooterEnemyBehavior.Skill = draft.get(skill_name)
-				var skill: ShooterEnemyBehavior.Skill = source.get(skill_name)
-				for field: String in _skill_numbers[skill_name]:
-					target.set(field, skill.get(field))
-				for field: String in _skill_toggles[skill_name]:
-					target.set(field, skill.get(field))
-			_behavior_drafts.append(draft)
-	_behavior_type.select(_behavior_index)
-	_show_behavior(_behavior_drafts[_behavior_index])
+func _load_behavior_parameters(parameters: ShooterEnemyBehavior.Parameters) -> void:
+	for field: String in _behavior_inputs:
+		_behavior_inputs[field].value = parameters.get(field)
+	for skill_name: String in _skill_numbers:
+		var skill: ShooterEnemyBehavior.Skill = parameters.get(skill_name)
+		for field: String in _skill_numbers[skill_name]:
+			_skill_numbers[skill_name][field].value = skill.get(field)
+		for field: String in _skill_toggles[skill_name]:
+			_skill_toggles[skill_name][field].button_pressed = skill.get(field)
+
+
+func _load_preset_groups(groups: Array[ButtonGroup], presets: Array[ShooterEnemyBehavior.Preset]) -> void:
+	for hue in range(groups.size()):
+		for button in groups[hue].get_buttons():
+			if button.get_meta("preset") == presets[hue]:
+				button.button_pressed = true
+				break
 
 
 func _section(page: VBoxContainer, title: String, columns: int) -> GridContainer:
@@ -522,10 +497,10 @@ func open(settings: ShooterExperimentSettings, status: String) -> void:
 
 func read_settings() -> ShooterExperimentSettings:
 	var settings := ShooterExperimentSettings.new()
-	_save_behavior()
-	var hue_count := ShooterColor.LABELS.size()
-	settings.melee_behaviors.assign(_behavior_drafts.slice(0, hue_count))
-	settings.ranged_behaviors.assign(_behavior_drafts.slice(hue_count))
+	for hue in range(ShooterColor.LABELS.size()):
+		settings.melee_presets[hue] = _melee_preset_groups[hue].get_pressed_button().get_meta("preset")
+		settings.ranged_presets[hue] = _ranged_preset_groups[hue].get_pressed_button().get_meta("preset")
+	_read_behavior_parameters(settings.behavior_parameters)
 	settings.strategy = _strategy.selected as ShooterExperimentSettings.SpawnStrategy
 	settings.spawn_mode = _mode.selected as ShooterTuning.SpawnMode
 	settings.spawn_interval = _read_number(_interval)
@@ -558,7 +533,9 @@ func read_settings() -> ShooterExperimentSettings:
 
 
 func _load(settings: ShooterExperimentSettings) -> void:
-	_load_behaviors(settings)
+	_load_preset_groups(_melee_preset_groups, settings.melee_presets)
+	_load_preset_groups(_ranged_preset_groups, settings.ranged_presets)
+	_load_behavior_parameters(settings.behavior_parameters)
 	_strategy.select(settings.strategy)
 	_mode.select(settings.spawn_mode)
 	_interval.value = settings.spawn_interval
@@ -612,7 +589,6 @@ func _queue_batch() -> void:
 func _on_strategy_changed(_index: int) -> void:
 	batch_queued = false
 	show_message("")
-	_update_behavior_spawn_hint()
 
 
 func _reset() -> void:
@@ -625,7 +601,7 @@ func _reset() -> void:
 
 
 func close_spawn_choices() -> bool:
-	for option in [_strategy, _mode, _behavior_type, _behavior_preset]:
+	for option in [_strategy, _mode]:
 		if option.get_popup().visible:
 			option.get_popup().hide()
 			return true

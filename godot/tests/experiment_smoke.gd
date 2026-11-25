@@ -79,7 +79,7 @@ func _test_fixed_batch_and_parameters() -> void:
 	_round.call("_try_spawn")
 	_round.call("_spawn_projectile", Vector2(500, 160), Vector2.RIGHT, false, 8, RED)
 	await _key(KEY_ESCAPE)
-	_check(paused and _menu.visible and _tabs.get_tab_count() == 3, "Escape opens all three paused tabs")
+	_check(paused and _menu.visible and _tabs.get_tab_count() == 4, "Escape opens all four paused tabs")
 	_set_option("Strategy", 1)
 	_set_counts(12, 12, 0, 0, 0)
 	_check(_spin("MeleeCount2").value == 8 and _menu.read_settings().batch_size() == 20,

@@ -35,7 +35,10 @@ func apply_experiment_stats(settings: ShooterExperimentSettings) -> void:
 	var ranged := kind == Kind.RANGED
 	if experiment_settings == null:
 		_stats_profile = ShooterExperimentSettings.enemy_profile(ranged, combat_color)
-		behavior = ShooterEnemyBehavior.new(settings.behavior_config(ranged, combat_color), position)
+		behavior = ShooterEnemyBehavior.new(settings.behavior_preset(ranged, combat_color),
+			settings.behavior_parameters, position)
+	else:
+		behavior.apply_parameters(settings.behavior_parameters)
 	experiment_settings = settings
 	var stats := settings.enemy_stats[_stats_profile]
 	if stats.health != max_health:

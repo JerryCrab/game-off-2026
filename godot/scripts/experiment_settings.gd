@@ -36,19 +36,39 @@ var spawn_mode := ShooterTuning.SpawnMode.MIXED
 var melee_count_by_hue: Array[int] = [0, 1, 1, 0, 0]
 var ranged_count_by_hue: Array[int] = [0, 1, 0, 1, 0]
 var player_speed := 260.0
+var player_health := 100
+var pigment_limits: Array[float] = [100.0, 100.0, 100.0]
+var initial_pigments: Array[float] = [100.0, 100.0, 100.0]
+var switch_interval := 0.5
+var stagger_duration := 0.5
+var guard_break_distance := 96.0
+var weakness_duration := 3.0
+var weakness_taken := 1.5
+var weakness_dealt := 0.75
+var enemy_windups: Array[float] = [0.30, 0.42]
+var enemy_ranges: Array[float] = [48.0, 415.0]
+var enemy_projectile_speed := 340.0
+var projectile_lifetime := 2.5
+var damage_multipliers: Array = ShooterColor.PIGMENT_MULTIPLIERS.duplicate(true)
+var pigment_drop_chance := 100
+var pigment_drop_amount := 8
 var heal_amount := 25
+var barrel_amount := 40
+var obstacles_enabled := true
+var first_spawn_delay := 1.2
+var spawn_safe_distance := 240.0
 var enemy_stats: Dictionary[Profile, EnemyStats] = {
 	Profile.COLOR_MELEE: EnemyStats.new(160.0, 40, 10, 1.2),
 	Profile.COLOR_RANGED: EnemyStats.new(80.0, 30, 8, 1.5),
 	Profile.WHITE: EnemyStats.new(80.0, 40, 8, 1.2),
 	Profile.BLACK: EnemyStats.new(80.0, 60, 12, 1.2),
 }
-var weapon_damage: Dictionary[ShooterWeapon.Kind, int]
+var weapon_stats: Dictionary[ShooterWeapon.Kind, ShooterWeapon]
 
 
 func _init() -> void:
 	for weapon in WEAPONS:
-		weapon_damage[weapon.kind] = weapon.damage
+		weapon_stats[weapon.kind] = weapon.duplicate() as ShooterWeapon
 
 
 func batch_size() -> int:

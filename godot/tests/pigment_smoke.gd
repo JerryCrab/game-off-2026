@@ -81,7 +81,7 @@ func _check_switch_and_knife() -> void:
 	var black := _spawn(Vector2(930, 135), false, BLACK)
 	_check(white.combat_color == WHITE and white.health == 40.0 and white.attack_damage == 8
 		and black.combat_color == BLACK and black.health == 60.0 and black.attack_damage == 12
-		and black.move_speed == 158.0, "White and black controls use the planned melee stats")
+		and black.move_speed == 80.0 and white.move_speed == 80.0, "White and black controls use the planned melee stats")
 	for node in _enemies.get_children():
 		node.queue_free()
 
@@ -171,7 +171,7 @@ func _check_shield_and_projectiles() -> void:
 	_player.position = Vector2(512, 354)
 	var ranged := _spawn(Vector2(350, 354), true, GREEN)
 	_check(ranged.health == 30.0 and ranged.attack_damage == 8 and ranged.attack_interval == 1.5
-		and ranged.move_speed == 122.0, "Ranged experiment stats follow the plan")
+		and ranged.move_speed == 80.0, "Ranged experiment stats follow the plan")
 	ranged.facing = Vector2.RIGHT
 	ranged.call("_attack")
 	var projectile := _projectiles.get_child(0) as ShooterProjectile

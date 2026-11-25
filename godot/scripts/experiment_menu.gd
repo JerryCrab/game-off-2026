@@ -17,14 +17,16 @@ var _strategy: OptionButton
 var _mode: OptionButton
 var _interval: SpinBox
 var _limit: SpinBox
-var _player_speed: SpinBox
-var _heal: SpinBox
+var _obstacles: CheckBox
+var _parameter_inputs: Dictionary[String, SpinBox]
+var _array_inputs: Dictionary[String, Array]
+var _multiplier_inputs: Array[SpinBox]
 var _continue: Button
 var _message: Label
 var _batch_total: Label
 var _count_inputs: Dictionary[ShooterColor.Hue, Array]
 var _loading_counts := false
-var _weapon_inputs: Dictionary[ShooterWeapon.Kind, SpinBox]
+var _weapon_inputs: Dictionary[ShooterWeapon.Kind, Dictionary]
 var _enemy_inputs: Dictionary[ShooterExperimentSettings.Profile, Array]
 var batch_queued := false
 
@@ -134,9 +136,33 @@ func _update_batch_limits(_value := 0.0) -> void:
 
 
 func _build_parameter_page(tabs: TabContainer) -> void:
-	var page := _page(tabs, "数值参数")
-	var enemies := _grid(page, 5, 480.0)
-	for heading in ["敌人", "移速 px/s", "生命", "伤害", "间隔（秒）"]:
+	var scroll := ScrollContainer.new()
+	scroll.name = "数值参数"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(scroll)
+	var page := VBoxContainer.new()
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation", 10)
+	scroll.add_child(page)
+	var player := _section(page, "玩家", 2)
+	_parameter(player, "player_speed", "PlayerSpeed", "移速（px/s）", 1, 1000)
+	_parameter(player, "player_health", "PlayerHealth", "生命上限", 1, 1000)
+	_parameter(player, "switch_interval", "SwitchInterval", "换色冷却（秒）", 0, 10, 0.01)
+	_parameter(player, "stagger_duration", "StaggerDuration", "破韧硬直（秒）", 0, 10, 0.01)
+	_parameter(player, "guard_break_distance", "GuardBreakDistance", "破韧击退距离（px）", 0, 1000)
+	_parameter(player, "weakness_duration", "WeaknessDuration", "虚弱时长（秒）", 0, 30, 0.05)
+	_parameter(player, "weakness_taken", "WeaknessTaken", "虚弱受伤倍率", 0, 10, 0.01)
+	_parameter(player, "weakness_dealt", "WeaknessDealt", "虚弱输出倍率", 0, 10, 0.01)
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		var color := ShooterColor.LABELS[hue]
+		var limit := _array_parameter(player, "pigment_limits", "PigmentLimit%d" % hue,
+			color + "色颜料上限", 1, 1000)
+		var initial := _array_parameter(player, "initial_pigments", "InitialPigment%d" % hue,
+			color + "色初始颜料（重开生效）", 0, 1000)
+		limit.value_changed.connect(func(value: float) -> void: initial.max_value = value)
+
+	var enemies := _section(page, "敌人", 5)
+	for heading in ["类型", "移速 px/s", "生命", "伤害", "攻击间隔（秒）"]:
 		_label(enemies, heading)
 	for profile: ShooterExperimentSettings.Profile in PROFILE_LABELS:
 		_label(enemies, PROFILE_LABELS[profile])
@@ -144,14 +170,95 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 			_number(enemies, "Speed%d" % profile, 1, 1000),
 			_number(enemies, "Health%d" % profile, 1, 1000),
 			_number(enemies, "Damage%d" % profile, 1, 1000),
-			_number(enemies, "Interval%d" % profile, 0.1, 5.0, 0.05),
+			_number(enemies, "Interval%d" % profile, 0.1, 5.0, 0.01),
 		]
-	var player_values := _grid(page, 2, 255.0)
-	_player_speed = _named_number(player_values, "PlayerSpeed", "玩家移速（px/s）", 1, 1000)
-	_heal = _named_number(player_values, "DropHealing", "每份颜料回血量", 1, 1000)
+	var enemy_options := _grid(page, 2, 0)
+	for index in range(2):
+		var kind := ["近战", "远程"][index] as String
+		_array_parameter(enemy_options, "enemy_windups", "EnemyWindup%d" % index,
+			kind + "前摇（秒，最多为间隔的一半）", 0, 5, 0.01)
+		_array_parameter(enemy_options, "enemy_ranges", "EnemyRange%d" % index,
+			kind + "攻击距离（px）", 1, 1200)
+	_parameter(enemy_options, "enemy_projectile_speed", "EnemyProjectileSpeed", "敌人弹速（px/s）", 1, 5000)
+
 	for weapon in ShooterExperimentSettings.WEAPONS:
-		_weapon_inputs[weapon.kind] = _named_number(player_values, "Weapon%d" % weapon.kind,
-			weapon.title + "基础伤害", 1, 1000)
+		_build_weapon_section(page, weapon)
+
+	var rules := _section(page, "战斗规则", 2)
+	_parameter(rules, "projectile_lifetime", "ProjectileLifetime", "敌我子弹存续（秒）", 0.05, 30, 0.05)
+	var multipliers := _grid(page, 6, 0)
+	_label(multipliers, "伤害倍率（攻 → 防）")
+	for target in ShooterColor.LABELS:
+		_label(multipliers, target)
+	for attack: int in range(ShooterColor.LABELS.size()):
+		_label(multipliers, ShooterColor.LABELS[attack])
+		for target: int in range(ShooterColor.LABELS.size()):
+			var input := _number(multipliers, "Multiplier%d_%d" % [attack, target], 0, 10, 0.01)
+			input.get_line_edit().accessibility_name = "%s攻%s伤害倍率" % [
+				ShooterColor.LABELS[attack], ShooterColor.LABELS[target]]
+			_multiplier_inputs.append(input)
+
+	var pickups := _section(page, "补给与掉落", 2)
+	_parameter(pickups, "pigment_drop_chance", "PigmentDropChance", "颜料掉落概率（%）", 0, 100)
+	_parameter(pickups, "pigment_drop_amount", "PigmentDropAmount", "每份掉落补充颜料", 0, 1000)
+	_parameter(pickups, "heal_amount", "DropHealing", "每份颜料回血量", 0, 1000)
+	_parameter(pickups, "barrel_amount", "BarrelAmount", "每桶补充颜料", 0, 1000)
+
+	var arena := _section(page, "场地与刷新", 2)
+	_label(arena, "固定障碍物（重开生效）")
+	_obstacles = CheckBox.new()
+	_obstacles.name = "ObstaclesEnabled"
+	_obstacles.text = "开启"
+	arena.add_child(_obstacles)
+	_parameter(arena, "first_spawn_delay", "FirstSpawnDelay", "随机首刷延迟（秒，重开生效）", 0.05, 30, 0.05)
+	_parameter(arena, "spawn_safe_distance", "SpawnSafeDistance", "随机刷怪安全距离（px）", 0, 1200)
+
+
+func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
+	var grid := _section(page, "武器 · " + weapon.title, 2)
+	var options := {
+		"damage": ["基础伤害", 1, 1000, 1],
+		"interval": ["攻击间隔（秒）", 0.01, 10, 0.01],
+		"pigment_cost": ["每次攻击消耗颜料", 0, 1000, 1],
+		"reach": ["攻击距离 / 射程（px）", 1, 1500, 1],
+		"windup": ["攻击前摇（秒）", 0, 10, 0.01],
+		"player_displacement": ["攻击后位移（px）", -500, 500, 1],
+		"firing_move_scale": ["攻击时移速系数", 0, 2, 0.01],
+	}
+	if weapon.projectile_count == 0:
+		options["sweep_degrees"] = ["扫击角（度）", 1, 360, 1]
+		options["knockback"] = ["击退距离（px）", 0, 500, 1]
+	else:
+		options["projectile_count"] = ["子弹数", 1, 30, 1]
+		options["projectile_speed"] = ["子弹速度（px/s）", 1, 5000, 1]
+		options["spread_degrees"] = ["散布角（度）", 0, 180, 1]
+		if weapon.kind == ShooterWeapon.Kind.AUTOMATIC:
+			options["spread_ramp_time"] = ["持续射击散布增长时间（秒）", 0.01, 10, 0.01]
+	var inputs: Dictionary[String, SpinBox]
+	for field: String in options:
+		var spec: Array = options[field]
+		var id := "Weapon%d" % weapon.kind if field == "damage" else "Weapon%d_%s" % [weapon.kind, field]
+		inputs[field] = _named_number(grid, id, spec[0], spec[1], spec[2], spec[3])
+	_weapon_inputs[weapon.kind] = inputs
+
+
+func _section(page: VBoxContainer, title: String, columns: int) -> GridContainer:
+	_label(page, title).add_theme_font_size_override("font_size", 19)
+	return _grid(page, columns, 0)
+
+
+func _parameter(parent: GridContainer, field: String, id: String, title: String,
+		low: float, high: float, step := 1.0) -> void:
+	_parameter_inputs[field] = _named_number(parent, id, title, low, high, step)
+
+
+func _array_parameter(parent: GridContainer, field: String, id: String, title: String,
+		low: float, high: float, step := 1.0) -> SpinBox:
+	var input := _named_number(parent, id, title, low, high, step)
+	if not _array_inputs.has(field):
+		_array_inputs[field] = []
+	_array_inputs[field].append(input)
+	return input
 
 
 func _page(tabs: TabContainer, title: String) -> HBoxContainer:
@@ -173,7 +280,7 @@ func _label(parent: Control, title: String) -> Label:
 	return label
 
 
-func _grid(parent: HBoxContainer, columns: int, width: float) -> GridContainer:
+func _grid(parent: Control, columns: int, width: float) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = columns
 	grid.custom_minimum_size.x = width
@@ -241,8 +348,17 @@ func read_settings() -> ShooterExperimentSettings:
 	settings.spawn_mode = _mode.selected as ShooterTuning.SpawnMode
 	settings.spawn_interval = _read_number(_interval)
 	settings.max_enemies = int(_read_number(_limit))
-	settings.player_speed = _read_number(_player_speed)
-	settings.heal_amount = int(_read_number(_heal))
+	settings.obstacles_enabled = _obstacles.button_pressed
+	for field: String in _parameter_inputs:
+		settings.set(field, _read_number(_parameter_inputs[field]))
+	for field: String in _array_inputs:
+		var values: Array = settings.get(field)
+		for index in range(values.size()):
+			values[index] = _read_number(_array_inputs[field][index])
+	var color_count := ShooterColor.LABELS.size()
+	for index in range(_multiplier_inputs.size()):
+		@warning_ignore("integer_division")
+		settings.damage_multipliers[index / color_count][index % color_count] = _read_number(_multiplier_inputs[index])
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
 		var inputs := _count_inputs[hue]
 		settings.melee_count_by_hue[hue] = int(_read_number(inputs[0]))
@@ -254,7 +370,8 @@ func read_settings() -> ShooterExperimentSettings:
 			_read_number(inputs[3])
 		)
 	for kind: ShooterWeapon.Kind in _weapon_inputs:
-		settings.weapon_damage[kind] = int(_read_number(_weapon_inputs[kind]))
+		for field: String in _weapon_inputs[kind]:
+			settings.weapon_stats[kind].set(field, _read_number(_weapon_inputs[kind][field]))
 	return settings
 
 
@@ -263,8 +380,17 @@ func _load(settings: ShooterExperimentSettings) -> void:
 	_mode.select(settings.spawn_mode)
 	_interval.value = settings.spawn_interval
 	_limit.value = settings.max_enemies
-	_player_speed.value = settings.player_speed
-	_heal.value = settings.heal_amount
+	_obstacles.button_pressed = settings.obstacles_enabled
+	for field: String in _parameter_inputs:
+		_parameter_inputs[field].value = settings.get(field)
+	for field: String in _array_inputs:
+		var values: Array = settings.get(field)
+		for index in range(values.size()):
+			_array_inputs[field][index].value = values[index]
+	var color_count := ShooterColor.LABELS.size()
+	for index in range(_multiplier_inputs.size()):
+		@warning_ignore("integer_division")
+		_multiplier_inputs[index].value = settings.damage_multipliers[index / color_count][index % color_count]
 	_loading_counts = true
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
 		var inputs := _count_inputs[hue]
@@ -282,7 +408,8 @@ func _load(settings: ShooterExperimentSettings) -> void:
 		inputs[2].value = stats.damage
 		inputs[3].value = stats.interval
 	for kind: ShooterWeapon.Kind in _weapon_inputs:
-		_weapon_inputs[kind].value = settings.weapon_damage[kind]
+		for field: String in _weapon_inputs[kind]:
+			_weapon_inputs[kind][field].value = settings.weapon_stats[kind].get(field)
 
 
 func _read_number(spin: SpinBox) -> float:

@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 signal health_changed(current: float, maximum: int)
 signal died
+signal attack_received(amount: float, attack_color: ShooterColor.Hue)
 signal color_changed(hue: ShooterColor.Hue)
 signal projectile_requested(
 	origin: Vector2, direction: Vector2, from_player: bool, damage: float, attack_color: ShooterColor.Hue
@@ -17,6 +18,7 @@ const IMMUNE_FLASH_TIME := 0.32
 
 var health: float
 var pigment_experiment := false
+var experiment_settings: ShooterExperimentSettings
 var hit_flash := 0.0
 var immune_flash := 0.0
 var facing := Vector2.RIGHT
@@ -55,9 +57,10 @@ func take_damage(amount: float) -> void:
 func receive_attack(
 	base_damage: float, attack_color: ShooterColor.Hue, impact_direction := Vector2.ZERO
 ) -> void:
-	if health == 0 or base_damage <= 0:
+	if health == 0 or base_damage < 0 or (base_damage == 0 and not pigment_experiment):
 		return
 	var amount := resolve_attack_damage(base_damage, attack_color, impact_direction)
+	attack_received.emit(amount, attack_color)
 	if amount == 0:
 		immune_flash = IMMUNE_FLASH_TIME
 		queue_redraw()
@@ -67,6 +70,8 @@ func receive_attack(
 
 func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, _impact_direction: Vector2) -> float:
 	if pigment_experiment:
+		if experiment_settings != null:
+			return base_damage * float(experiment_settings.damage_multipliers[attack_color][combat_color])
 		return ShooterColor.pigment_damage(base_damage, attack_color, combat_color)
 	return ShooterColor.damage(base_damage, attack_color, combat_color)
 

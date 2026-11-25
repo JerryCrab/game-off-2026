@@ -35,6 +35,7 @@ func _run() -> void:
 	await _test_live_restart()
 	await _test_random_and_reset()
 	await _test_batch_cap_and_actions()
+	await _test_extended_parameters()
 	print("Experiment smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -168,7 +169,7 @@ func _test_fixed_batch_and_parameters() -> void:
 	_check(_player.health == player_health - 10.0 and _player.combat_color == WHITE
 		and _player.pigment_amount(GREEN) == 0.0,
 		"The same enemy's fourteen damage empties four matching pigment and deals ten health damage")
-	await _ticks(20)
+	await _ticks(ceili(_player.experiment_settings.stagger_duration * 60.0))
 
 
 func _test_live_restart() -> void:
@@ -181,7 +182,8 @@ func _test_live_restart() -> void:
 	_player.take_damage(12)
 	_player.call("_set_pigment", RED, 30.0)
 	var sample: ShooterWeaponPickup = _round.get_node("World/WeaponSamples/Shotgun")
-	_player.position = sample.global_position
+	_player.position = sample.global_position - Vector2(20.0, 0.0)
+	await _ticks(2)
 	await _key(KEY_E)
 	_pickups.get_child(0).queue_free()
 	_round.call("_spawn_projectile", Vector2(450, 260), Vector2.RIGHT, true, 10, WHITE)
@@ -248,13 +250,13 @@ func _test_random_and_reset() -> void:
 
 	await _key(KEY_ESCAPE)
 	_press("Reset")
-	_check(_spin("PlayerSpeed").value == 260.0 and _spin("Speed0").value == 158.0
+	_check(_spin("PlayerSpeed").value == 260.0 and _spin("Speed0").value == 160.0
 		and _spin("Weapon0").value == 10.0 and _spin("SpawnInterval").value == 2.0
 		and _spin("SpawnLimit").value == 8.0 and _spin("MeleeCount4").value == 0.0
 		and _spin("RangedCount4").value == 0.0,
 		"Restore defaults repopulates both tabs")
 	_press("Continue")
-	_check(_player.move_speed == 260.0 and _player.experiment_settings.weapon_damage[0] == 10,
+	_check(_player.move_speed == 260.0 and _player.experiment_settings.weapon_stats[ShooterWeapon.Kind.KNIFE].damage == 10,
 		"Continuing applies the restored defaults")
 
 
@@ -318,6 +320,86 @@ func _test_batch_cap_and_actions() -> void:
 	_press("Continue")
 	_check(_enemies.get_child_count() == 0 and _timer.is_stopped(),
 		"Continuing after clearing a fixed batch does not respawn it")
+
+
+func _test_extended_parameters() -> void:
+	var arena := _player.arena
+	_player.position = Vector2(185, 225)
+	await _ticks(2)
+	_check(not _player.has_clear_shot(Vector2(420, 225)), "The default obstacle blocks line of sight")
+	var old_health_fraction := _player.health / _player.max_health
+	await _key(KEY_ESCAPE)
+	_spin("PlayerHealth").value = 200
+	_spin("PigmentLimit1").value = 50
+	_spin("InitialPigment1").value = 75
+	_check(_spin("InitialPigment1").value == 50, "Opening pigment inputs clamp to their own limits")
+	_spin("InitialPigment1").value = 20
+	_spin("EnemyProjectileSpeed").value = 500
+	_spin("ProjectileLifetime").value = 1.0
+	_spin("Weapon2_projectile_speed").value = 800
+	_spin("Weapon2_pigment_cost").value = 4
+	_spin("EnemyWindup1").value = 0.25
+	_spin("EnemyRange1").value = 200
+	_spin("Multiplier1_2").value = 3
+	_spin("Multiplier3_2").value = 0
+	_spin("BarrelAmount").value = 45
+	_spin("PigmentDropChance").value = 0
+	(_menu.find_child("ObstaclesEnabled", true, false) as CheckBox).button_pressed = false
+	_press("Continue")
+	_check(_player.health == 200 * old_health_fraction and _player.pigment_amount(RED) == 50.0,
+		"Continue preserves health fraction and clamps live pigment")
+	_check(arena.obstacles_enabled and not _player.has_clear_shot(Vector2(420, 225)),
+		"Continue leaves current obstacles operating")
+	_check((_pickups.get_child(0) as ShooterPickup).amount == 45, "Existing barrels use the latest refills")
+	await _key(KEY_ESCAPE)
+	_set_counts(0, 0, 0, 0, 0)
+	_press("Restart")
+	await scene_changed
+	_bind()
+	arena = _player.arena
+	_player.position = Vector2(185, 225)
+	await _ticks(2)
+	_check(_player.health == 200 and _player.pigment_amount(RED) == 20.0,
+		"Restart applies opening health and pigment")
+	_check(not arena.obstacles_enabled and arena.has_open_route(Vector2(185, 225), Vector2(420, 225))
+		and _player.has_clear_shot(Vector2(420, 225)), "Disabled obstacles leave neither path nor ray blockers")
+	_check(not _player.has_clear_shot(Vector2(0, 225)), "Outer walls survive the obstacle toggle")
+	var enemy := _round.call("_spawn_enemy", Vector2(410, 225), true, GREEN) as ShooterEnemy
+	enemy.set_physics_process(false)
+	_check(enemy.windup_time == 0.25 and enemy.attack_range == 200, "Enemy windup and range are applied")
+	enemy.facing = Vector2.LEFT
+	enemy.call("_attack")
+	var enemy_shot := _projectiles.get_child(0) as ShooterProjectile
+	_check(enemy_shot.launch_speed == 500 and enemy_shot.lifetime == 1.0, "Enemy projectile tuning is copied")
+	_player.weapon = ShooterExperimentSettings.WEAPONS[ShooterWeapon.Kind.PISTOL]
+	_player.combat_color = RED
+	_player.facing = Vector2.RIGHT
+	_player.call("_fire_weapon")
+	var player_shot := _projectiles.get_child(1) as ShooterProjectile
+	_check(player_shot.launch_speed == 800 and player_shot.lifetime == 1.0
+		and _player.pigment_amount(RED) == 16.0, "Weapon-specific cost and player projectile tuning are applied")
+	for projectile in _projectiles.get_children():
+		projectile.queue_free()
+	enemy.receive_attack(5.0, RED)
+	var large := _round.get_node("World/DamageNumber") as Label
+	_check(large.text == "15" and large.get_theme_font_size("font_size") == 27
+		and large.get_theme_color("font_color") == ShooterColor.PALETTE[RED],
+		"Advantaged damage uses the attack color, modified damage and large type")
+	enemy.receive_attack(10.0, BLUE)
+	var feedback := _round.get_node("World").get_children().filter(
+		func(node: Node) -> bool: return node is Label)
+	var small := feedback.back() as Label
+	_check(small.text == "0" and small.get_theme_font_size("font_size") == 14,
+		"Disadvantaged zero damage is shown in small type")
+	enemy.receive_attack(20.0, WHITE)
+	feedback = _round.get_node("World").get_children().filter(func(node: Node) -> bool: return node is Label)
+	var ordinary := feedback.back() as Label
+	_check(ordinary.text == "20" and ordinary.get_theme_font_size("font_size") == 19,
+		"A lethal neutral hit still has damage feedback in ordinary type")
+	_check(_pickups.get_child_count() == 6, "Zero drop probability prevents pigment drops")
+	await _ticks(44)
+	_check(not is_instance_valid(large) and not is_instance_valid(ordinary),
+		"Damage numbers stay after enemy death and expire on schedule")
 
 
 func _freeze_enemies() -> void:

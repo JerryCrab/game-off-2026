@@ -2,8 +2,6 @@ extends Node2D
 
 const MELEE_ENEMY := preload("res://scenes/melee_enemy.tscn")
 const RANGED_ENEMY := preload("res://scenes/ranged_enemy.tscn")
-const ENEMY_PIGMENT := 8
-const BARREL_PIGMENT := 40
 
 static var _tuning := ShooterTuning.new()
 static var _session_spawn_settings: ShooterTuning.SpawnSettings
@@ -72,8 +70,11 @@ func _ready() -> void:
 func _setup_pigment_experiment() -> void:
 	_arena.show_color_zones = false
 	_arena.show_experiment_zones = true
+	if not _experiment_settings.obstacles_enabled:
+		_arena.disable_obstacles()
+	first_spawn_delay = _experiment_settings.first_spawn_delay
 	_player.pigment_experiment = true
-	_apply_experiment_parameters()
+	_apply_experiment_parameters(true)
 	_experiment_menu.apply_requested.connect(_apply_experiment_menu)
 	_experiment_menu.clear_enemies_requested.connect(_clear_enemies_from_menu)
 	_experiment_menu.clear_drops_requested.connect(_clear_drops_from_menu)
@@ -100,7 +101,7 @@ func _setup_pigment_experiment() -> void:
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bar.show_percentage = false
 		bar.step = 0.0
-		bar.max_value = ShooterPlayer.PIGMENT_MAX
+		bar.max_value = _player.pigment_limit(hue)
 		var fill := StyleBoxFlat.new()
 		fill.bg_color = ShooterColor.PALETTE[hue]
 		bar.add_theme_stylebox_override("fill", fill)
@@ -110,7 +111,8 @@ func _setup_pigment_experiment() -> void:
 		_update_pigment(hue, _player.pigment_amount(hue))
 		var x := 512.0 + (hue - ShooterColor.Hue.GREEN) * 54.0
 		for y in [133.0, 183.0]:
-			_add_pigment_pickup(Vector2(x, y), hue, BARREL_PIGMENT, ShooterPickup.Kind.PIGMENT_BARREL)
+			_add_pigment_pickup(Vector2(x, y), hue, _experiment_settings.barrel_amount,
+				ShooterPickup.Kind.PIGMENT_BARREL)
 	_player.pigment_changed.connect(_update_pigment)
 	_pigments.show()
 
@@ -171,15 +173,24 @@ func _apply_experiment_menu(restart: bool) -> void:
 	get_tree().paused = false
 
 
-func _apply_experiment_parameters() -> void:
+func _apply_experiment_parameters(opening := false) -> void:
 	spawn_mode = _experiment_settings.spawn_mode
 	spawn_interval = _experiment_settings.spawn_interval
 	max_enemies = _experiment_settings.max_enemies
-	_player.experiment_settings = _experiment_settings
-	_player.move_speed = _experiment_settings.player_speed
+	spawn_safe_distance = _experiment_settings.spawn_safe_distance
+	_player.apply_experiment_settings(_experiment_settings, opening)
 	for node in _enemies.get_children():
 		var enemy := node as ShooterEnemy
 		enemy.apply_experiment_stats(_experiment_settings)
+	for node in _pickups.get_children():
+		var pickup := node as ShooterPickup
+		match pickup.kind:
+			ShooterPickup.Kind.PIGMENT:
+				pickup.amount = _experiment_settings.pigment_drop_amount
+				pickup.heal_amount = _experiment_settings.heal_amount
+			ShooterPickup.Kind.PIGMENT_BARREL:
+				pickup.amount = _experiment_settings.barrel_amount
+	_update_weapon_hud()
 
 
 func _fixed_points_clear(count: int) -> bool:
@@ -314,6 +325,7 @@ func _spawn_enemy(at: Vector2, use_ranged: bool, hue: ShooterColor.Hue) -> Shoot
 	enemy.pigment_experiment = pigment_experiment
 	if pigment_experiment:
 		enemy.apply_experiment_stats(_experiment_settings)
+		enemy.attack_received.connect(_show_damage_number.bind(enemy))
 	enemy.projectile_requested.connect(_spawn_projectile)
 	enemy.died.connect(_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
@@ -326,9 +338,10 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 		enemy.queue_free()
 		return
 	if pigment_experiment:
-		if enemy.combat_color in ShooterColor.PIGMENTS:
+		if (enemy.combat_color in ShooterColor.PIGMENTS
+				and _loot_rng.randi_range(1, 100) <= _experiment_settings.pigment_drop_chance):
 			_add_pigment_pickup(enemy.global_position, enemy.combat_color,
-				ENEMY_PIGMENT, ShooterPickup.Kind.PIGMENT, _experiment_settings.heal_amount)
+				_experiment_settings.pigment_drop_amount, ShooterPickup.Kind.PIGMENT, _experiment_settings.heal_amount)
 	elif _loot_rng.randi_range(1, 100) <= _tuning.drop_chance:
 		var pickup := ShooterPickup.new()
 		pickup.position = _pickups.to_local(enemy.global_position)
@@ -377,6 +390,10 @@ func _spawn_projectile(
 	projectile.combat_color = attack_color
 	projectile.launch_speed = speed
 	projectile.distance_left = reach
+	if pigment_experiment:
+		projectile.lifetime = _experiment_settings.projectile_lifetime
+		if not from_player:
+			projectile.launch_speed = _experiment_settings.enemy_projectile_speed
 	_projectiles.add_child(projectile)
 
 
@@ -391,7 +408,8 @@ func _update_weapon_hud() -> void:
 	var pickup := _player.nearby_weapon
 	_weapon_hint.visible = pickup != null
 	if pickup != null:
-		_weapon_hint.text = "E 换为 %s  ·  每次消耗 %d 颜料" % [pickup.weapon.title, pickup.weapon.pigment_cost]
+		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
+		_weapon_hint.text = "E 换为 %s  ·  每次消耗 %d 颜料" % [configured.title, configured.pigment_cost]
 
 
 func _update_health(current: float, maximum: int) -> void:
@@ -403,13 +421,44 @@ func _update_health(current: float, maximum: int) -> void:
 func _update_color(hue: ShooterColor.Hue) -> void:
 	_color_text.text = "颜色  " + ShooterColor.LABELS[hue]
 	_color_text.add_theme_color_override("font_color", ShooterColor.PALETTE[hue])
+	if pigment_experiment:
+		for enemy: Node2D in _enemies.get_children():
+			enemy.queue_redraw()
 
 
 func _update_pigment(hue: ShooterColor.Hue, amount: float) -> void:
 	_pigment_labels[hue].text = "%s  %s" % [
 		ShooterColor.LABELS[hue], String.num(amount, 2).trim_suffix(".0"),
 	]
-	_pigment_bars[hue].value = amount
+	var bar := _pigment_bars[hue]
+	bar.max_value = _player.pigment_limit(hue)
+	bar.value = amount
+
+
+func _show_damage_number(amount: float, hue: ShooterColor.Hue, enemy: ShooterEnemy) -> void:
+	var label := Label.new()
+	label.name = "DamageNumber"
+	label.text = String.num(amount, 4).trim_suffix(".0")
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.z_index = 3
+	label.add_theme_color_override("font_color", ShooterColor.PALETTE[hue])
+	label.add_theme_color_override("font_outline_color", Color("#0b1116"))
+	label.add_theme_constant_override("outline_size", 4)
+	var font_size := 19
+	match ShooterColor.relation(hue, enemy.combat_color):
+		ShooterColor.Relation.ADVANTAGE:
+			font_size = 27
+		ShooterColor.Relation.DISADVANTAGE:
+			font_size = 14
+	label.add_theme_font_size_override("font_size", font_size)
+	_world.add_child(label, true)
+	label.position = _world.to_local(enemy.global_position) + Vector2(randf_range(-11.0, 11.0), -52.0)
+	label.position.x -= label.get_combined_minimum_size().x * 0.5
+	var tween := label.create_tween().set_parallel()
+	tween.tween_property(label, "position:y", label.position.y - 28.0, 0.65)
+	tween.tween_property(label, "modulate:a", 0.0, 0.35).set_delay(0.30)
+	tween.chain().tween_callback(label.queue_free)
 
 
 func _finish() -> void:

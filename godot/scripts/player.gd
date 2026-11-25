@@ -10,13 +10,6 @@ signal weapon_projectile_requested(
 const DEFAULT_WEAPON: ShooterWeapon = preload("res://resources/weapons/knife.tres")
 const SWING_TIME := 0.15
 const MELEE_HALF_ANGLE := PI * 0.30
-const PIGMENT_MAX := 100.0
-const COLOR_SWITCH_INTERVAL := 0.5
-const WEAKNESS_DURATION := 3.0
-const WEAKNESS_DAMAGE_TAKEN := 1.5
-const WEAKNESS_DAMAGE_DEALT := 0.75
-const GUARD_BREAK_STAGGER := 0.5
-const GUARD_BREAK_DISTANCE := 96.0
 const GUARD_BREAK_RING_TIME := 0.55
 const WEAKNESS_TINT := Color("#d9befa")
 
@@ -27,13 +20,13 @@ const WEAKNESS_TINT := Color("#d9befa")
 @export_range(32.0, 160.0) var melee_range := 76.0
 
 var tuning := ShooterTuning.new()
-var experiment_settings: ShooterExperimentSettings
 var arena: ShooterArena
 var weapon := DEFAULT_WEAPON
 var nearby_weapon: ShooterWeaponPickup
 var _shot_cooldown := 0.0
 var _attack_cooldown := 0.0
 var _weapon_windup := 0.0
+var _winding_weapon: ShooterWeapon
 var _automatic_fire_time := 0.0
 var _swing_left := 0.0
 var _swing_direction := Vector2.RIGHT
@@ -44,8 +37,9 @@ var _swing_half_angle := 0.0
 var _aim_position: Vector2
 var _wait_for_shoot_release := false
 var _wait_for_melee_release := false
-var _pigment: Array[float] = [PIGMENT_MAX, PIGMENT_MAX, PIGMENT_MAX]
+var _pigment: Array[float] = [0.0, 0.0, 0.0]
 var _switch_cooldown := 0.0
+var _last_switch_interval: float
 var _weakness_left := 0.0
 var _stagger_left := 0.0
 var _knockback_velocity := Vector2.ZERO
@@ -90,7 +84,7 @@ func _physics_process(delta: float) -> void:
 	_wait_for_melee_release = _wait_for_melee_release and Input.is_action_pressed("melee")
 	var speed := move_speed
 	if pigment_experiment and shooting and not _wait_for_shoot_release:
-		speed *= weapon.firing_move_scale
+		speed *= experiment_settings.weapon_stats[weapon.kind].firing_move_scale
 	velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * speed
 	move_and_slide()
 	if not pigment_experiment and arena != null:
@@ -140,45 +134,45 @@ func _update_weapon_attack(delta: float, shooting: bool) -> void:
 	if _weapon_windup > 0.0:
 		_weapon_windup = maxf(0.0, _weapon_windup - delta)
 		if _weapon_windup == 0.0:
-			_fire_weapon()
+			_fire_weapon(_winding_weapon)
 		return
 	if shooting and (automatic or Input.is_action_just_pressed("shoot")) and is_zero_approx(_attack_cooldown):
-		_attack_cooldown = weapon.interval
-		_weapon_windup = weapon.windup
+		_winding_weapon = experiment_settings.weapon_stats[weapon.kind]
+		_attack_cooldown = _winding_weapon.interval
+		_weapon_windup = _winding_weapon.windup
 		if _weapon_windup == 0.0:
-			_fire_weapon()
+			_fire_weapon(_winding_weapon)
 	if automatic and shooting:
 		_automatic_fire_time += delta
 
 
-func _fire_weapon() -> void:
+func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
+	if attack_weapon == null:
+		attack_weapon = experiment_settings.weapon_stats[weapon.kind]
+	var damage := float(attack_weapon.damage)
 	var attack_color := combat_color
-	var damage := float(experiment_settings.weapon_damage[weapon.kind])
 	if _weakness_left > 0.0:
-		damage *= WEAKNESS_DAMAGE_DEALT
+		damage *= experiment_settings.weakness_dealt
 	if attack_color in ShooterColor.PIGMENTS:
-		_set_pigment(attack_color, pigment_amount(attack_color) - weapon.pigment_cost)
-	if weapon.projectile_count == 0:
-		_swing(damage, attack_color, weapon.reach, deg_to_rad(weapon.sweep_degrees) * 0.5, weapon)
+		_set_pigment(attack_color, pigment_amount(attack_color) - attack_weapon.pigment_cost)
+	if attack_weapon.projectile_count == 0:
+		_swing(damage, attack_color, attack_weapon.reach,
+			deg_to_rad(attack_weapon.sweep_degrees) * 0.5, attack_weapon)
 	else:
-		var half_spread := deg_to_rad(weapon.spread_degrees) * 0.5
-		if weapon.kind == ShooterWeapon.Kind.AUTOMATIC:
-			var spread := half_spread * clampf(_automatic_fire_time / weapon.spread_ramp_time, 0.0, 1.0)
-			_emit_weapon_shot(facing.rotated(randf_range(-spread, spread)), damage, attack_color)
-		elif weapon.projectile_count == 1:
-			_emit_weapon_shot(facing, damage, attack_color)
-		else:
-			for index in range(weapon.projectile_count):
-				var angle := lerpf(-half_spread, half_spread, float(index) / (weapon.projectile_count - 1))
-				_emit_weapon_shot(facing.rotated(angle), damage, attack_color)
-	if weapon.player_displacement != 0.0:
-		move_and_collide(facing * weapon.player_displacement)
-
-
-func _emit_weapon_shot(direction: Vector2, damage: float, attack_color: ShooterColor.Hue) -> void:
-	weapon_projectile_requested.emit(
-		global_position, direction, damage, attack_color, weapon.projectile_speed, weapon.reach
-	)
+		var half_spread := deg_to_rad(attack_weapon.spread_degrees) * 0.5
+		var automatic := attack_weapon.kind == ShooterWeapon.Kind.AUTOMATIC
+		if automatic:
+			half_spread *= clampf(_automatic_fire_time / attack_weapon.spread_ramp_time, 0.0, 1.0)
+		for index in range(attack_weapon.projectile_count):
+			var angle := 0.0
+			if automatic or attack_weapon.projectile_count == 1:
+				angle = randf_range(-half_spread, half_spread) if half_spread > 0.0 else 0.0
+			elif attack_weapon.projectile_count > 1:
+				angle = lerpf(-half_spread, half_spread, float(index) / (attack_weapon.projectile_count - 1))
+			weapon_projectile_requested.emit(global_position, facing.rotated(angle), damage, attack_color,
+				attack_weapon.projectile_speed, attack_weapon.reach)
+	if attack_weapon.player_displacement != 0.0:
+		move_and_collide(facing * attack_weapon.player_displacement)
 
 
 func _swing(
@@ -217,11 +211,27 @@ func pigment_amount(hue: ShooterColor.Hue) -> float:
 	return _pigment[hue - ShooterColor.Hue.RED]
 
 
+func pigment_limit(hue: ShooterColor.Hue) -> float:
+	return experiment_settings.pigment_limits[hue - ShooterColor.Hue.RED]
+
+
+func apply_experiment_settings(settings: ShooterExperimentSettings, opening: bool) -> void:
+	experiment_settings = settings
+	move_speed = settings.player_speed
+	health *= float(settings.player_health) / max_health
+	max_health = settings.player_health
+	health_changed.emit(health, max_health)
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		var amount := settings.initial_pigments[hue - ShooterColor.Hue.RED] if opening else pigment_amount(hue)
+		_set_pigment(hue, amount)
+	queue_redraw()
+
+
 func restore_pigment(hue: ShooterColor.Hue, amount: float) -> bool:
 	if not pigment_experiment or hue not in ShooterColor.PIGMENTS or health <= 0.0:
 		return false
 	var current := pigment_amount(hue)
-	if current >= PIGMENT_MAX or amount <= 0.0:
+	if current >= pigment_limit(hue) or amount <= 0.0:
 		return false
 	_set_pigment(hue, current + amount)
 	return true
@@ -229,7 +239,7 @@ func restore_pigment(hue: ShooterColor.Hue, amount: float) -> bool:
 
 func refill_pigments() -> void:
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
-		restore_pigment(hue, PIGMENT_MAX)
+		restore_pigment(hue, pigment_limit(hue))
 
 
 func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, impact_direction: Vector2) -> float:
@@ -237,22 +247,27 @@ func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, i
 	var was_weak := _weakness_left > 0.0
 	if pigment_experiment and attack_color == combat_color and attack_color in ShooterColor.PIGMENTS:
 		var current := pigment_amount(attack_color)
-		var absorbed := minf(current, base_damage - damage)
+		var absorbed := minf(current, maxf(0.0, base_damage - damage))
 		_set_pigment(attack_color, current - absorbed)
-		damage = base_damage - absorbed
+		damage = maxf(base_damage, damage) - absorbed
 		if absorbed > 0.0 and absorbed >= current:
 			_break_guard(attack_color, impact_direction)
-	return damage * WEAKNESS_DAMAGE_TAKEN if was_weak else damage
+	return damage * experiment_settings.weakness_taken if was_weak else damage
 
 
 func _break_guard(hue: ShooterColor.Hue, impact_direction: Vector2) -> void:
-	_weakness_left = WEAKNESS_DURATION
-	_stagger_left = GUARD_BREAK_STAGGER
+	_weakness_left = experiment_settings.weakness_duration
+	_stagger_left = experiment_settings.stagger_duration
 	var direction := -facing if impact_direction.is_zero_approx() else impact_direction.normalized()
-	_knockback_velocity = direction * (GUARD_BREAK_DISTANCE / GUARD_BREAK_STAGGER)
+	_break_origin = global_position
+	var knockback := direction * experiment_settings.guard_break_distance
+	if _stagger_left > 0.0:
+		_knockback_velocity = knockback / _stagger_left
+	else:
+		_knockback_velocity = Vector2.ZERO
+		move_and_collide(knockback)
 	_weapon_windup = 0.0
 	_automatic_fire_time = 0.0
-	_break_origin = global_position
 	_break_color = hue
 	_break_ring_left = GUARD_BREAK_RING_TIME
 
@@ -268,7 +283,7 @@ func _update_stagger(delta: float) -> void:
 
 
 func _set_pigment(hue: ShooterColor.Hue, amount: float) -> void:
-	var remaining := clampf(amount, 0.0, PIGMENT_MAX)
+	var remaining := clampf(amount, 0.0, pigment_limit(hue))
 	_pigment[hue - ShooterColor.Hue.RED] = remaining
 	pigment_changed.emit(hue, remaining)
 	if remaining == 0.0 and combat_color == hue:
@@ -284,7 +299,8 @@ func _update_color_switch() -> void:
 		var hue := colors[(current + offset) % colors.size()]
 		if hue != combat_color and pigment_amount(hue) > 0.0:
 			combat_color = hue
-			_switch_cooldown = COLOR_SWITCH_INTERVAL
+			_last_switch_interval = experiment_settings.switch_interval
+			_switch_cooldown = _last_switch_interval
 			return
 
 
@@ -298,9 +314,9 @@ func _draw() -> void:
 		draw_circle(origin, radius + 4.0, Color(1.0, 0.96, 0.85, remaining),
 			false, 2.0, true)
 	if pigment_experiment and not is_zero_approx(_switch_cooldown):
-		var radius := BODY_RADIUS + 8.0
+		var radius := BODY_RADIUS + 17.0
 		var start_angle := -PI / 2.0
-		var remaining := _switch_cooldown / COLOR_SWITCH_INTERVAL
+		var remaining := _switch_cooldown / _last_switch_interval
 		draw_arc(Vector2.ZERO, radius, start_angle, start_angle + TAU, 32,
 			Color("#456270"), 3.0, true)
 		draw_arc(Vector2.ZERO, radius, start_angle, start_angle + TAU * remaining, 32,
@@ -318,13 +334,16 @@ func _draw() -> void:
 			angle + _swing_half_angle, 24, swing_tint, 2.0, true)
 	var tint := ShooterColor.PALETTE[combat_color]
 	if _weapon_windup > 0.0:
-		var half_angle := deg_to_rad(weapon.sweep_degrees) * 0.5
-		draw_arc(Vector2.ZERO, weapon.reach, facing.angle() - half_angle, facing.angle() + half_angle,
-			24, Color(tint, 0.45), 2.0, true)
+		var half_angle := deg_to_rad(_winding_weapon.sweep_degrees) * 0.5
+		if half_angle > 0.0:
+			draw_arc(Vector2.ZERO, _winding_weapon.reach, facing.angle() - half_angle,
+				facing.angle() + half_angle, 24, Color(tint, 0.45), 2.0, true)
 	var color := Color("#ffcc8e") if hit_flash > 0.0 else tint
 	draw_circle(Vector2.ZERO, BODY_RADIUS, color, true, -1.0, true)
 	draw_circle(Vector2.ZERO, BODY_RADIUS, tint.lightened(0.4), false, 2.0, true)
 	draw_line(facing * 8.0, facing * 23.0, tint, 4.0, true)
+	if pigment_experiment:
+		_draw_pigment_ring()
 	draw_immunity_feedback()
 	if _weakness_left > 0.0:
 		var marker := "硬直 · 虚弱 %.1fs" if _stagger_left > 0.0 else "虚弱 %.1fs"
@@ -334,3 +353,17 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, 144, 15, 4, Color("#121820"))
 		draw_string(ThemeDB.fallback_font, Vector2(-72, -28), marker % seconds,
 			HORIZONTAL_ALIGNMENT_CENTER, 144, 15, WEAKNESS_TINT)
+
+
+func _draw_pigment_ring() -> void:
+	var sector := TAU / 3.0
+	var radius := BODY_RADIUS + 11.0
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		var start := -PI / 2.0 + (hue - ShooterColor.Hue.RED) * sector
+		var tint := ShooterColor.PALETTE[hue]
+		draw_arc(Vector2.ZERO, radius, start, start + sector, 24, Color(tint, 0.34), 2.0, true)
+		var fraction := clampf(pigment_amount(hue) / pigment_limit(hue), 0.0, 1.0)
+		if fraction > 0.0:
+			var active := combat_color == hue
+			draw_arc(Vector2.ZERO, radius, start, start + sector * fraction, 24,
+				tint.lightened(0.28) if active else tint, 4.0 if active else 2.7, true)

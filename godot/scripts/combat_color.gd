@@ -2,6 +2,7 @@ class_name ShooterColor
 extends RefCounted
 
 enum Hue { WHITE, RED, GREEN, BLUE, BLACK }
+enum Relation { NEUTRAL, ADVANTAGE, DISADVANTAGE }
 
 const PALETTE: Array[Color] = [
 	Color("#f2f5ff"),
@@ -12,6 +13,16 @@ const PALETTE: Array[Color] = [
 ]
 const LABELS: Array[String] = ["白", "红", "绿", "蓝", "黑"]
 const PIGMENTS: Array[Hue] = [Hue.RED, Hue.GREEN, Hue.BLUE]
+
+
+static func relation(attack: Hue, target: Hue) -> Relation:
+	var source := PIGMENTS.find(attack)
+	var destination := PIGMENTS.find(target)
+	if source < 0 or destination < 0 or source == destination:
+		return Relation.NEUTRAL
+	return Relation.ADVANTAGE if (source + 1) % PIGMENTS.size() == destination else Relation.DISADVANTAGE
+
+
 const MULTIPLIERS := [
 	[1.0, 1.0, 1.0, 1.0],
 	[1.0, 0.5, 2.0, 0.0],

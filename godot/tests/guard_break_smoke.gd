@@ -69,7 +69,7 @@ func _test_melee_break_and_weakness() -> void:
 	red_melee.call("_attack")
 	_check(_player.combat_color == WHITE and _player.pigment_amount(RED) == 0.0
 		and _player.health == 97.5, "The breaking hit uses the pre-break damage rules")
-	_check(_remaining("_weakness_left") == 3.0 and _remaining("_stagger_left") == 0.3
+	_check(_remaining("_weakness_left") == 3.0 and _remaining("_stagger_left") == 0.5
 		and _remaining("_break_ring_left") > 0.0, "A guard break starts weakness, stagger and burst")
 	_check(_remaining("_weapon_windup") == 0.0, "Guard break interrupts the unfinished sword swing")
 	_player.receive_attack(10, RED)
@@ -92,7 +92,7 @@ func _test_melee_break_and_weakness() -> void:
 	_check(_player.combat_color == WHITE and _projectiles.get_child_count() == 0
 		and _player.position.y == origin.y, "Stagger blocks switching, combat input and walking")
 	Input.action_release("move_up")
-	await _ticks(18)
+	await _ticks(ceili(_player.experiment_settings.stagger_duration * 60.0))
 	_check(is_equal_approx(_player.position.x, origin.x + 96.0) and _player.position.y == origin.y,
 		"Melee guard break pushes the player 96 pixels away from the attacker")
 

@@ -46,13 +46,15 @@ const CELL_SIZE := 24
 const CLEARANCE := 16.0
 var show_color_zones := true
 var show_experiment_zones := false
+var obstacles_enabled := true
+var _obstacle_walls: Array[StaticBody2D]
 var _routes := AStarGrid2D.new()
 var _route_probe := CircleShape2D.new()
 
 
 func _ready() -> void:
 	for box in OBSTACLES:
-		_add_wall(box)
+		_obstacle_walls.append(_add_wall(box))
 	_add_wall(Rect2(FIELD.position - Vector2(12, 12), Vector2(FIELD.size.x + 24, 12)))
 	_add_wall(Rect2(FIELD.position - Vector2(12, 0), Vector2(12, FIELD.size.y)))
 	_add_wall(Rect2(FIELD.end.x, FIELD.position.y, 12, FIELD.size.y))
@@ -61,7 +63,7 @@ func _ready() -> void:
 	_route_probe.radius = BODY_RADIUS - 0.1
 
 
-func _add_wall(box: Rect2) -> void:
+func _add_wall(box: Rect2) -> StaticBody2D:
 	var wall := StaticBody2D.new()
 	wall.position = box.get_center()
 	wall.collision_layer = WORLD
@@ -72,6 +74,18 @@ func _add_wall(box: Rect2) -> void:
 	collider.shape = shape
 	wall.add_child(collider)
 	add_child(wall)
+	return wall
+
+
+func disable_obstacles() -> void:
+	obstacles_enabled = false
+	for wall in _obstacle_walls:
+		remove_child(wall)
+		wall.queue_free()
+	_obstacle_walls.clear()
+	_routes.clear()
+	_build_routes()
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -96,9 +110,10 @@ func _draw() -> void:
 		for point in FIXED_SPAWN_POINTS:
 			draw_circle(point, 4.0, Color("#49636b"), false, 1.0, true)
 	draw_rect(FIELD, Color("#6b8691"), false, 2.0)
-	for box in OBSTACLES:
-		draw_rect(box, Color("#3c515b"))
-		draw_rect(box, Color("#788e98"), false, 2.0)
+	if obstacles_enabled:
+		for box in OBSTACLES:
+			draw_rect(box, Color("#3c515b"))
+			draw_rect(box, Color("#788e98"), false, 2.0)
 
 
 func _draw_experiment_zone(bounds: Rect2, title: String) -> void:
@@ -130,10 +145,11 @@ func _build_routes() -> void:
 			if not FIELD.grow(-CLEARANCE).has_point(center):
 				_routes.set_point_solid(cell)
 				continue
-			for box in OBSTACLES:
-				if box.grow(CLEARANCE).has_point(center):
-					_routes.set_point_solid(cell)
-					break
+			if obstacles_enabled:
+				for box in OBSTACLES:
+					if box.grow(CLEARANCE).has_point(center):
+						_routes.set_point_solid(cell)
+						break
 
 
 func route_to(origin: Vector2, destination: Vector2) -> PackedVector2Array:

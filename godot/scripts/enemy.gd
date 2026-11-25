@@ -23,6 +23,7 @@ var _waypoint := 0
 
 
 func apply_experiment_stats(settings: ShooterExperimentSettings) -> void:
+	experiment_settings = settings
 	var stats := settings.enemy_stats[ShooterExperimentSettings.enemy_profile(kind == Kind.RANGED, combat_color)]
 	if stats.health != max_health:
 		health *= float(stats.health) / max_health
@@ -33,6 +34,8 @@ func apply_experiment_stats(settings: ShooterExperimentSettings) -> void:
 	move_speed = stats.speed
 	attack_damage = stats.damage
 	attack_interval = stats.interval
+	windup_time = settings.enemy_windups[kind]
+	attack_range = settings.enemy_ranges[kind]
 
 
 func _ready() -> void:
@@ -71,6 +74,8 @@ func _physics_process(delta: float) -> void:
 			if pigment_experiment:
 				_cooldown = attack_interval
 				_windup_left = minf(windup_time, attack_interval * 0.5)
+			if _windup_left == 0.0:
+				_attack()
 	else:
 		_chase()
 	tick_feedback(delta)
@@ -129,7 +134,7 @@ func _draw() -> void:
 		])
 		draw_colored_polygon(triangle, body_color)
 		triangle.append(triangle[0])
-		draw_polyline(triangle, Color("#d9e4e8"), 2.0, true)
+		_draw_combat_outline(triangle, Color("#a7adbd"))
 	elif kind == Kind.MELEE:
 		var diamond := PackedVector2Array([
 			Vector2(16, 0), Vector2(0, 16), Vector2(-16, 0), Vector2(0, -16),
@@ -140,9 +145,29 @@ func _draw() -> void:
 			draw_polyline(diamond, Color("#a7adbd"), 2.0, true)
 	else:
 		draw_rect(Rect2(-12, -12, 24, 24), body_color)
-		if combat_color == ShooterColor.Hue.BLACK:
+		if pigment_experiment:
+			_draw_combat_outline(PackedVector2Array([
+				Vector2(-12, -12), Vector2(12, -12), Vector2(12, 12),
+				Vector2(-12, 12), Vector2(-12, -12),
+			]), Color.TRANSPARENT if combat_color != ShooterColor.Hue.BLACK else Color("#a7adbd"))
+		elif combat_color == ShooterColor.Hue.BLACK:
 			draw_rect(Rect2(-12, -12, 24, 24), Color("#a7adbd"), false, 2.0)
 	draw_line(facing * 5.0, facing * 20.0, color.darkened(0.68), 3.0, true)
 	if health < max_health:
 		draw_health_bar()
 	draw_immunity_feedback()
+
+
+func _draw_combat_outline(points: PackedVector2Array, default_tint: Color) -> void:
+	var relation := ShooterColor.Relation.NEUTRAL
+	if is_instance_valid(target):
+		relation = ShooterColor.relation(target.combat_color, combat_color)
+	match relation:
+		ShooterColor.Relation.ADVANTAGE:
+			draw_polyline(points, Color.WHITE, 4.0, true)
+		ShooterColor.Relation.DISADVANTAGE:
+			draw_polyline(points, Color("#a7adbd"), 6.0, true)
+			draw_polyline(points, Color.BLACK, 3.5, true)
+		_:
+			if default_tint.a > 0.0:
+				draw_polyline(points, default_tint, 2.0, true)

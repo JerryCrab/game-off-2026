@@ -11,10 +11,12 @@ var damage: float
 var combat_color := ShooterColor.Hue.WHITE
 var launch_speed := 0.0
 var distance_left := INF
-var _time_left := LIFETIME
+var lifetime := LIFETIME
+var _time_left: float
 
 
 func _ready() -> void:
+	_time_left = lifetime
 	z_index = 1
 	process_physics_priority = 20
 	add_to_group(&"shooter_projectiles")

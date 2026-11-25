@@ -87,6 +87,10 @@ func batch_size() -> int:
 	return total
 
 
+static func last_random_hue(ranged: bool) -> ShooterColor.Hue:
+	return ShooterColor.Hue.BLUE if ranged else ShooterColor.Hue.BLACK
+
+
 static func enemy_profile(ranged: bool, hue: ShooterColor.Hue) -> Profile:
 	match hue:
 		ShooterColor.Hue.WHITE:

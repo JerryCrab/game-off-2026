@@ -37,12 +37,13 @@ var _weapon_inputs: Dictionary[ShooterWeapon.Kind, Dictionary]
 var _enemy_inputs: Dictionary[ShooterExperimentSettings.Profile, Array]
 var _behavior_type: OptionButton
 var _behavior_preset: OptionButton
+var _behavior_spawn_hint: Label
 var _dash_section: VBoxContainer
 var _behavior_inputs: Dictionary[String, SpinBox]
 var _skill_numbers: Dictionary[String, Dictionary]
 var _skill_toggles: Dictionary[String, Dictionary]
 var _behavior_drafts: Array[ShooterEnemyBehavior.Config]
-var _behavior_index := 0
+var _behavior_index: int = ShooterColor.Hue.RED
 var batch_queued := false
 
 
@@ -104,6 +105,7 @@ func _build_spawn_page(tabs: TabContainer) -> void:
 	_strategy.item_selected.connect(_on_strategy_changed)
 	_label(options, "随机敌人类型")
 	_mode = _option(options, "EnemyType", ["混合", "仅近战", "仅远程"])
+	_mode.item_selected.connect(_update_behavior_spawn_hint)
 	_interval = _named_number(options, "SpawnInterval", "随机刷新间隔（秒）", 0.1, 30.0, 0.05)
 	_limit = _named_number(options, "SpawnLimit", "随机场上上限", 1, 24)
 	_button(left, "ClearEnemies", "清除场上所有怪物").pressed.connect(clear_enemies_requested.emit)
@@ -149,6 +151,7 @@ func _update_batch_limits(_value := 0.0) -> void:
 		for spin: SpinBox in pair:
 			spin.max_value = spin.value + remaining
 	_batch_total.text = "固定批次  %d / %d 只" % [total, capacity]
+	_update_behavior_spawn_hint()
 
 
 func _build_parameter_page(tabs: TabContainer) -> void:
@@ -273,11 +276,17 @@ func _build_behavior_page(tabs: TabContainer) -> void:
 	for kind in ["近战", "远程"]:
 		for hue in ShooterColor.LABELS:
 			type_labels.append("%s色%s" % [hue, kind])
-	_label(selection, "出生类型（仅对新生成敌人生效）")
+	_label(selection, "出生类型")
 	_behavior_type = _option(selection, "BehaviorType", type_labels)
 	_behavior_type.item_selected.connect(_select_behavior_type)
 	_label(selection, "行为预设")
 	_behavior_preset = _option(selection, "BehaviorPreset", [])
+	_behavior_spawn_hint = _label(page, "")
+	_behavior_spawn_hint.name = "BehaviorSpawnHint"
+	_behavior_spawn_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var skill_hint := _label(page, "技能概率只在满足触发距离、视线和冷却条件时判定。变色完成时，玩家需处于红、绿或蓝色。")
+	skill_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	skill_hint.add_theme_color_override("font_color", Color("#b7cdd4"))
 	var behavior_grid := _section(page, "行为条件", 2)
 	_behavior_number(behavior_grid, "alert_distance", "AlertDistance", "警戒距离（px）", 1, 1200)
 	_behavior_number(behavior_grid, "discovery_distance", "DiscoveryDistance", "发现距离（px）", 1, 1200)
@@ -329,6 +338,28 @@ func _select_behavior_type(index: int) -> void:
 	_save_behavior()
 	_behavior_index = index
 	_show_behavior(_behavior_drafts[index])
+	_update_behavior_spawn_hint()
+
+
+func _update_behavior_spawn_hint(_selected := 0) -> void:
+	if _behavior_spawn_hint == null:
+		return
+	var hue_count := ShooterColor.LABELS.size()
+	var ranged := _behavior_index >= hue_count
+	var hue := (_behavior_index % hue_count) as ShooterColor.Hue
+	var type_label := _behavior_type.get_item_text(_behavior_index)
+	var warning := ""
+	if _strategy.selected == ShooterExperimentSettings.SpawnStrategy.FIXED:
+		var count: SpinBox = _count_inputs[hue][int(ranged)]
+		if count.value == 0.0:
+			warning = "本批次没有%s。请到「怪物生成」增加对应数量。" % type_label
+	else:
+		var excluded_mode := ShooterTuning.SpawnMode.MELEE_ONLY if ranged else ShooterTuning.SpawnMode.RANGED_ONLY
+		var type_allowed := _mode.selected != excluded_mode
+		if not type_allowed or hue < ShooterColor.Hue.RED or hue > ShooterExperimentSettings.last_random_hue(ranged):
+			warning = "当前随机设置不会生成%s。请选择会生成的类型，或使用固定批次。" % type_label
+	_behavior_spawn_hint.text = warning if not warning.is_empty() else "配置仅用于新生成的%s。可用「重开」立即按当前配置开始测试。" % type_label
+	_behavior_spawn_hint.add_theme_color_override("font_color", Color("#ffc58e") if not warning.is_empty() else Color("#c7dce0"))
 
 
 func _show_behavior(config: ShooterEnemyBehavior.Config) -> void:
@@ -581,6 +612,7 @@ func _queue_batch() -> void:
 func _on_strategy_changed(_index: int) -> void:
 	batch_queued = false
 	show_message("")
+	_update_behavior_spawn_hint()
 
 
 func _reset() -> void:

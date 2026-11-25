@@ -315,7 +315,9 @@ func _try_spawn() -> void:
 	if spawn_mode == ShooterTuning.SpawnMode.MIXED:
 		use_ranged = _rng.randi_range(0, 1) == 1
 	var spawn_point := candidates[_rng.randi_range(0, candidates.size() - 1)]
-	var last_hue := ShooterColor.Hue.BLACK if pigment_experiment and not use_ranged else ShooterColor.Hue.BLUE
+	var last_hue := ShooterColor.Hue.BLUE
+	if pigment_experiment:
+		last_hue = ShooterExperimentSettings.last_random_hue(use_ranged)
 	var hue := _rng.randi_range(ShooterColor.Hue.RED, last_hue) as ShooterColor.Hue
 	_spawn_enemy(spawn_point, use_ranged, hue)
 

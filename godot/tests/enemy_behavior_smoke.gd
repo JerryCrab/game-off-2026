@@ -29,6 +29,7 @@ func _run() -> void:
 	await _test_dash()
 	await _test_recolor()
 	await _test_menu()
+	await _test_menu_skill_flow()
 	await _test_legacy_windup()
 	print("Enemy behavior smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures else 0)
@@ -256,6 +257,52 @@ func _test_menu() -> void:
 	next = _spawn(Vector2(730, 400), false, BLUE)
 	_check(next.behavior.config.preset == Preset.MELEE_CHASE and not next.behavior.config.dash.enabled,
 		"Restore defaults and restart apply the original preset and skill state")
+
+
+func _test_menu_skill_flow() -> void:
+	await _clear()
+	_player.position = Vector2(732, 124)
+	_player.combat_color = BLUE
+	paused = true
+	_menu.open(_settings, "")
+	var types: OptionButton = _menu.find_child("BehaviorType", true, false)
+	var hint: Label = _menu.find_child("BehaviorSpawnHint", true, false)
+	_check(types.selected == RED and hint.text.contains("新生成的红色近战"),
+		"Behavior defaults to a melee type eligible for random and default fixed spawns")
+	types.select(WHITE)
+	types.item_selected.emit(WHITE)
+	_check(hint.text.contains("随机设置不会生成白色近战"), "Random excludes the previously selected white melee")
+	types.select(RED)
+	types.item_selected.emit(RED)
+	var mode: OptionButton = _menu.find_child("EnemyType", true, false)
+	mode.select(ShooterTuning.SpawnMode.RANGED_ONLY)
+	mode.item_selected.emit(mode.selected)
+	_check(hint.text.contains("随机设置不会生成红色近战"), "Random type filter is reflected in the hint")
+	var strategy: OptionButton = _menu.find_child("Strategy", true, false)
+	strategy.select(ShooterExperimentSettings.SpawnStrategy.FIXED)
+	strategy.item_selected.emit(strategy.selected)
+	for hue in ShooterExperimentSettings.BATCH_HUES:
+		_menu.find_child("MeleeCount%d" % hue, true, false).value = 0
+		_menu.find_child("RangedCount%d" % hue, true, false).value = 0
+	_check(hint.text.contains("本批次没有红色近战"), "Fixed batch warns when the selected type has zero count")
+	_menu.find_child("MeleeCount%d" % RED, true, false).value = 1
+	_check(hint.text.contains("新生成的红色近战"), "A matching fixed batch clears the missing-type warning")
+	for prefix in ["Dash", "Recolor"]:
+		_menu.find_child(prefix + "Enabled", true, false).button_pressed = true
+		_menu.find_child(prefix + "Chance", true, false).value = 100.0
+	_menu.find_child("QueueBatch", true, false).pressed.emit()
+	_menu.find_child("Continue", true, false).pressed.emit()
+	var enemies := _round.get_node("World/Enemies")
+	_check(enemies.get_child_count() == 1, "Menu spawns one matching enemy using the actual fixed batch flow")
+	if enemies.get_child_count() != 1:
+		return
+	var enemy: ShooterEnemy = enemies.get_child(0)
+	await _ticks(4)
+	_check(enemy.behavior.state == State.DASH_CHARGE, "Dash enabled in the menu enters charge at 100%")
+	await _ticks(120)
+	_check(enemy.behavior.state == State.RECOLOR_CHARGE, "Matching enemy charges recolor after its dash")
+	await _ticks(118)
+	_check(enemy.combat_color == GREEN, "Recolor enabled in the menu reaches the correct target hue")
 
 
 func _test_legacy_windup() -> void:

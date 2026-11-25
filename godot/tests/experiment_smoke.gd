@@ -36,6 +36,7 @@ func _run() -> void:
 	await _test_random_and_reset()
 	await _test_batch_cap_and_actions()
 	await _test_extended_parameters()
+	await _test_config_files()
 	print("Experiment smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -400,6 +401,92 @@ func _test_extended_parameters() -> void:
 	await _ticks(44)
 	_check(not is_instance_valid(large) and not is_instance_valid(ordinary),
 		"Damage numbers stay after enemy death and expire on schedule")
+
+
+func _test_config_files() -> void:
+	await _key(KEY_ESCAPE)
+	var folder := ProjectSettings.globalize_path("res://../tmp")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var path := folder.path_join("config-smoke-%d.json" % OS.get_process_id())
+	var copy := path.get_basename() + "-copy.json"
+	var dialog: FileDialog = _menu.find_child("ConfigFileDialog", true, false)
+	_set_option("Strategy", 1)
+	_set_option("EnemyType", int(ShooterTuning.SpawnMode.RANGED_ONLY))
+	_set_counts(1, 0, 0, 0, 0)
+	_spin("RangedCount0").value = 2
+	_spin("PigmentLimit1").value = 160
+	_spin("InitialPigment1").value = 141
+	_spin("PlayerSpeed").value = 317
+	_spin("Weapon2_projectile_speed").value = 987
+	_spin("Multiplier1_2").value = 1.37
+	_spin("DashMinDistance").value = 180
+	_spin("DashMaxDistance").value = 225
+	_menu.find_child("DashEnabled", true, false).button_pressed = true
+	var preset := ShooterEnemyBehavior.Preset.MELEE_ALERT
+	_menu.find_child("PresetMelee%d_%d" % [RED, preset], true, false).button_pressed = true
+	_press("ExportConfig")
+	_check(dialog.visible and dialog.file_mode == FileDialog.FILE_MODE_SAVE_FILE, "Export button opens a JSON save dialog")
+	await _key(KEY_ESCAPE)
+	_check(not dialog.visible and paused and _menu.visible, "Escape closes the dialog before resuming the round")
+	_select_config_file(dialog, "ExportConfig", path)
+	var text := FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(text)
+	_check(parsed is Dictionary, "Export writes valid JSON")
+	if not parsed is Dictionary:
+		return
+	var values: Dictionary = parsed["settings"]
+	_check(values["PlayerSpeed"] == 317.0 and values["RangedCount0"] == 2.0
+		and values["DashEnabled"] == true and values["MeleePreset1"] == preset,
+		"Export captures pending edits from all four pages")
+	_press("Reset")
+	_set_counts(0, 0, 0, 20, 0)
+	_spin("DashMinDistance").value = 600
+	var speed_before := _player.move_speed
+	_press("QueueBatch")
+	_select_config_file(dialog, "ImportConfig", path)
+	var imported := _menu.read_settings()
+	_check(paused and _menu.visible and not _menu.batch_queued and _player.move_speed == speed_before,
+		"Import replaces drafts and clears pending generation without applying changes to the round")
+	_check(imported.batch_size() == 3 and imported.strategy == ShooterExperimentSettings.SpawnStrategy.FIXED
+		and imported.initial_pigments[0] == 141.0 and imported.weapon_stats[ShooterWeapon.Kind.PISTOL].projectile_speed == 987.0
+		and imported.melee_presets[RED] == preset and imported.behavior_parameters.dash.minimum_distance == 180.0,
+		"Import restores dependent values and behavior settings through the normal menu readback")
+	_select_config_file(dialog, "ExportConfig", copy)
+	_check(text == FileAccess.get_file_as_string(copy), "All exported configuration fields round-trip identically")
+
+	var file := FileAccess.open(copy, FileAccess.WRITE)
+	file.store_string("{invalid")
+	file.close()
+	_select_config_file(dialog, "ImportConfig", copy)
+	_check((_menu.get("_message") as Label).text.contains("JSON 格式错误"), "Invalid JSON has a visible error")
+	parsed["version"] = 999
+	file = FileAccess.open(copy, FileAccess.WRITE)
+	file.store_string(JSON.stringify(parsed))
+	file.close()
+	_select_config_file(dialog, "ImportConfig", copy)
+	_check((_menu.get("_message") as Label).text.contains("版本不受支持"), "Unsupported versions are rejected")
+	parsed["version"] = 1
+	values["RangedCount0"] = 20
+	file = FileAccess.open(copy, FileAccess.WRITE)
+	file.store_string(JSON.stringify(parsed))
+	file.close()
+	_select_config_file(dialog, "ImportConfig", copy)
+	_check((_menu.get("_message") as Label).text.contains("总数超出上限")
+		and _menu.read_settings().batch_size() == 3, "Out-of-range batches leave the current draft intact")
+	_press("Restart")
+	await scene_changed
+	_bind()
+	_check(_player.move_speed == 317.0 and _player.pigment_amount(RED) == 141.0
+		and _enemies.get_child_count() == 3,
+		"Restart applies imported settings to a new round")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(copy)
+
+
+func _select_config_file(dialog: FileDialog, button: String, path: String) -> void:
+	_press(button)
+	dialog.hide()
+	dialog.file_selected.emit(path)
 
 
 func _freeze_enemies() -> void:

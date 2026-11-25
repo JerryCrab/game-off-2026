@@ -19,6 +19,7 @@ const BEHAVIOR_TITLES := {
 	ShooterEnemyBehavior.Preset.MELEE_ALERT: "范围警戒",
 	ShooterEnemyBehavior.Preset.WANDER_DISCOVERY: "游荡发现",
 }
+const ExperimentConfigFile := preload("res://scripts/experiment_config_file.gd")
 
 var _strategy: OptionButton
 var _mode: OptionButton
@@ -40,6 +41,8 @@ var _ranged_preset_groups: Array[ButtonGroup]
 var _behavior_inputs: Dictionary[String, SpinBox]
 var _skill_numbers: Dictionary[String, Dictionary]
 var _skill_toggles: Dictionary[String, Dictionary]
+var _config_file := ExperimentConfigFile.new()
+var _config_dialog: FileDialog
 var batch_queued := false
 
 
@@ -80,10 +83,18 @@ func _ready() -> void:
 
 	var actions := HBoxContainer.new()
 	content.add_child(actions)
+	_button(actions, "ImportConfig", "导入配置").pressed.connect(_open_config_dialog.bind(false))
+	_button(actions, "ExportConfig", "导出配置").pressed.connect(_open_config_dialog.bind(true))
 	_button(actions, "Reset", "恢复默认").pressed.connect(_reset)
 	_continue = _button(actions, "Continue", "继续")
 	_continue.pressed.connect(apply_requested.emit.bind(false))
 	_button(actions, "Restart", "重开").pressed.connect(apply_requested.emit.bind(true))
+	_config_dialog = FileDialog.new()
+	_config_dialog.name = "ConfigFileDialog"
+	_config_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_config_dialog.add_filter("*.json", "JSON 配置")
+	_config_dialog.file_selected.connect(_config_file_selected)
+	add_child(_config_dialog)
 
 
 func _build_spawn_page(tabs: TabContainer) -> void:
@@ -224,6 +235,7 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 	_obstacles.name = "ObstaclesEnabled"
 	_obstacles.text = "开启"
 	arena.add_child(_obstacles)
+	_config_file.register(_obstacles)
 	_parameter(arena, "first_spawn_delay", "FirstSpawnDelay", "随机首刷延迟（秒，重开生效）", 0.05, 30, 0.05)
 	_parameter(arena, "spawn_safe_distance", "SpawnSafeDistance", "随机刷怪安全距离（px）", 0, 1200)
 
@@ -292,6 +304,7 @@ func _build_preset_table(parent: HBoxContainer, title: String, groups: Array[But
 		_label(grid, color)
 		var group := ButtonGroup.new()
 		groups.append(group)
+		_config_file.register_preset("%sPreset%d" % ["Melee" if title == "近战" else "Ranged", hue], group)
 		for preset in presets:
 			var radio := Button.new()
 			radio.name = "Preset%s%d_%d" % ["Melee" if title == "近战" else "Ranged", hue, preset]
@@ -351,6 +364,7 @@ func _build_skill_fields(grid: GridContainer, skill_name: String, id: String) ->
 		check.text = "是"
 		check.accessibility_name = entry[2]
 		grid.add_child(check)
+		_config_file.register(check)
 		toggles[entry[0]] = check
 	_skill_toggles[skill_name] = toggles
 	_skill_numbers[skill_name] = {
@@ -463,6 +477,7 @@ func _option(parent: Control, id: String, titles: Array[String]) -> OptionButton
 	for title in titles:
 		option.add_item(title)
 	parent.add_child(option)
+	_config_file.register(option)
 	return option
 
 
@@ -476,6 +491,7 @@ func _number(parent: GridContainer, id: String, low: float, high: float, step :=
 	spin.custom_minimum_size = Vector2(75, 30)
 	spin.select_all_on_focus = true
 	parent.add_child(spin)
+	_config_file.register(spin)
 	return spin
 
 
@@ -600,7 +616,39 @@ func _reset() -> void:
 	show_message("默认值已填入，继续或重开时应用。")
 
 
+func _open_config_dialog(exporting: bool) -> void:
+	# Commit any pending number before focus moves into the file dialog.
+	read_settings()
+	_config_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if exporting else FileDialog.FILE_MODE_OPEN_FILE
+	_config_dialog.title = "导出实验配置" if exporting else "导入实验配置"
+	_config_dialog.current_file = "shooter-config.json" if exporting else ""
+	_config_dialog.popup_centered_ratio(0.82)
+
+
+func _config_file_selected(path: String) -> void:
+	if _config_dialog.file_mode == FileDialog.FILE_MODE_SAVE_FILE:
+		var error := _config_file.save(path, _read_number)
+		show_message("已导出配置。" if error.is_empty() else error)
+		return
+	var result := _config_file.load_values(path)
+	if result.has("error"):
+		show_message(result["error"])
+		return
+	_loading_counts = true
+	for pair in _count_inputs.values():
+		for spin: SpinBox in pair:
+			spin.max_value = ShooterArena.FIXED_SPAWN_POINTS.size()
+	_config_file.apply(result["values"])
+	_loading_counts = false
+	_update_batch_limits()
+	batch_queued = false
+	show_message("配置已导入，选择「继续」或「重开」应用。")
+
+
 func close_spawn_choices() -> bool:
+	if _config_dialog.visible:
+		_config_dialog.hide()
+		return true
 	for option in [_strategy, _mode]:
 		if option.get_popup().visible:
 			option.get_popup().hide()

@@ -11,6 +11,7 @@ var _round: Node2D
 var _player: ShooterPlayer
 var _settings: ShooterExperimentSettings
 var _menu: ShooterExperimentMenu
+var _effects: ShooterEnemySkillEffects
 var _checks := 0
 var _failures := 0
 
@@ -28,6 +29,7 @@ func _run() -> void:
 	await _test_dash()
 	await _test_recolor()
 	await _test_menu()
+	await _test_legacy_windup()
 	print("Enemy behavior smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures else 0)
 
@@ -36,6 +38,7 @@ func _bind() -> void:
 	_round = current_scene as Node2D
 	_player = _round.get_node("World/Player")
 	_menu = _round.get_node("HUD/ExperimentMenu")
+	_effects = _round.get_node("World/EnemySkillEffects")
 	_settings = _round.get("_experiment_settings")
 	_round.get_node("World/SpawnTimer").stop()
 
@@ -43,9 +46,15 @@ func _bind() -> void:
 func _test_presets() -> void:
 	_player.position = Vector2(490, 360)
 	var ranged := _spawn(Vector2(670, 360), true)
-	await _ticks(30)
+	await _ticks(7)
+	var windup_ratio := ranged.charge_remaining_ratio()
+	ranged.windup_time = 0.0
+	_check(windup_ratio > 0.0 and windup_ratio < 1.0 and windup_ratio == ranged.charge_remaining_ratio(),
+		"Experimental ranged progress tracks the started windup even if its setting changes")
+	await _ticks(23)
 	_check(ranged.behavior.state == State.ATTACK and ranged.position == Vector2(670, 360)
-		and _round.get_node("World/Projectiles").get_child_count() > 0, "Ranged enemy fires from a valid position")
+		and ranged.charge_remaining_ratio() == 0.0 and _round.get_node("World/Projectiles").get_child_count() > 0,
+		"Ranged enemy fires from a valid position and its progress disappears")
 	await _clear()
 	var ranged_config := _settings.behavior_config(true, RED)
 	ranged_config.preset = Preset.RANGED_INTERMITTENT
@@ -58,6 +67,11 @@ func _test_presets() -> void:
 	var melee := _spawn(Vector2(750, 360))
 	await _ticks(12)
 	_check(melee.behavior.state == State.CHASE and melee.position.x < 750, "Melee default chases immediately")
+	await _clear()
+	melee = _spawn(Vector2(525, 360))
+	await _ticks(7)
+	_check(melee.behavior.state == State.ATTACK and melee.charge_remaining_ratio() > 0.0
+		and melee.charge_remaining_ratio() < 1.0, "Experimental melee exposes ordinary attack progress")
 	await _clear()
 	var melee_config := _settings.behavior_config(false, RED)
 	melee_config.preset = Preset.MELEE_ALERT
@@ -98,19 +112,31 @@ func _test_dash() -> void:
 	await _ticks(12)
 	_check(enemy.behavior.state == State.DASH_CHARGE, "Entered dash range outside ordinary attack reach")
 	var charge_left := enemy.behavior.time_left
+	var charge_ratio := enemy.charge_remaining_ratio()
+	_check(charge_ratio > 0.0 and charge_ratio < 1.0 and _effects._traces.is_empty(),
+		"Dash charging displays progress without prematurely emitting a trail")
 	paused = true
 	await _ticks(10)
-	_check(enemy.behavior.time_left == charge_left, "Pause freezes skill charging")
+	_check(enemy.behavior.time_left == charge_left and enemy.charge_remaining_ratio() == charge_ratio,
+		"Pause freezes skill charging and its progress ratio")
 	paused = false
 	var health := _player.health
 	_player.position = Vector2(605, 365)
-	await _ticks(71)
+	for tick in range(71):
+		if enemy.behavior.state == State.STUN:
+			break
+		await _ticks(1)
 	_check(enemy.behavior.state == State.STUN and _player.health == health - config.dash_damage,
 		"Dash connects once and enters stun")
+	_check(enemy.charge_remaining_ratio() == 0.0 and not _effects._traces.is_empty()
+		and _effects._traces[0].center.x > enemy.position.x and _effects._traces[0].direction.x < -0.99,
+		"Dash leaves world-space traces behind its actual westward movement and clears charge on launch")
 	var stun_position := enemy.position
 	await _ticks(10)
 	_check(enemy.position == stun_position and _player.health == health - config.dash_damage,
 		"Stun stops movement and additional attacks")
+	await _ticks(10)
+	_check(_effects._traces.is_empty(), "Dash remnants expire after movement stops")
 	await _clear()
 	config.dash.requires_sight = false
 	config.dash.minimum_distance = 0.0
@@ -118,10 +144,15 @@ func _test_dash() -> void:
 	enemy = _spawn(Vector2(430, 226))
 	config.dash.maximum_distance = 240.0
 	health = _player.health
-	await _ticks(77)
+	await _ticks(69)
 	_check(enemy.behavior.state == State.STUN and absf(enemy.position.x - 408.0) < 0.3 and _player.health == health,
 		"Swept dash stops at an obstacle before touching player")
+	var traces_stop_at_wall := not _effects._traces.is_empty()
+	for trace in _effects._traces:
+		traces_stop_at_wall = traces_stop_at_wall and trace.center.x >= enemy.position.x
+	_check(traces_stop_at_wall, "No trail sample crosses the blocking wall")
 	await _clear()
+	_check(_effects._traces.is_empty(), "Clearing the encounter removes remaining dash traces")
 	config.dash.chance = 0.0
 	_player.position = Vector2(510, 365)
 	enemy = _spawn(Vector2(705, 365))
@@ -147,9 +178,13 @@ func _test_recolor() -> void:
 	await _ticks(12)
 	_check(enemy.behavior.state == State.RECOLOR_CHARGE and enemy.combat_color == WHITE,
 		"Recolor charge preserves color while counting down")
+	_check(enemy.charge_remaining_ratio() > 0.0 and enemy.charge_remaining_ratio() < 1.0
+		and _effects._bursts.is_empty(), "Recolor progress displays before any completion burst")
 	_player.combat_color = GREEN
 	await _ticks(118)
 	_check(enemy.combat_color == RED, "Recolor uses the hue present at charge completion")
+	_check(_effects._bursts.size() == 1 and _effects._bursts[0].center == _effects.to_local(enemy.global_position)
+		and _effects._bursts[0].tint == ShooterColor.PALETTE[RED], "Recolor burst is anchored in the new color")
 	var original_profile := enemy.max_health
 	enemy.apply_experiment_stats(_settings)
 	_check(enemy.max_health == original_profile, "Recolor preserves birth stats profile when settings reapply")
@@ -157,12 +192,22 @@ func _test_recolor() -> void:
 	var drops := _round.get_node("World/Pickups")
 	var drop := drops.get_child(drops.get_child_count() - 1) as ShooterPickup
 	_check(drop.kind == ShooterPickup.Kind.PIGMENT and drop.pigment_color == RED, "Drop hue follows latest enemy color")
+	await _ticks(28)
+	_check(_effects._bursts.is_empty(), "World-space burst expires even after the originating enemy dies")
 	await _clear()
 	_player.combat_color = WHITE
 	enemy = _spawn(Vector2(705, 365), true, WHITE)
 	await _ticks(128)
 	_check(enemy.combat_color == WHITE and enemy.behavior.state != State.RECOLOR_CHARGE,
 		"White target leaves the enemy unchanged and consumes its charge")
+	_check(_effects._bursts.is_empty(), "Attempted recolor against white creates no burst")
+	await _clear()
+	_player.combat_color = RED
+	_settings.behavior_config(true, BLUE).recolor.enabled = true
+	_settings.behavior_config(true, BLUE).recolor.chance = 100.0
+	enemy = _spawn(Vector2(705, 365), true, BLUE)
+	await _ticks(128)
+	_check(enemy.combat_color == BLUE and _effects._bursts.is_empty(), "Matching the new color creates no burst")
 	await _clear()
 	enemy = _spawn(Vector2(705, 365), true, WHITE)
 	await _ticks(3)
@@ -211,6 +256,23 @@ func _test_menu() -> void:
 	next = _spawn(Vector2(730, 400), false, BLUE)
 	_check(next.behavior.config.preset == Preset.MELEE_CHASE and not next.behavior.config.dash.enabled,
 		"Restore defaults and restart apply the original preset and skill state")
+
+
+func _test_legacy_windup() -> void:
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	_round = current_scene as Node2D
+	_player = _round.get_node("World/Player")
+	_round.get_node("World/SpawnTimer").stop()
+	_player.position = Vector2(490, 360)
+	var ranged := _spawn(Vector2(670, 360), true)
+	var melee := _spawn(Vector2(525, 360))
+	await _ticks(7)
+	_check(ranged.behavior == null and melee.behavior == null and ranged.charge_remaining_ratio() > 0.0
+		and melee.charge_remaining_ratio() > 0.0, "Both ordinary attacks show charge progress in the legacy scene")
+	await _ticks(25)
+	_check(ranged.charge_remaining_ratio() == 0.0 and melee.charge_remaining_ratio() == 0.0,
+		"Legacy charge progress is hidden at rest")
 
 
 func _spawn(position: Vector2, ranged := false, hue := RED) -> ShooterEnemy:

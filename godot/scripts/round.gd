@@ -40,6 +40,7 @@ var _spawn_shape := CircleShape2D.new()
 var _finished := false
 var _coins := 0
 var _fixed_batch_started := false
+var _enemy_skill_effects: ShooterEnemySkillEffects
 var _pigment_labels: Dictionary[ShooterColor.Hue, Label]
 var _pigment_bars: Dictionary[ShooterColor.Hue, ProgressBar]
 
@@ -68,6 +69,9 @@ func _ready() -> void:
 
 
 func _setup_pigment_experiment() -> void:
+	_enemy_skill_effects = ShooterEnemySkillEffects.new()
+	_enemy_skill_effects.name = "EnemySkillEffects"
+	_world.add_child(_enemy_skill_effects)
 	_arena.show_color_zones = false
 	_arena.show_experiment_zones = true
 	if not _experiment_settings.obstacles_enabled:
@@ -214,6 +218,8 @@ func _spawn_fixed_batch() -> void:
 
 
 func _clear_encounter() -> void:
+	if _enemy_skill_effects != null:
+		_enemy_skill_effects.clear()
 	for enemy in _enemies.get_children():
 		_enemies.remove_child(enemy)
 		enemy.queue_free()
@@ -326,6 +332,8 @@ func _spawn_enemy(at: Vector2, use_ranged: bool, hue: ShooterColor.Hue) -> Shoot
 	if pigment_experiment:
 		enemy.apply_experiment_stats(_experiment_settings)
 		enemy.attack_received.connect(_show_damage_number.bind(enemy))
+		enemy.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
+		enemy.recolor_completed.connect(_enemy_skill_effects.add_recolor)
 	enemy.projectile_requested.connect(_spawn_projectile)
 	enemy.died.connect(_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
@@ -464,5 +472,7 @@ func _show_damage_number(amount: float, hue: ShooterColor.Hue, enemy: ShooterEne
 func _finish() -> void:
 	_finished = true
 	_spawn_timer.stop()
+	if _enemy_skill_effects != null:
+		_enemy_skill_effects.clear()
 	_world.process_mode = Node.PROCESS_MODE_DISABLED
 	_end_screen.show()

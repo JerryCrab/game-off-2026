@@ -42,6 +42,7 @@ class Config:
 var config: Config
 var state := State.CHASE
 var time_left := 0.0
+var charge_duration := 0.0
 var _rng := RandomNumberGenerator.new()
 var _pursuit_left := 0.0
 var _dash_cooldown := 0.0
@@ -75,6 +76,7 @@ func tick(enemy: ShooterEnemy, delta: float) -> void:
 	match state:
 		State.DASH_CHARGE:
 			if time_left == 0.0:
+				charge_duration = 0.0
 				if not offset.is_zero_approx():
 					enemy.facing = offset.normalized()
 				_dash_color = enemy.combat_color
@@ -92,10 +94,11 @@ func tick(enemy: ShooterEnemy, delta: float) -> void:
 		State.RECOLOR_CHARGE:
 			if time_left > 0.0:
 				return
+			charge_duration = 0.0
 			var player_color := ShooterColor.PIGMENTS.find(enemy.target.combat_color)
 			if player_color >= 0:
 				var colors := ShooterColor.PIGMENTS
-				enemy.combat_color = colors[posmod(player_color - 1, colors.size())]
+				enemy._finish_recolor(colors[posmod(player_color - 1, colors.size())])
 			_recolor_cooldown = config.recolor.cooldown
 			if _recolor_cooldown > 0.0:
 				_recolor_was_ready = false
@@ -147,7 +150,7 @@ func tick(enemy: ShooterEnemy, delta: float) -> void:
 		enemy.facing = offset.normalized()
 	if enemy._cooldown == 0.0:
 		enemy._cooldown = enemy.attack_interval
-		enemy._windup_left = minf(enemy.windup_time, enemy.attack_interval * 0.5)
+		enemy._begin_attack_windup(minf(enemy.windup_time, enemy.attack_interval * 0.5))
 		if enemy._windup_left == 0.0:
 			_attack_finished(enemy, distance, sight)
 
@@ -192,12 +195,16 @@ func _roll(chance: float) -> bool:
 func _begin_skill(enemy: ShooterEnemy, next: State, charge: float) -> void:
 	state = next
 	time_left = charge
+	charge_duration = charge
 	enemy.velocity = Vector2.ZERO
 
 
 func _tick_dash(enemy: ShooterEnemy, delta: float) -> void:
 	var step := minf(_dash_remaining, config.dash_speed * delta)
+	var origin := enemy.global_position
 	var impact := enemy.move_and_collide(enemy.facing * step)
+	if not origin.is_equal_approx(enemy.global_position):
+		enemy.dash_traveled.emit(origin, enemy.global_position)
 	_dash_remaining = maxf(0.0, _dash_remaining - step)
 	if impact == null and _dash_remaining > 0.0:
 		return

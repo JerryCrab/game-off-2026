@@ -3,7 +3,13 @@ extends ShooterFighter
 
 enum Kind { MELEE, RANGED }
 
+signal dash_traveled(origin: Vector2, destination: Vector2)
+signal recolor_completed(origin: Vector2, hue: ShooterColor.Hue)
+
 const ROUTE_INTERVAL := 0.28
+const ATTACK_PROGRESS_TINT := Color("#f8e6c5")
+const DASH_PROGRESS_TINT := Color("#ffb369")
+const RECOLOR_PROGRESS_TINT := Color("#dbc4fb")
 
 @export var kind: Kind = Kind.MELEE
 @export_range(1, 1000, 1) var attack_damage := 15
@@ -19,6 +25,7 @@ var _stats_profile: ShooterExperimentSettings.Profile
 var _base_health: int
 var _cooldown := 0.0
 var _windup_left := 0.0
+var _windup_duration := 0.0
 var _route_left := 0.0
 var _route := PackedVector2Array()
 var _waypoint := 0
@@ -84,11 +91,23 @@ func _tick_legacy_attack(attack_delta: float) -> void:
 		velocity = Vector2.ZERO
 		facing = offset.normalized()
 		if is_zero_approx(_cooldown):
-			_windup_left = windup_time
+			_begin_attack_windup(windup_time)
 			if _windup_left == 0.0:
 				_attack()
 	else:
 		_move_toward(target.global_position)
+
+
+func _begin_attack_windup(duration: float) -> void:
+	_windup_duration = duration
+	_windup_left = duration
+
+
+func _finish_recolor(hue: ShooterColor.Hue) -> void:
+	if combat_color == hue:
+		return
+	combat_color = hue
+	recolor_completed.emit(global_position, hue)
 
 
 func _attack() -> void:
@@ -166,16 +185,43 @@ func _draw() -> void:
 	draw_line(facing * 5.0, facing * 20.0, color.darkened(0.68), 3.0, true)
 	if health < max_health:
 		draw_health_bar()
+	_draw_charge_progress()
 	draw_immunity_feedback()
+
+
+func charge_remaining_ratio() -> float:
+	if _windup_left > 0.0 and _windup_duration > 0.0:
+		return clampf(_windup_left / _windup_duration, 0.0, 1.0)
+	if behavior != null and behavior.charge_duration > 0.0:
+		return clampf(behavior.time_left / behavior.charge_duration, 0.0, 1.0)
+	return 0.0
+
+
+func _draw_charge_progress() -> void:
+	var remaining := charge_remaining_ratio()
+	if remaining <= 0.0:
+		return
+	var tint := ATTACK_PROGRESS_TINT
+	if behavior != null:
+		match behavior.state:
+			ShooterEnemyBehavior.State.DASH_CHARGE:
+				tint = DASH_PROGRESS_TINT
+			ShooterEnemyBehavior.State.RECOLOR_CHARGE:
+				tint = RECOLOR_PROGRESS_TINT
+	var track := Rect2(-20.0, -36.0, 40.0, 6.0)
+	draw_rect(track.grow(2.0), Color("#0b1116"))
+	draw_rect(track, tint.darkened(0.72))
+	track.size.x *= remaining
+	draw_rect(track, tint)
 
 
 func _draw_skill() -> void:
 	match behavior.state:
 		ShooterEnemyBehavior.State.DASH_CHARGE:
 			draw_circle(Vector2.ZERO, 22.0, Color("#ff9d49"), false, 2.0, true)
-			if behavior.time_left > 0.0:
+			if behavior.time_left > 0.0 and behavior.charge_duration > 0.0:
 				draw_arc(Vector2.ZERO, 22.0, -PI * 0.5,
-					-PI * 0.5 + TAU * behavior.time_left / behavior.config.dash.charge, 32, Color("#ffe3ac"), 3.0, true)
+					-PI * 0.5 + TAU * charge_remaining_ratio(), 32, Color("#ffe3ac"), 3.0, true)
 		ShooterEnemyBehavior.State.RECOLOR_CHARGE:
 			for index in range(3):
 				var start := TAU * index / 3.0

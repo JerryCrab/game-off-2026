@@ -1,54 +1,59 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene format=3 uid="uid://b17hrxhkeydev"]
 
 [ext_resource type="PackedScene" path="res://scenes/main.tscn" id="1_arena"]
-[ext_resource type="Script" path="res://scripts/weapon_pickup.gd" id="2_pickup"]
+[ext_resource type="Script" uid="uid://bo1n55fvca8ni" path="res://scripts/weapon_pickup.gd" id="2_pickup"]
 [ext_resource type="Resource" path="res://resources/weapons/knife.tres" id="3_knife"]
 [ext_resource type="Resource" path="res://resources/weapons/sword.tres" id="4_sword"]
 [ext_resource type="Resource" path="res://resources/weapons/pistol.tres" id="5_pistol"]
 [ext_resource type="Resource" path="res://resources/weapons/automatic.tres" id="6_auto"]
 [ext_resource type="Resource" path="res://resources/weapons/shotgun.tres" id="7_shotgun"]
-[ext_resource type="Script" path="res://scripts/experiment_menu.gd" id="8_menu"]
+[ext_resource type="Script" uid="uid://qtvbcccd40s4" path="res://scripts/experiment_menu.gd" id="8_menu"]
 
-[node name="PigmentExperiment" instance=ExtResource("1_arena")]
+[node name="PigmentExperiment" unique_id=1715436559 instance=ExtResource("1_arena")]
 pigment_experiment = true
 
-[node name="WeaponSamples" type="Node2D" parent="World"]
+[node name="WeaponSamples" type="Node2D" parent="World" index="6" unique_id=147518476]
 position = Vector2(512, 590)
 
-[node name="Knife" type="Node2D" parent="World/WeaponSamples" groups=["shooter_weapon_pickups"]]
+[node name="Knife" type="Node2D" parent="World/WeaponSamples" index="0" unique_id=411417009 groups=["shooter_weapon_pickups"]]
 position = Vector2(-144, 0)
 script = ExtResource("2_pickup")
 weapon = ExtResource("3_knife")
 
-[node name="Sword" type="Node2D" parent="World/WeaponSamples" groups=["shooter_weapon_pickups"]]
+[node name="Sword" type="Node2D" parent="World/WeaponSamples" index="1" unique_id=123451117 groups=["shooter_weapon_pickups"]]
 position = Vector2(-72, 0)
 script = ExtResource("2_pickup")
 weapon = ExtResource("4_sword")
 
-[node name="Pistol" type="Node2D" parent="World/WeaponSamples" groups=["shooter_weapon_pickups"]]
+[node name="Pistol" type="Node2D" parent="World/WeaponSamples" index="2" unique_id=1705507455 groups=["shooter_weapon_pickups"]]
 script = ExtResource("2_pickup")
 weapon = ExtResource("5_pistol")
 
-[node name="Automatic" type="Node2D" parent="World/WeaponSamples" groups=["shooter_weapon_pickups"]]
+[node name="Automatic" type="Node2D" parent="World/WeaponSamples" index="3" unique_id=340029561 groups=["shooter_weapon_pickups"]]
 position = Vector2(72, 0)
 script = ExtResource("2_pickup")
 weapon = ExtResource("6_auto")
 
-[node name="Shotgun" type="Node2D" parent="World/WeaponSamples" groups=["shooter_weapon_pickups"]]
+[node name="Shotgun" type="Node2D" parent="World/WeaponSamples" index="4" unique_id=1596241925 groups=["shooter_weapon_pickups"]]
 position = Vector2(144, 0)
 script = ExtResource("2_pickup")
 weapon = ExtResource("7_shotgun")
 
-[node name="SpawnStatus" type="Label" parent="HUD" index="1"]
+[node name="SpawnStatus" type="Label" parent="HUD" index="1" unique_id=1810539519]
 offset_left = 24.0
 offset_top = 49.0
 offset_right = 450.0
 offset_bottom = 70.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.69, 0.79, 0.82, 1)
 theme_override_font_sizes/font_size = 14
 
-[node name="ExperimentMenu" type="ColorRect" parent="HUD"]
+[node name="Pigments" parent="HUD" index="2"]
+anchors_preset = 12
+
+[node name="WeaponHint" parent="HUD" index="3"]
+anchors_preset = 12
+
+[node name="ExperimentMenu" type="ColorRect" parent="HUD" index="6" unique_id=327940695]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0

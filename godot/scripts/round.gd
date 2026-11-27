@@ -389,9 +389,9 @@ func _collect_coins(amount: int) -> void:
 func _spawn_projectile(
 	origin: Vector2, direction: Vector2, from_player: bool, damage: float, attack_color: ShooterColor.Hue,
 	speed := 0.0, reach := INF
-) -> void:
+) -> ShooterProjectile:
 	if _finished:
-		return
+		return null
 	var projectile := ShooterProjectile.new()
 	projectile.position = _projectiles.to_local(origin)
 	projectile.direction = direction
@@ -405,12 +405,19 @@ func _spawn_projectile(
 		if not from_player:
 			projectile.launch_speed = _experiment_settings.enemy_projectile_speed
 	_projectiles.add_child(projectile)
+	return projectile
 
 
 func _spawn_weapon_projectile(
 	origin: Vector2, direction: Vector2, damage: float, hue: ShooterColor.Hue, speed: float, reach: float
 ) -> void:
-	_spawn_projectile(origin, direction, true, damage, hue, speed, reach)
+	var projectile := _spawn_projectile(origin, direction, true, damage, hue, speed, reach)
+	if projectile != null and pigment_experiment:
+		var stats := _experiment_settings.weapon_stats[_player.weapon.kind]
+		projectile.knockback = stats.knockback
+		projectile.hit_stun = stats.hit_stun
+		projectile.knockback_stack = stats.knockback_stack
+		projectile.volley = Engine.get_physics_frames() + 1
 
 
 func _update_weapon_hud() -> void:

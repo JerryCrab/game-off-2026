@@ -37,11 +37,18 @@ var melee_count_by_hue: Array[int] = [0, 1, 1, 0, 0]
 var ranged_count_by_hue: Array[int] = [0, 1, 0, 1, 0]
 var player_speed := 260.0
 var player_health := 100
+## 移动惯性：起步时每秒加速多少 px/s，松开方向键后每秒减速多少 px/s。0 为立即到速 / 立即停下。
+var player_acceleration := 2000.0
+var player_deceleration := 1600.0
+## 移动拖尾留存秒数，0 为关闭。
+var player_trail_time := 0.2
 var pigment_limits: Array[float] = [100.0, 100.0, 100.0]
 var initial_pigments: Array[float] = [100.0, 100.0, 100.0]
 var switch_interval := 0.5
 var stagger_duration := 0.5
 var guard_break_distance := 96.0
+## 击退位移用多少秒走完（敌我共用）；玩家被击退期间不能操作。
+var knockback_time := 0.12
 var weakness_duration := 3.0
 var weakness_taken := 1.5
 var weakness_dealt := 0.75
@@ -50,6 +57,8 @@ var enemy_ranges: Array[float] = [48.0, 415.0]
 var enemy_projectile_speed := 340.0
 var projectile_lifetime := 2.5
 var damage_multipliers: Array = ShooterColor.PIGMENT_MULTIPLIERS.duplicate(true)
+## 击退倍率（攻 → 防），同时乘在击退距离和停顿时间上，敌我通用。
+var knockback_multipliers: Array = ShooterColor.KNOCKBACK_MULTIPLIERS.duplicate(true)
 var pigment_drop_chance := 100
 var pigment_drop_amount := 8
 var heal_amount := 25

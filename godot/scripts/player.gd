@@ -12,6 +12,8 @@ const SWING_TIME := 0.15
 const MELEE_HALF_ANGLE := PI * 0.30
 const GUARD_BREAK_RING_TIME := 0.55
 const WEAKNESS_TINT := Color("#d9befa")
+const TRAIL_SPACING := 7.0
+const ABSORB_FLASH_TIME := 0.3
 
 @export_range(1, 1000, 1) var shot_damage := 22
 @export_range(0.05, 5.0, 0.01) var shot_interval := 0.22
@@ -46,6 +48,16 @@ var _knockback_velocity := Vector2.ZERO
 var _break_ring_left := 0.0
 var _break_origin := Vector2.ZERO
 var _break_color := ShooterColor.Hue.WHITE
+var _splash_left := 0.0
+var _push_velocity := Vector2.ZERO
+var _push_left := 0.0
+## 拖尾点：全局坐标、出现后的秒数、当时的颜色。被击退、攻击位移时同样留下。
+var _trail_points := PackedVector2Array()
+var _trail_ages := PackedFloat32Array()
+var _trail_hues: Array[ShooterColor.Hue] = []
+var _trail_anchor := Vector2.INF
+var _absorb_left := 0.0
+var _absorb_hue := ShooterColor.Hue.WHITE
 
 
 func _ready() -> void:
@@ -65,6 +77,8 @@ func resume_input() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_update_trail(delta)
+	_absorb_left = maxf(0.0, _absorb_left - delta)
 	_shot_cooldown = maxf(0.0, _shot_cooldown - delta)
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_swing_left = maxf(0.0, _swing_left - delta)
@@ -74,8 +88,16 @@ func _physics_process(delta: float) -> void:
 			_weakness_left = 0.0
 		_break_ring_left = maxf(0.0, _break_ring_left - delta)
 		_switch_cooldown = maxf(0.0, _switch_cooldown - delta)
+		if _splash_left > 0.0:
+			_splash_left = maxf(0.0, _splash_left - delta)
+			if _splash_left == 0.0 and combat_color in ShooterColor.PIGMENTS and pigment_amount(combat_color) <= 0.0:
+				combat_color = ShooterColor.Hue.WHITE
 		if _stagger_left > 0.0:
 			_update_stagger(delta)
+			tick_feedback(delta)
+			return
+		if _push_left > 0.0:
+			_update_push(delta)
 			tick_feedback(delta)
 			return
 		_update_color_switch()
@@ -85,7 +107,8 @@ func _physics_process(delta: float) -> void:
 	var speed := move_speed
 	if pigment_experiment and shooting and not _wait_for_shoot_release:
 		speed *= experiment_settings.weapon_stats[weapon.kind].firing_move_scale
-	velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * speed
+	var wanted := Input.get_vector("move_left", "move_right", "move_up", "move_down") * speed
+	velocity = _inertial_velocity(wanted, delta)
 	move_and_slide()
 	if not pigment_experiment and arena != null:
 		combat_color = arena.color_at(global_position, combat_color)
@@ -104,6 +127,56 @@ func _physics_process(delta: float) -> void:
 		var damage := ShooterTuning.scaled_stat(shot_damage, tuning.player_shot_damage)
 		projectile_requested.emit(global_position, facing, true, damage, combat_color)
 	tick_feedback(delta)
+
+
+## 惯性：速度按起步加速度 / 停下减速度向目标速度靠拢。转向时按起步加速度算。
+func _inertial_velocity(wanted: Vector2, delta: float) -> Vector2:
+	if not pigment_experiment or experiment_settings == null:
+		return wanted
+	var rate := experiment_settings.player_acceleration
+	if wanted.is_zero_approx():
+		rate = experiment_settings.player_deceleration
+	if rate <= 0.0:
+		return wanted
+	return velocity.move_toward(wanted, rate * delta)
+
+
+func _update_trail(delta: float) -> void:
+	var lifetime: float = experiment_settings.player_trail_time if experiment_settings != null else 0.0
+	for index in range(_trail_ages.size() - 1, -1, -1):
+		_trail_ages[index] += delta
+		if _trail_ages[index] >= lifetime:
+			_trail_points.remove_at(index)
+			_trail_ages.remove_at(index)
+			_trail_hues.remove_at(index)
+	if lifetime <= 0.0 or health <= 0.0:
+		_trail_anchor = Vector2.INF
+		return
+	if not _trail_anchor.is_finite():
+		_trail_anchor = global_position
+		return
+	var distance := _trail_anchor.distance_to(global_position)
+	if distance < TRAIL_SPACING:
+		return
+	var steps := mini(6, floori(distance / TRAIL_SPACING))
+	for step in range(1, steps + 1):
+		_trail_points.append(_trail_anchor.lerp(global_position, float(step) / steps))
+		_trail_ages.append(0.0)
+		_trail_hues.append(combat_color)
+	_trail_anchor = global_position
+
+
+func _draw_trail() -> void:
+	if experiment_settings == null or experiment_settings.player_trail_time <= 0.0:
+		return
+	var lifetime := experiment_settings.player_trail_time
+	for index in range(_trail_points.size()):
+		var remaining := clampf(1.0 - _trail_ages[index] / lifetime, 0.0, 1.0)
+		if remaining <= 0.0:
+			continue
+		var tint := ShooterColor.PALETTE[_trail_hues[index]]
+		draw_circle(to_local(_trail_points[index]), BODY_RADIUS * (0.3 + 0.6 * remaining),
+			Color(tint, 0.32 * remaining), true, -1.0, true)
 
 
 func _update_weapon_pickup() -> void:
@@ -188,9 +261,9 @@ func _swing(
 		var enemy := node as ShooterFighter
 		if _in_swing(enemy.global_position, reach, half_angle):
 			enemy.receive_attack(damage, hue)
-			if melee_weapon != null and melee_weapon.knockback > 0.0 and enemy.health > 0.0:
+			if melee_weapon != null and (melee_weapon.knockback > 0.0 or melee_weapon.hit_stun > 0.0):
 				var direction := global_position.direction_to(enemy.global_position)
-				enemy.move_and_collide(direction * melee_weapon.knockback)
+				enemy.colored_knockback(direction * melee_weapon.knockback, melee_weapon.hit_stun, hue)
 	if melee_weapon != null and melee_weapon.kind == ShooterWeapon.Kind.KNIFE:
 		for node in get_tree().get_nodes_in_group(&"shooter_projectiles"):
 			var projectile := node as ShooterProjectile
@@ -282,6 +355,36 @@ func _update_stagger(delta: float) -> void:
 		_knockback_velocity = Vector2.ZERO
 
 
+## 被敌人冲刺或带击退的攻击打中：在 knockback_time 内被推开，期间不能移动和攻击。
+## 破韧硬直里已经有破韧击退，不再叠加。
+func apply_knockback(offset: Vector2, _stun := 0.0, _volley := 0, _stack := 1) -> void:
+	if health <= 0.0 or _stagger_left > 0.0 or offset.length() <= 0.5:
+		return
+	if offset.length() < _push_velocity.length() * _push_left:
+		return
+	var duration := knockback_time()
+	if duration <= 0.0:
+		move_and_collide(offset)
+		return
+	_push_velocity = offset / duration
+	_push_left = duration
+
+
+func _update_push(delta: float) -> void:
+	velocity = Vector2.ZERO
+	var step := minf(delta, _push_left)
+	_push_left = maxf(0.0, _push_left - delta)
+	if move_and_collide(_push_velocity * step) != null:
+		_push_left = 0.0
+
+
+## 吸收掉落物时在身上闪一圈该颜色的光环。
+func absorb_flash(hue: ShooterColor.Hue) -> void:
+	_absorb_left = ABSORB_FLASH_TIME
+	_absorb_hue = hue
+	queue_redraw()
+
+
 func _set_pigment(hue: ShooterColor.Hue, amount: float) -> void:
 	var remaining := clampf(amount, 0.0, pigment_limit(hue))
 	_pigment[hue - ShooterColor.Hue.RED] = remaining
@@ -290,8 +393,20 @@ func _set_pigment(hue: ShooterColor.Hue, amount: float) -> void:
 		combat_color = ShooterColor.Hue.WHITE
 
 
+## 溅色：被溅色精英砍中后变成它的颜色，期间不能换色。
+func apply_splash(hue: ShooterColor.Hue, duration: float) -> void:
+	if not pigment_experiment or hue not in ShooterColor.PIGMENTS or health <= 0.0:
+		return
+	_splash_left = duration
+	combat_color = hue
+
+
+func splash_time_left() -> float:
+	return _splash_left
+
+
 func _update_color_switch() -> void:
-	if not is_zero_approx(_switch_cooldown) or not Input.is_action_just_pressed("shift_color"):
+	if _splash_left > 0.0 or not is_zero_approx(_switch_cooldown) or not Input.is_action_just_pressed("shift_color"):
 		return
 	var colors := ShooterColor.PIGMENTS
 	var current := colors.find(combat_color)
@@ -305,6 +420,7 @@ func _update_color_switch() -> void:
 
 
 func _draw() -> void:
+	_draw_trail()
 	if _break_ring_left > 0.0:
 		var remaining := _break_ring_left / GUARD_BREAK_RING_TIME
 		var radius := lerpf(92.0, BODY_RADIUS + 5.0, remaining)
@@ -344,7 +460,20 @@ func _draw() -> void:
 	draw_line(facing * 8.0, facing * 23.0, tint, 4.0, true)
 	if pigment_experiment:
 		_draw_pigment_ring()
+	if _absorb_left > 0.0:
+		var progress := 1.0 - _absorb_left / ABSORB_FLASH_TIME
+		draw_circle(Vector2.ZERO, BODY_RADIUS + 4.0 + 18.0 * progress,
+			Color(ShooterColor.PALETTE[_absorb_hue], 0.8 * (1.0 - progress)), false, 3.0, true)
 	draw_immunity_feedback()
+	draw_brace_feedback()
+	if _splash_left > 0.0:
+		var splash_tint := ShooterColor.PALETTE[combat_color]
+		var splash_text := "溅色 · 不能换色 %.1fs" % (ceilf(_splash_left * 10.0) / 10.0)
+		draw_circle(Vector2.ZERO, BODY_RADIUS + 7.0, splash_tint, false, 3.0, true)
+		draw_string_outline(ThemeDB.fallback_font, Vector2(-90, -46), splash_text,
+			HORIZONTAL_ALIGNMENT_CENTER, 180, 15, 4, Color("#121820"))
+		draw_string(ThemeDB.fallback_font, Vector2(-90, -46), splash_text,
+			HORIZONTAL_ALIGNMENT_CENTER, 180, 15, splash_tint)
 	if _weakness_left > 0.0:
 		var marker := "硬直 · 虚弱 %.1fs" if _stagger_left > 0.0 else "虚弱 %.1fs"
 		var seconds := ceilf(_weakness_left * 10.0) / 10.0

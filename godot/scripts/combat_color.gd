@@ -37,6 +37,16 @@ const PIGMENT_MULTIPLIERS := [
 	[1.5, 2.0, 2.0, 2.0, 1.0],
 ]
 
+## 击退与停顿倍率（攻 → 防）。白色攻击推不动任何人；同色和被克制推不动；克制推得更远、停得更久；
+## 彩色推白色正常、推黑色减半；黑色推彩色加强。
+const KNOCKBACK_MULTIPLIERS := [
+	[0.0, 0.0, 0.0, 0.0, 0.0],
+	[1.0, 0.0, 1.5, 0.0, 0.5],
+	[1.0, 0.0, 0.0, 1.5, 0.5],
+	[1.0, 1.5, 0.0, 0.0, 0.5],
+	[1.0, 1.5, 1.5, 1.5, 0.0],
+]
+
 
 static func damage(base: float, attack: Hue, target: Hue) -> int:
 	return roundi(base * MULTIPLIERS[attack][target])

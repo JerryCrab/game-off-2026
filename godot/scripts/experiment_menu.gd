@@ -29,6 +29,7 @@ var _obstacles: CheckBox
 var _parameter_inputs: Dictionary[String, SpinBox]
 var _array_inputs: Dictionary[String, Array]
 var _multiplier_inputs: Array[SpinBox]
+var _knockback_inputs: Array[SpinBox]
 var _continue: Button
 var _message: Label
 var _batch_total: Label
@@ -172,9 +173,13 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 	var player := _section(page, "玩家", 2)
 	_parameter(player, "player_speed", "PlayerSpeed", "移速（px/s）", 1, 1000)
 	_parameter(player, "player_health", "PlayerHealth", "生命上限", 1, 1000)
+	_parameter(player, "player_acceleration", "PlayerAcceleration", "起步加速度（px/s²，0 为立即到速）", 0, 20000)
+	_parameter(player, "player_deceleration", "PlayerDeceleration", "停下减速度（px/s²，0 为立即停下）", 0, 20000)
+	_parameter(player, "player_trail_time", "PlayerTrailTime", "移动拖尾时长（秒，0 为关闭）", 0, 2, 0.01)
 	_parameter(player, "switch_interval", "SwitchInterval", "换色冷却（秒）", 0, 10, 0.01)
 	_parameter(player, "stagger_duration", "StaggerDuration", "破韧硬直（秒）", 0, 10, 0.01)
 	_parameter(player, "guard_break_distance", "GuardBreakDistance", "破韧击退距离（px）", 0, 1000)
+	_parameter(player, "knockback_time", "KnockbackTime", "击退位移时长（秒，敌我共用）", 0, 2, 0.01)
 	_parameter(player, "weakness_duration", "WeaknessDuration", "虚弱时长（秒）", 0, 30, 0.05)
 	_parameter(player, "weakness_taken", "WeaknessTaken", "虚弱受伤倍率", 0, 10, 0.01)
 	_parameter(player, "weakness_dealt", "WeaknessDealt", "虚弱输出倍率", 0, 10, 0.01)
@@ -222,6 +227,20 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 			input.get_line_edit().accessibility_name = "%s攻%s伤害倍率" % [
 				ShooterColor.LABELS[attack], ShooterColor.LABELS[target]]
 			_multiplier_inputs.append(input)
+	var knock_table := _grid(page, 6, 0)
+	_label(knock_table, "击退倍率（攻 → 防）")
+	for target in ShooterColor.LABELS:
+		_label(knock_table, target)
+	for attack: int in range(ShooterColor.LABELS.size()):
+		_label(knock_table, ShooterColor.LABELS[attack])
+		for target: int in range(ShooterColor.LABELS.size()):
+			var input := _number(knock_table, "KnockMultiplier%d_%d" % [attack, target], 0, 10, 0.05)
+			input.get_line_edit().accessibility_name = "%s推%s击退倍率" % [
+				ShooterColor.LABELS[attack], ShooterColor.LABELS[target]]
+			_knockback_inputs.append(input)
+	var knock_hint := _label(page, "击退倍率同时乘在击退距离和停顿时间上，敌人推玩家也用这张表。为 0 时推不动，被打的一方头上显示「顶住」。")
+	knock_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	knock_hint.add_theme_color_override("font_color", Color("#b7cdd4"))
 
 	var pickups := _section(page, "补给与掉落", 2)
 	_parameter(pickups, "pigment_drop_chance", "PigmentDropChance", "颜料掉落概率（%）", 0, 100)
@@ -250,14 +269,16 @@ func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
 		"windup": ["攻击前摇（秒）", 0, 10, 0.01],
 		"player_displacement": ["攻击后位移（px）", -500, 500, 1],
 		"firing_move_scale": ["攻击时移速系数", 0, 2, 0.01],
+		"knockback": ["命中击退敌人（px）", 0, 500, 1],
+		"hit_stun": ["命中敌人停顿（秒）", 0, 5, 0.01],
 	}
 	if weapon.projectile_count == 0:
 		options["sweep_degrees"] = ["扫击角（度）", 1, 360, 1]
-		options["knockback"] = ["击退距离（px）", 0, 500, 1]
 	else:
 		options["projectile_count"] = ["子弹数", 1, 30, 1]
 		options["projectile_speed"] = ["子弹速度（px/s）", 1, 5000, 1]
 		options["spread_degrees"] = ["散布角（度）", 0, 180, 1]
+		options["knockback_stack"] = ["击退按命中弹数叠加（满额颗数，1 为不叠加）", 1, 30, 1]
 		if weapon.kind == ShooterWeapon.Kind.AUTOMATIC:
 			options["spread_ramp_time"] = ["持续射击散布增长时间（秒）", 0.01, 10, 0.01]
 	var inputs: Dictionary[String, SpinBox]
@@ -346,6 +367,18 @@ func _build_behavior_parameters_page(tabs: TabContainer) -> void:
 	_behavior_number(dash_grid, "dash_distance", "DashDistance", "最大冲刺距离（px）", 1, 1200)
 	_behavior_number(dash_grid, "dash_damage", "DashDamage", "撞击基础伤害", 0, 1000)
 	_behavior_number(dash_grid, "dash_stun", "DashStun", "冲刺后晕厥（秒）", 0, 10, 0.05)
+	_behavior_number(dash_grid, "dash_knockback", "DashKnockback", "撞中玩家击退（px）", 0, 1000)
+	var react_grid := _section(page, "受击反应（被击退后）", 2)
+	_behavior_number(react_grid, "react_min_knockback", "ReactMinKnockback", "触发反应的最小击退（px）", 0, 1000)
+	_behavior_number(react_grid, "rush_chance", "RushChance", "近战反扑概率（%）", 0, 100)
+	_behavior_number(react_grid, "rush_speed_scale", "RushSpeedScale", "反扑移速倍率", 0.1, 10, 0.05)
+	_behavior_number(react_grid, "rush_time", "RushTime", "反扑最长时间（秒）", 0, 10, 0.05)
+	_behavior_number(react_grid, "cover_chance", "CoverChance", "远程找掩体概率（%）", 0, 100)
+	_behavior_number(react_grid, "cover_time", "CoverTime", "躲藏时长（秒）", 0, 30, 0.05)
+	_behavior_number(react_grid, "cover_distance", "CoverDistance", "找掩体最远距离（px）", 0, 1200)
+	var react_hint := _label(page, "被击退到最小击退以上、停顿结束后触发：近战按移速倍率冲回玩家身边，进入攻击距离或超时后恢复；远程找附近玩家看不到的掩体位置躲起来，躲藏期间不射击，被玩家绕到视线里会换一个掩体，找不到就照常行动。")
+	react_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	react_hint.add_theme_color_override("font_color", Color("#b7cdd4"))
 	_build_skill_fields(_section(page, "变色", 2), "recolor", "Recolor")
 	_label(page, "变色结束时，玩家需处于红、绿或蓝色才会改变敌人的颜色。")
 
@@ -532,6 +565,9 @@ func read_settings() -> ShooterExperimentSettings:
 	for index in range(_multiplier_inputs.size()):
 		@warning_ignore("integer_division")
 		settings.damage_multipliers[index / color_count][index % color_count] = _read_number(_multiplier_inputs[index])
+	for index in range(_knockback_inputs.size()):
+		@warning_ignore("integer_division")
+		settings.knockback_multipliers[index / color_count][index % color_count] = _read_number(_knockback_inputs[index])
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
 		var inputs := _count_inputs[hue]
 		settings.melee_count_by_hue[hue] = int(_read_number(inputs[0]))
@@ -567,6 +603,9 @@ func _load(settings: ShooterExperimentSettings) -> void:
 	for index in range(_multiplier_inputs.size()):
 		@warning_ignore("integer_division")
 		_multiplier_inputs[index].value = settings.damage_multipliers[index / color_count][index % color_count]
+	for index in range(_knockback_inputs.size()):
+		@warning_ignore("integer_division")
+		_knockback_inputs[index].value = settings.knockback_multipliers[index / color_count][index % color_count]
 	_loading_counts = true
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
 		var inputs := _count_inputs[hue]
@@ -630,7 +669,7 @@ func _config_file_selected(path: String) -> void:
 		var error := _config_file.save(path, _read_number)
 		show_message("已导出配置。" if error.is_empty() else error)
 		return
-	var result := _config_file.load_values(path)
+	var result := _config_file.load_values(path, _read_number)
 	if result.has("error"):
 		show_message(result["error"])
 		return
@@ -642,7 +681,9 @@ func _config_file_selected(path: String) -> void:
 	_loading_counts = false
 	_update_batch_limits()
 	batch_queued = false
-	show_message("配置已导入，选择「继续」或「重开」应用。")
+	var missing := int(result.get("missing", 0))
+	show_message("配置已导入，选择「继续」或「重开」应用。" + (
+		"" if missing == 0 else "文件里缺 %d 项新参数，已保留当前值。" % missing))
 
 
 func close_spawn_choices() -> bool:

@@ -12,6 +12,7 @@ signal projectile_requested(
 const BODY_RADIUS := ShooterArena.BODY_RADIUS
 const HIT_FLASH_TIME := 0.12
 const IMMUNE_FLASH_TIME := 0.32
+const BRACE_FLASH_TIME := 0.45
 
 @export_range(1, 1000, 1) var max_health := 100
 @export_range(1.0, 1000.0) var move_speed := 200.0
@@ -21,6 +22,7 @@ var pigment_experiment := false
 var experiment_settings: ShooterExperimentSettings
 var hit_flash := 0.0
 var immune_flash := 0.0
+var brace_flash := 0.0
 var facing := Vector2.RIGHT
 var combat_color := ShooterColor.Hue.WHITE:
 	set(value):
@@ -68,6 +70,35 @@ func receive_attack(
 	take_damage(amount)
 
 
+## 被推开 offset（px），并停顿 stun 秒。volley 为同一次射击的编号，stack 为击退叠加的满额颗数。
+## 玩家和敌人各自实现。
+func apply_knockback(_offset: Vector2, _stun := 0.0, _volley := 0, _stack := 1) -> void:
+	pass
+
+
+## 按颜色关系推开：攻击颜色对自己当前颜色的击退倍率同时乘在距离和停顿上。
+## 倍率为 0 时推不动，头上显示「顶住」。
+func colored_knockback(offset: Vector2, stun: float, attack_color: ShooterColor.Hue, volley := 0, stack := 1) -> void:
+	if health <= 0.0 or (offset.length() <= 0.5 and stun <= 0.0):
+		return
+	var factor := knockback_factor(attack_color)
+	if factor <= 0.0:
+		brace_flash = BRACE_FLASH_TIME
+		queue_redraw()
+		return
+	apply_knockback(offset * factor, stun * factor, volley, stack)
+
+
+func knockback_factor(attack_color: ShooterColor.Hue) -> float:
+	if experiment_settings == null:
+		return 1.0
+	return float(experiment_settings.knockback_multipliers[attack_color][combat_color])
+
+
+func knockback_time() -> float:
+	return experiment_settings.knockback_time if experiment_settings != null else 0.12
+
+
 func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, _impact_direction: Vector2) -> float:
 	if pigment_experiment:
 		if experiment_settings != null:
@@ -79,6 +110,7 @@ func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, _
 func tick_feedback(delta: float) -> void:
 	hit_flash = maxf(0.0, hit_flash - delta)
 	immune_flash = maxf(0.0, immune_flash - delta)
+	brace_flash = maxf(0.0, brace_flash - delta)
 	queue_redraw()
 
 
@@ -101,6 +133,17 @@ func draw_health_bar() -> void:
 	draw_rect(bounds, Color("#091318"))
 	bounds.size.x *= float(health) / max_health
 	draw_rect(bounds, Color("#f8e6c5"))
+
+
+func draw_brace_feedback() -> void:
+	if brace_flash <= 0.0:
+		return
+	var alpha := minf(1.0, brace_flash / 0.15)
+	var tint := Color(0.86, 0.9, 0.95, alpha)
+	draw_string_outline(ThemeDB.fallback_font, Vector2(-32.0, -40.0), "顶住",
+		HORIZONTAL_ALIGNMENT_CENTER, 64.0, 14, 4, Color(0.05, 0.07, 0.09, alpha))
+	draw_string(ThemeDB.fallback_font, Vector2(-32.0, -40.0), "顶住",
+		HORIZONTAL_ALIGNMENT_CENTER, 64.0, 14, tint)
 
 
 func draw_immunity_feedback() -> void:

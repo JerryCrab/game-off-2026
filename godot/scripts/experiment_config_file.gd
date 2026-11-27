@@ -20,6 +20,33 @@ func register_preset(key: String, group: ButtonGroup) -> void:
 	_presets[key] = group
 
 
+## 读出所有登记控件的当前值。
+func collect(read_number: Callable) -> Dictionary:
+	var values := {}
+	for key in _controls:
+		var control := _controls[key]
+		if control is SpinBox:
+			values[key] = read_number.call(control)
+		elif control is OptionButton:
+			values[key] = control.get_selected_id()
+		else:
+			values[key] = (control as CheckBox).button_pressed
+	for key in _presets:
+		values[key] = _presets[key].get_pressed_button().get_meta("preset")
+	return values
+
+
+## 旧配置文件缺少后来新增的参数时，用控件当前值补上，返回补了几项。
+func fill_missing(values: Dictionary, read_number: Callable) -> int:
+	var current := collect(read_number)
+	var count := 0
+	for key in current:
+		if not values.has(key):
+			values[key] = current[key]
+			count += 1
+	return count
+
+
 func save(path: String, read_number: Callable) -> String:
 	var values := {}
 	for key in _controls:
@@ -45,7 +72,7 @@ func save(path: String, read_number: Callable) -> String:
 	return "" if file.get_error() == OK else "保存文件失败。"
 
 
-func load_values(path: String) -> Dictionary:
+func load_values(path: String, read_number := Callable()) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {"error": "无法读取文件（%s）。" % error_string(FileAccess.get_open_error())}
@@ -61,8 +88,11 @@ func load_values(path: String) -> Dictionary:
 	var values: Variant = json.data.get("settings")
 	if not values is Dictionary:
 		return {"error": "配置字段缺失或格式错误。"}
+	var missing := 0
+	if read_number.is_valid():
+		missing = fill_missing(values, read_number)
 	var error := _validate(values)
-	return {"values": values} if error.is_empty() else {"error": error}
+	return {"values": values, "missing": missing} if error.is_empty() else {"error": error}
 
 
 func apply(values: Dictionary) -> void:

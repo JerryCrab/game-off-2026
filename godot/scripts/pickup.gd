@@ -9,12 +9,21 @@ const PICKUP_RADIUS := 24.0
 const BACKGROUND := Color("#17252c")
 const HEALTH_COLOR := Color("#7bf0be")
 const COIN_COLOR := Color("#ffd269")
+## 吸收动画：原地鼓起一下，然后加速飞向玩家，带一小段拖尾。
+const ATTRACT_LIFT_TIME := 0.25
+const ATTRACT_START_SPEED := 160.0
+const ATTRACT_ACCELERATION := 2600.0
+const ATTRACT_TRAIL_POINTS := 7
 
 var kind: Kind
 var amount: int
 var heal_amount := 0
 var player: ShooterPlayer
 var pigment_color := ShooterColor.Hue.RED
+var _attract_delay := -1.0
+var _attract_time := 0.0
+var _attract_speed := 0.0
+var _attract_trail := PackedVector2Array()
 
 
 func _ready() -> void:
@@ -22,8 +31,24 @@ func _ready() -> void:
 	process_physics_priority = 30
 
 
-func _physics_process(_delta: float) -> void:
+## 开始吸向玩家：等 delay 秒后起飞。飞到玩家身上时无论槽满没满都会被吸收。
+func attract(delay: float) -> void:
+	_attract_delay = maxf(0.0, delay)
+	_attract_time = 0.0
+	_attract_speed = ATTRACT_START_SPEED
+	z_index = 3
+	set_physics_process(true)
+
+
+func is_attracting() -> bool:
+	return _attract_delay >= 0.0
+
+
+func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player) or player.health <= 0:
+		return
+	if is_attracting():
+		_tick_attract(delta)
 		return
 	if global_position.distance_squared_to(player.global_position) > PICKUP_RADIUS * PICKUP_RADIUS:
 		return
@@ -45,8 +70,55 @@ func _physics_process(_delta: float) -> void:
 	queue_free()
 
 
+func _tick_attract(delta: float) -> void:
+	if _attract_delay > 0.0:
+		_attract_delay = maxf(0.0, _attract_delay - delta)
+		return
+	_attract_time += delta
+	if _attract_time < ATTRACT_LIFT_TIME:
+		scale = Vector2.ONE * (1.0 + 0.4 * sin(_attract_time / ATTRACT_LIFT_TIME * PI))
+		queue_redraw()
+		return
+	scale = Vector2.ONE
+	_attract_speed += ATTRACT_ACCELERATION * delta
+	var offset := player.global_position - global_position
+	var step := _attract_speed * delta
+	_attract_trail.insert(0, global_position)
+	if _attract_trail.size() > ATTRACT_TRAIL_POINTS:
+		_attract_trail.resize(ATTRACT_TRAIL_POINTS)
+	if offset.length() <= maxf(step, 8.0):
+		_absorb()
+		return
+	global_position += offset.normalized() * step
+	queue_redraw()
+
+
+func _absorb() -> void:
+	match kind:
+		Kind.HEALTH:
+			player.heal(amount)
+		Kind.COIN:
+			coins_collected.emit(amount)
+		Kind.PIGMENT:
+			player.restore_pigment(pigment_color, amount)
+			player.heal(heal_amount)
+		Kind.PIGMENT_BARREL:
+			player.restore_pigment(pigment_color, amount)
+	player.absorb_flash(pigment_color if kind in [Kind.PIGMENT, Kind.PIGMENT_BARREL] else ShooterColor.Hue.WHITE)
+	set_physics_process(false)
+	queue_free()
+
+
 func _draw() -> void:
 	var tint := ShooterColor.PALETTE[pigment_color]
+	if is_attracting():
+		for index in range(_attract_trail.size() - 1):
+			var fade := 1.0 - float(index) / ATTRACT_TRAIL_POINTS
+			draw_line(to_local(_attract_trail[index]), to_local(_attract_trail[index + 1]),
+				Color(tint, 0.55 * fade), 5.0 * fade + 1.0, true)
+		if _attract_delay == 0.0 and _attract_time < ATTRACT_LIFT_TIME:
+			var glow := sin(_attract_time / ATTRACT_LIFT_TIME * PI)
+			draw_circle(Vector2.ZERO, 17.0, Color(tint, 0.5 * glow), false, 2.0, true)
 	match kind:
 		Kind.HEALTH:
 			draw_rect(Rect2(-11, -11, 22, 22), BACKGROUND)

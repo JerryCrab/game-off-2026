@@ -17,6 +17,17 @@ const RECOLOR_PROGRESS_TINT := Color("#dbc4fb")
 @export_range(0.1, 2.0, 0.01) var windup_time := 0.30
 @export_range(30.0, 1000.0) var attack_range := 48.0
 
+## 每次远程攻击射出的子弹数，大于 1 时在 spread_degrees 内均匀散开。
+var spread_shots := 1
+var spread_degrees := 0.0
+## 近战命中后把玩家染成自己的颜色并锁定换色的秒数，0 为不溅色。
+var splash_duration := 0.0
+## 精英在身体外画一圈虚线。
+var elite := false
+## 普通攻击命中玩家时把玩家推开的距离（px），远程攻击由子弹带上。
+var attack_knockback := 0.0
+## 受玩家击退和停顿的倍率，精英更小，0 为不受影响。
+var knockback_scale := 1.0
 var target: ShooterPlayer
 var arena: ShooterArena
 var tuning := ShooterTuning.new()
@@ -29,6 +40,12 @@ var _windup_duration := 0.0
 var _route_left := 0.0
 var _route := PackedVector2Array()
 var _waypoint := 0
+var _knock_velocity := Vector2.ZERO
+var _knock_left := 0.0
+var _stun_left := 0.0
+var _knock_total := 0.0
+var _volley := 0
+var _volley_hits := 0
 
 
 func apply_experiment_stats(settings: ShooterExperimentSettings) -> void:
@@ -74,6 +91,14 @@ func update_max_health() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(target) or target.health == 0:
 		return
+	if _knock_left > 0.0 or _stun_left > 0.0:
+		_tick_knockback(delta)
+		tick_feedback(delta)
+		if _knock_left == 0.0 and _stun_left == 0.0:
+			if behavior != null:
+				behavior.on_knocked_back(self, _knock_total)
+			_knock_total = 0.0
+		return
 	_route_left = maxf(0.0, _route_left - delta)
 	if behavior != null:
 		_cooldown = maxf(0.0, _cooldown - delta)
@@ -81,6 +106,49 @@ func _physics_process(delta: float) -> void:
 	else:
 		_tick_legacy_attack(delta * tuning.enemy_attack_speed)
 	tick_feedback(delta)
+
+
+## 被击退时在 knockback_time 内走完位移；停顿期间不移动，攻击前摇、技能和冷却都暂停。
+## 同一次射击（volley 相同）的子弹按命中颗数叠加，最多 stack 颗；其余情况取最大的一次。
+func apply_knockback(offset: Vector2, stun := 0.0, volley := 0, stack := 1) -> void:
+	if health <= 0.0 or knockback_scale <= 0.0:
+		return
+	offset *= knockback_scale
+	var remaining := _knock_velocity * _knock_left
+	if volley != 0 and volley == _volley:
+		if _volley_hits < stack:
+			_volley_hits += 1
+			_push(remaining + offset)
+			_knock_total += offset.length()
+	else:
+		_volley = volley
+		_volley_hits = 1
+		if offset.length() > 0.5 and offset.length() >= remaining.length():
+			_push(offset)
+			_knock_total = maxf(_knock_total, offset.length())
+	_stun_left = maxf(_stun_left, stun * knockback_scale)
+	queue_redraw()
+
+
+func _push(offset: Vector2) -> void:
+	var duration := knockback_time()
+	if duration <= 0.0:
+		move_and_collide(offset)
+		_knock_velocity = Vector2.ZERO
+		_knock_left = 0.0
+	else:
+		_knock_velocity = offset / duration
+		_knock_left = duration
+
+
+func _tick_knockback(delta: float) -> void:
+	velocity = Vector2.ZERO
+	if _knock_left > 0.0:
+		var step := minf(delta, _knock_left)
+		_knock_left = maxf(0.0, _knock_left - delta)
+		if move_and_collide(_knock_velocity * step) != null:
+			_knock_left = 0.0
+	_stun_left = maxf(0.0, _stun_left - delta)
 
 
 func _tick_legacy_attack(attack_delta: float) -> void:
@@ -118,16 +186,26 @@ func _attack() -> void:
 		_cooldown = attack_interval
 	var damage := attack_damage if pigment_experiment else ShooterTuning.scaled_stat(attack_damage, tuning.enemy_damage)
 	if kind == Kind.RANGED:
-		projectile_requested.emit(global_position, facing, false, damage, combat_color)
+		if spread_shots <= 1:
+			projectile_requested.emit(global_position, facing, false, damage, combat_color)
+			return
+		var half_spread := deg_to_rad(spread_degrees) * 0.5
+		for index in range(spread_shots):
+			var angle := lerpf(-half_spread, half_spread, float(index) / (spread_shots - 1))
+			projectile_requested.emit(global_position, facing.rotated(angle), false, damage, combat_color)
 		return
 	var offset := target.global_position - global_position
 	var in_reach := offset.length_squared() <= attack_range * attack_range
 	var in_arc := absf(facing.angle_to(offset)) <= PI / 3.0
 	if in_reach and in_arc and has_clear_shot(target.global_position):
 		target.receive_attack(damage, combat_color, offset.normalized())
+		if attack_knockback > 0.0:
+			target.colored_knockback(offset.normalized() * attack_knockback, 0.0, combat_color)
+		if splash_duration > 0.0 and target.health > 0.0:
+			target.apply_splash(combat_color, splash_duration)
 
 
-func _move_toward(destination: Vector2) -> void:
+func _move_toward(destination: Vector2, speed_scale := 1.0) -> void:
 	if not arena.has_open_route(global_position, destination):
 		if _route_left == 0.0 or _waypoint == _route.size():
 			_route = arena.route_to(global_position, destination)
@@ -142,7 +220,7 @@ func _move_toward(destination: Vector2) -> void:
 	var direction := global_position.direction_to(destination)
 	if not direction.is_zero_approx():
 		facing = direction
-	velocity = direction * move_speed
+	velocity = direction * move_speed * speed_scale
 	if not pigment_experiment:
 		velocity *= tuning.enemy_move_speed
 	move_and_slide()
@@ -186,10 +264,18 @@ func _draw() -> void:
 		elif combat_color == ShooterColor.Hue.BLACK:
 			draw_rect(Rect2(-12, -12, 24, 24), Color("#a7adbd"), false, 2.0)
 	draw_line(facing * 5.0, facing * 20.0, color.darkened(0.68), 3.0, true)
+	if elite:
+		var ring := color if combat_color != ShooterColor.Hue.BLACK else Color("#c9d1d9")
+		for segment in range(12):
+			var start := TAU * segment / 12.0
+			draw_arc(Vector2.ZERO, 26.0, start, start + TAU / 24.0, 6, ring, 2.5, true)
+	if _stun_left > 0.0:
+		draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, minf(0.8, _stun_left * 4.0)), 2.0, true)
 	if health < max_health:
 		draw_health_bar()
 	_draw_charge_progress()
 	draw_immunity_feedback()
+	draw_brace_feedback()
 
 
 func charge_remaining_ratio() -> float:

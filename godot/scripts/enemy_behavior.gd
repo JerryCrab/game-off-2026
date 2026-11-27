@@ -1,7 +1,7 @@
 class_name ShooterEnemyBehavior
 extends RefCounted
 
-enum State { IDLE, WANDER, CHASE, ATTACK, DASH_CHARGE, DASH, STUN, RECOLOR_CHARGE }
+enum State { IDLE, WANDER, CHASE, ATTACK, DASH_CHARGE, DASH, STUN, RECOLOR_CHARGE, RUSH, COVER }
 enum Preset { RANGED_STATIONARY, RANGED_INTERMITTENT, MELEE_CHASE, MELEE_ALERT, WANDER_DISCOVERY }
 
 class Skill:
@@ -35,6 +35,15 @@ class Parameters:
 	var dash_distance := 240.0
 	var dash_damage := 20
 	var dash_stun := 0.5
+	var dash_knockback := 110.0
+	## 受击反应：被击退至少 react_min_knockback 后触发。近战反扑，远程找掩体。
+	var react_min_knockback := 24.0
+	var rush_chance := 70.0
+	var rush_speed_scale := 2.2
+	var rush_time := 0.8
+	var cover_chance := 80.0
+	var cover_time := 2.0
+	var cover_distance := 320.0
 	var recolor := Skill.new(2.0)
 
 	func _init() -> void:
@@ -59,6 +68,10 @@ var _wander_center := Vector2.ZERO
 var _wander_goal := Vector2.ZERO
 var _last_seen := Vector2.ZERO
 var _lost_time := 0.0
+var rush_left := 0.0
+var cover_left := 0.0
+var _cover_point := Vector2.ZERO
+var _cover_check := 0.0
 
 
 func _init(behavior_preset: Preset, settings: Parameters, position: Vector2) -> void:
@@ -84,6 +97,10 @@ func tick(enemy: ShooterEnemy, delta: float) -> void:
 	_dash_cooldown = maxf(0.0, _dash_cooldown - delta)
 	_recolor_cooldown = maxf(0.0, _recolor_cooldown - delta)
 	time_left = maxf(0.0, time_left - delta)
+	if rush_left > 0.0 and _tick_rush(enemy, delta):
+		return
+	if cover_left > 0.0 and _tick_cover(enemy, delta):
+		return
 	var destination := enemy.target.global_position
 	var offset := destination - enemy.global_position
 	match state:
@@ -225,6 +242,89 @@ func _tick_dash(enemy: ShooterEnemy, delta: float) -> void:
 	time_left = parameters.dash_stun
 	if impact != null and impact.get_collider() == enemy.target:
 		enemy.target.receive_attack(parameters.dash_damage, _dash_color, enemy.facing)
+		enemy.target.colored_knockback(enemy.facing * parameters.dash_knockback, 0.0, _dash_color)
+
+
+func reacting() -> bool:
+	return rush_left > 0.0 or cover_left > 0.0
+
+
+## 被击退、停顿结束后调用。打断蓄力和前摇：近战按概率反扑，远程按概率找掩体。
+func on_knocked_back(enemy: ShooterEnemy, distance: float) -> void:
+	if distance < parameters.react_min_knockback or not is_instance_valid(enemy.target):
+		return
+	if enemy.kind == ShooterEnemy.Kind.MELEE:
+		if not _roll(parameters.rush_chance):
+			return
+		_interrupt(enemy)
+		rush_left = parameters.rush_time
+		cover_left = 0.0
+		state = State.RUSH
+		return
+	if not _roll(parameters.cover_chance):
+		return
+	var point := enemy.arena.find_cover(enemy.global_position, enemy.target.global_position,
+		parameters.cover_distance)
+	if not point.is_finite():
+		return
+	_interrupt(enemy)
+	_cover_point = point
+	_cover_check = 0.5
+	cover_left = parameters.cover_time
+	rush_left = 0.0
+	state = State.COVER
+
+
+func _interrupt(enemy: ShooterEnemy) -> void:
+	enemy._windup_left = 0.0
+	if state in [State.DASH_CHARGE, State.DASH, State.STUN]:
+		_dash_cooldown = parameters.dash.cooldown
+	if state in [State.DASH_CHARGE, State.DASH, State.STUN, State.RECOLOR_CHARGE]:
+		charge_duration = 0.0
+		time_left = 0.0
+
+
+## 反扑：按倍率移速冲向玩家，进入攻击距离或超时后交回原有逻辑。返回 true 表示这一帧已处理。
+func _tick_rush(enemy: ShooterEnemy, delta: float) -> bool:
+	rush_left = maxf(0.0, rush_left - delta)
+	var goal := enemy.target.global_position
+	if rush_left == 0.0 or enemy.global_position.distance_to(goal) <= enemy.attack_range * 0.8:
+		rush_left = 0.0
+		state = State.CHASE
+		return false
+	state = State.RUSH
+	var origin := enemy.global_position
+	enemy._move_toward(goal, parameters.rush_speed_scale)
+	if not origin.is_equal_approx(enemy.global_position):
+		enemy.dash_traveled.emit(origin, enemy.global_position)
+	return true
+
+
+## 找掩体：走到玩家看不到的位置并停在那里，期间不射击。被玩家看到时换一个掩体，找不到就结束躲藏。
+func _tick_cover(enemy: ShooterEnemy, delta: float) -> bool:
+	cover_left = maxf(0.0, cover_left - delta)
+	_cover_check = maxf(0.0, _cover_check - delta)
+	var threat := enemy.target.global_position
+	if cover_left > 0.0 and _cover_check == 0.0:
+		_cover_check = 0.5
+		if not enemy.arena.is_hidden(_cover_point, threat):
+			var point := enemy.arena.find_cover(enemy.global_position, threat, parameters.cover_distance)
+			if point.is_finite():
+				_cover_point = point
+			else:
+				cover_left = 0.0
+	if cover_left == 0.0:
+		state = State.CHASE
+		return false
+	state = State.COVER
+	if enemy.global_position.distance_to(_cover_point) > 6.0:
+		enemy._move_toward(_cover_point)
+	else:
+		enemy.velocity = Vector2.ZERO
+		var look := threat - enemy.global_position
+		if not look.is_zero_approx():
+			enemy.facing = look.normalized()
+	return true
 
 
 func _enter_wander(position: Vector2) -> void:

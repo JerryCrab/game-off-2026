@@ -12,6 +12,12 @@ var combat_color := ShooterColor.Hue.WHITE
 var launch_speed := 0.0
 var distance_left := INF
 var lifetime := LIFETIME
+## 命中时的击退距离（px）和停顿秒数。玩家子弹来自武器设置，敌人子弹来自敌人类型。
+var knockback := 0.0
+var hit_stun := 0.0
+## 同一次射击的子弹共用一个编号，击退按命中颗数叠加，最多 knockback_stack 颗。
+var volley := 0
+var knockback_stack := 1
 var _time_left: float
 
 
@@ -38,6 +44,9 @@ func _physics_process(delta: float) -> void:
 		var fighter := hit.collider as ShooterFighter
 		if fighter != null:
 			fighter.receive_attack(damage, combat_color, direction)
+			if knockback > 0.0 or hit_stun > 0.0:
+				var share := knockback / maxi(1, knockback_stack)
+				fighter.colored_knockback(direction * share, hit_stun, combat_color, volley, knockback_stack)
 		queue_free()
 		return
 	global_position = destination

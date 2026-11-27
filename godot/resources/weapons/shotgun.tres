@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="ShooterWeapon" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ShooterWeapon" format=3 uid="uid://b6dp3yldd2e8d"]
 
-[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_weapon"]
+[ext_resource type="Script" uid="uid://d367xym2gaid2" path="res://scripts/weapon_data.gd" id="1_weapon"]
 
 [resource]
 script = ExtResource("1_weapon")
@@ -14,3 +14,6 @@ projectile_count = 6
 projectile_speed = 720.0
 spread_degrees = 30.0
 player_displacement = -24.0
+knockback = 60.0
+knockback_stack = 6
+hit_stun = 0.2

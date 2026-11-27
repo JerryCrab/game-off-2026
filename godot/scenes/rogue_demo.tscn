@@ -1,0 +1,11 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/main.tscn" id="1_main"]
+[ext_resource type="Script" path="res://scripts/rogue_round.gd" id="2_round"]
+[ext_resource type="Script" path="res://scripts/rogue_arena.gd" id="3_arena"]
+
+[node name="RogueDemo" instance=ExtResource("1_main")]
+script = ExtResource("2_round")
+
+[node name="Arena" parent="World" index="0"]
+script = ExtResource("3_arena")

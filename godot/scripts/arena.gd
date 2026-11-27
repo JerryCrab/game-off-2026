@@ -160,6 +160,80 @@ func route_to(origin: Vector2, destination: Vector2) -> PackedVector2Array:
 	return _routes.get_point_path(start, goal)
 
 
+## 可以拿来躲的掩体矩形和可走动的范围。肉鸽房间覆盖这两个函数。
+func cover_boxes() -> Array[Rect2]:
+	var boxes: Array[Rect2] = []
+	if obstacles_enabled:
+		boxes.assign(OBSTACLES)
+	return boxes
+
+
+func play_area() -> Rect2:
+	return FIELD
+
+
+## threat 看不到 point：从 threat 到 point 中心和两侧各偏半个身位的射线都被墙挡住。
+func is_hidden(point: Vector2, threat: Vector2) -> bool:
+	var space := get_world_2d().direct_space_state
+	var side := (point - threat).orthogonal().normalized() * (BODY_RADIUS * 0.7)
+	for offset: Vector2 in [Vector2.ZERO, side, -side]:
+		var ray := PhysicsRayQueryParameters2D.create(threat, point + offset, WORLD)
+		if space.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+
+## 在 from 附近找一个 threat 看不到的掩体位置：沿每个掩体外圈取点，要求可站立、
+## 走过去的路程不超过 max_distance，取路程最短的。找不到返回 Vector2.INF。
+func find_cover(from: Vector2, threat: Vector2, max_distance: float) -> Vector2:
+	var boxes := cover_boxes()
+	var area := play_area().grow(-CLEARANCE)
+	var best := Vector2.INF
+	var best_cost := INF
+	for box in boxes:
+		var ring := box.grow(BODY_RADIUS + 8.0)
+		for index in range(16):
+			var point := _ring_point(ring, index / 16.0)
+			if not area.has_point(point) or from.distance_to(point) > max_distance:
+				continue
+			var blocked := false
+			for other in boxes:
+				if other.grow(CLEARANCE).has_point(point):
+					blocked = true
+					break
+			if blocked or not is_hidden(point, threat):
+				continue
+			var cost := from.distance_to(point)
+			if not has_open_route(from, point):
+				var path := route_to(from, point)
+				if path.is_empty():
+					continue
+				cost = 0.0
+				var last := from
+				for step: Vector2 in path:
+					cost += last.distance_to(step)
+					last = step
+			if cost <= max_distance and cost < best_cost:
+				best = point
+				best_cost = cost
+	return best
+
+
+func _ring_point(ring: Rect2, t: float) -> Vector2:
+	var perimeter := 2.0 * (ring.size.x + ring.size.y)
+	var d := t * perimeter
+	if d < ring.size.x:
+		return ring.position + Vector2(d, 0.0)
+	d -= ring.size.x
+	if d < ring.size.y:
+		return Vector2(ring.end.x, ring.position.y + d)
+	d -= ring.size.y
+	if d < ring.size.x:
+		return Vector2(ring.end.x - d, ring.end.y)
+	d -= ring.size.x
+	return Vector2(ring.position.x, ring.end.y - d)
+
+
 func has_open_route(origin: Vector2, destination: Vector2) -> bool:
 	var probe := PhysicsShapeQueryParameters2D.new()
 	probe.shape = _route_probe

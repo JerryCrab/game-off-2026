@@ -6,7 +6,6 @@ signal summons_requested
 
 const BLACK := ShooterColor.Hue.BLACK
 const CORE_RADIUS := 33.0
-const STARS := 10
 const FIRST_RING_PROGRESS := 0.12
 const LAST_RING_PROGRESS := 0.84
 
@@ -379,14 +378,12 @@ func _draw() -> void:
 		var edge := to_local(RogueArena.ray_to_room_edge(global_position, facing))
 		draw_line(Vector2.ZERO, edge, Color(shell, 0.25), CORE_RADIUS * 2.0, true)
 		draw_dashed_line(Vector2.ZERO, edge, shell, 2.0, 14.0, true, true)
-	var star := PackedVector2Array()
-	for index in STARS * 2:
-		var radius := 41.0 if index % 2 == 0 else 25.0
-		star.append(Vector2.from_angle(PI * index / STARS) * radius)
-	draw_colored_polygon(star, ShooterColor.PALETTE[BLACK])
-	star.append(star[0])
+	var frame := ShooterEnemyBodyFrames.get_frame(ShooterEnemyBodyFrames.Shape.CORE, body_frame(ShooterEnemyBodyFrames.CORE_FRAMES))
+	var base := ShooterColor.PALETTE[BLACK]
+	draw_mesh(frame.fill, null, Transform2D.IDENTITY, base.lightened(0.09))
 	var flash := clampf(hit_flash / HIT_FLASH_TIME, 0.0, 1.0)
-	draw_polyline(star, shell.lightened(flash * 0.35), 3.5 + flash, true)
+	draw_polyline(frame.outline, shell.lightened(flash * 0.35), 3.5 + flash, true)
+	draw_circle(Vector2.ZERO, 13.0, base, true, -1.0, true)
 	draw_circle(Vector2.ZERO, 13.0, shell.darkened(0.65), false, 2.0, true)
 	_draw_wall_sparks()
 	_draw_transition_marker(54.0)

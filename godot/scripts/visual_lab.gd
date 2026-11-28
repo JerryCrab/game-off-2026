@@ -33,6 +33,9 @@ const BOSS_TYPES := [
 ]
 
 var _tabs: TabContainer
+var _animation_controls: HBoxContainer
+var _animation_speed: OptionButton
+var _animated_samples: Array[ShooterFighter] = []
 var _pages: Array[Control] = []
 var _content: Control
 var _grid: GridContainer
@@ -58,6 +61,13 @@ func _ready() -> void:
 	_label(bar, "临时视觉展示关", 24)
 	_button(bar, "重播本页", func() -> void: _open_page(_tabs.current_tab))
 	_label(bar, "左右方向键切页 · 可纵向滚动 · Esc 关闭菜单或换色盘", 15)
+	_animation_controls = HBoxContainer.new()
+	bar.add_child(_animation_controls)
+	_animation_speed = OptionButton.new()
+	for caption in ["正常播放", "四分之一速", "暂停动画"]:
+		_animation_speed.add_item(caption)
+	_animation_controls.add_child(_animation_speed)
+	_button(_animation_controls, "下一帧", _step_actor_animation)
 	_tabs = TabContainer.new()
 	add_child(_tabs)
 	_tabs.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -72,6 +82,22 @@ func _ready() -> void:
 		_pages.append(page)
 	_tabs.tab_changed.connect(_open_page)
 	_open_page(0)
+
+
+func _process(delta: float) -> void:
+	if _animated_samples.is_empty() or _animation_speed.selected == 2:
+		return
+	var step := delta * (0.25 if _animation_speed.selected == 1 else 1.0)
+	for actor in _animated_samples:
+		actor.advance_body_animation(step)
+		if actor is ShooterRogueVineBoss:
+			actor.rotation = fposmod(actor.rotation + step * TAU / 12.0, TAU)
+
+
+func _step_actor_animation() -> void:
+	_animation_speed.select(2)
+	for actor in _animated_samples:
+		actor.step_body_animation()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -94,6 +120,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _open_page(index: int) -> void:
+	_animated_samples.clear()
+	_animation_controls.visible = index == 1
 	if is_instance_valid(_content):
 		_content.get_parent().remove_child(_content)
 		_content.queue_free()
@@ -165,6 +193,8 @@ func _fixture(parent: Node, node: Node2D, at: Vector2) -> void:
 	parent.add_child(node)
 	node.set_physics_process(false)
 	node.set_process(false)
+	if _tabs.current_tab == 1 and (node is ShooterEnemy or node is ShooterRogueBossBubble):
+		_animated_samples.append(node as ShooterFighter)
 
 
 func _player(parent: Node, at: Vector2, hue: ShooterColor.Hue) -> ShooterPlayer:
@@ -272,15 +302,15 @@ func _build_actors() -> void:
 		enemy.scale = Vector2.ONE * float(spec.get("size", 1.0))
 	for spec in BOSS_TYPES:
 		var stage := _card(spec[2])
-		var boss := _boss(stage, Vector2(155, 74), spec[0], _hidden_target(stage))
-		if boss is ShooterRogueVineBoss:
-			boss.create_tween().set_loops().tween_property(boss, "rotation", TAU, 12.0).from(0.0)
+		_boss(stage, Vector2(155, 74), spec[0], _hidden_target(stage))
 	var tide_stage := _card("潮汐圆环 · 二阶段")
 	_boss(tide_stage, Vector2(155, 76), ROOMS.Encounter.RING, _hidden_target(tide_stage)).phase = 2
 	var core_stage := _card("虚色之核 · 三色镀层")
 	for index in 3:
 		var core := _boss(core_stage, Vector2(55 + 100 * index, 74), ROOMS.Encounter.CORE, _hidden_target(core_stage))
 		core.combat_color = ShooterColor.PIGMENTS[index]
+	var bubble_stage := _card("追踪泡泡 · 本体帧")
+	_fixture(bubble_stage, ShooterRogueBossBubble.new(), Vector2(155, 74))
 
 
 func _hidden_target(parent: Node, at := Vector2(20, 128)) -> ShooterPlayer:

@@ -91,6 +91,11 @@ func update_max_health() -> void:
 	queue_redraw()
 
 
+func _process(delta: float) -> void:
+	if health > 0.0:
+		advance_body_animation(delta)
+
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(target) or target.health == 0:
 		return
@@ -277,31 +282,21 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, attack_range, angle - PI / 3.0, angle + PI / 3.0,
 				24, color, 2.5, true)
 	var body_color := Color.WHITE if hit_flash > 0.0 else color
-	if kind == Kind.MELEE and pigment_experiment:
-		var side := Vector2(-facing.y, facing.x)
-		var triangle := PackedVector2Array([
-			facing * 17.0, -facing * 12.0 + side * 13.0, -facing * 12.0 - side * 13.0,
-		])
-		draw_colored_polygon(triangle, body_color)
-		triangle.append(triangle[0])
-		_draw_combat_outline(triangle, Color("#a7adbd"))
-	elif kind == Kind.MELEE:
-		var diamond := PackedVector2Array([
-			Vector2(16, 0), Vector2(0, 16), Vector2(-16, 0), Vector2(0, -16),
-		])
-		draw_colored_polygon(diamond, body_color)
-		if combat_color == ShooterColor.Hue.BLACK:
-			diamond.append(diamond[0])
-			draw_polyline(diamond, Color("#a7adbd"), 2.0, true)
-	else:
-		draw_rect(Rect2(-12, -12, 24, 24), body_color)
+	var shape := ShooterEnemyBodyFrames.Shape.SQUARE
+	var body_angle := 0.0
+	if kind == Kind.MELEE:
+		shape = ShooterEnemyBodyFrames.Shape.TRIANGLE if pigment_experiment else ShooterEnemyBodyFrames.Shape.DIAMOND
 		if pigment_experiment:
-			_draw_combat_outline(PackedVector2Array([
-				Vector2(-12, -12), Vector2(12, -12), Vector2(12, 12),
-				Vector2(-12, 12), Vector2(-12, -12),
-			]), Color.TRANSPARENT if combat_color != ShooterColor.Hue.BLACK else Color("#a7adbd"))
-		elif combat_color == ShooterColor.Hue.BLACK:
-			draw_rect(Rect2(-12, -12, 24, 24), Color("#a7adbd"), false, 2.0)
+			body_angle = facing.angle()
+	var frame := ShooterEnemyBodyFrames.get_frame(shape, body_frame(ShooterEnemyBodyFrames.SMALL_FRAMES))
+	draw_set_transform(Vector2.ZERO, body_angle)
+	draw_mesh(frame.fill, null, Transform2D.IDENTITY, body_color)
+	var dark_outline := Color("#a7adbd") if kind == Kind.MELEE or combat_color == ShooterColor.Hue.BLACK else Color.TRANSPARENT
+	if pigment_experiment:
+		_draw_combat_outline(frame.outline, dark_outline)
+	elif combat_color == ShooterColor.Hue.BLACK:
+		draw_polyline(frame.outline, dark_outline, 2.0, true)
+	draw_set_transform(Vector2.ZERO)
 	draw_line(facing * 5.0, facing * 20.0, color.darkened(0.68), 3.0, true)
 	if elite:
 		var ring := color if combat_color != ShooterColor.Hue.BLACK else Color("#c9d1d9")

@@ -1,7 +1,7 @@
 class_name ShooterRogueVineBoss
 extends ShooterRogueBoss
 
-const CELL_RADIUS := 20.0
+const CELL_RADIUS := ShooterEnemyBodyFrames.VINE_RADIUS
 const SWEEP_FLASH_TIME := 0.18
 const CELLS := [
 	Vector2(-44, -44), Vector2(0, -44), Vector2(44, -44),
@@ -263,9 +263,13 @@ func _draw() -> void:
 	for index in CELLS.size():
 		var cell: Vector2 = CELLS[index]
 		var tint := ShooterColor.PALETTE[GREEN if index % 2 == 0 else RED]
-		draw_circle(cell, CELL_RADIUS, tint, true, -1.0, true)
+		var frame_index := body_frame(ShooterEnemyBodyFrames.BOSS_FRAMES, index * 5)
+		var frame := ShooterEnemyBodyFrames.get_frame(ShooterEnemyBodyFrames.Shape.VINE_CELL, frame_index)
 		var bright := hit_flash > 0.0 or (laser_active and index == _laser_cell)
-		draw_circle(cell, CELL_RADIUS - 1.0, Color.WHITE if bright else tint.darkened(0.65), false, 2.0, true)
+		draw_set_transform(cell)
+		draw_mesh(frame.fill, null, Transform2D.IDENTITY, tint.lightened(0.08))
+		draw_polyline(frame.outline, Color.WHITE if bright else tint.darkened(0.65), 2.0, true)
+	draw_set_transform(Vector2.ZERO)
 	_draw_transition_marker(75.0)
 	if state == State.WARNING:
 		draw_set_transform(Vector2.ZERO, -global_rotation)

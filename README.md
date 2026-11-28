@@ -1,6 +1,6 @@
 # 2D 射击冒险原型实验室
 
-用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前实验版本为 **0.6.13**，敌人死亡碎片尺寸翻倍，朝远离玩家的方向飞散。
+用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前实验版本为 **0.6.14**，普通敌人和 Boss 以 Godot 生成的轮廓帧播放本体动画。
 
 ## 打开工程
 
@@ -8,7 +8,7 @@
 
 ## 临时视觉展示关
 
-打开 [visual_lab.tscn](godot/scenes/visual_lab.tscn) 并按 **F6**。六个标签分别展示图标与掉落、角色与 Boss、攻击与弹幕、场地与预警、状态反馈和实战 HUD。用鼠标或左右方向键切页，滚轮查看更多样本，点「重播本页」复位。实战 HUD 页可打开现有换色轮盘、房间菜单、参数设置、显示设置和结算提示。[临时视觉盘点](docs/临时视觉盘点.md) · [战斗特效素材清单](dev_log/2026-11-29_v0.6.2_战斗特效素材.md)
+打开 [visual_lab.tscn](godot/scenes/visual_lab.tscn) 并按 **F6**。六个标签分别展示图标与掉落、角色与 Boss、攻击与弹幕、场地与预警、状态反馈和实战 HUD。用鼠标或左右方向键切页，滚轮查看更多样本，点「重播本页」复位。「角色与 Boss」页支持动画慢放、暂停和单步查看。实战 HUD 页可打开现有换色轮盘、房间菜单、参数设置、显示设置和结算提示。[临时视觉盘点](docs/临时视觉盘点.md) · [战斗特效素材清单](dev_log/2026-11-29_v0.6.2_战斗特效素材.md)
 
 ## 肉鸽房间测试
 
@@ -71,6 +71,7 @@
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/experiment_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/guard_break_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/enemy_behavior_smoke.gd
+& '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/enemy_animation_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/rogue_hud_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/rogue_boss_smoke.gd
 & '..\Godot_v4.7.2-stable_win64_console.exe' --headless --path godot --fixed-fps 60 --script res://tests/rogue_core_smoke.gd

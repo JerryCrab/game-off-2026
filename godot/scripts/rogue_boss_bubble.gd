@@ -2,7 +2,7 @@ class_name ShooterRogueBossBubble
 extends ShooterFighter
 
 const HUE := ShooterColor.Hue.BLUE
-const RADIUS := 12.0
+const RADIUS := ShooterEnemyBodyFrames.BUBBLE_RADIUS
 const BURST_RADIUS := 26.0
 const BURST_DURATION := 0.17
 var target: ShooterPlayer
@@ -23,6 +23,11 @@ func _ready() -> void:
 	super._ready()
 	var shape := (get_child(0) as CollisionShape2D).shape as CircleShape2D
 	shape.radius = RADIUS
+
+
+func _process(delta: float) -> void:
+	if health > 0.0 and _burst_left == 0.0:
+		advance_body_animation(delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -52,6 +57,7 @@ func _draw() -> void:
 		var progress := 1.0 - _burst_left / BURST_DURATION
 		draw_circle(Vector2.ZERO, lerpf(RADIUS, BURST_RADIUS, progress), Color(tint, 1.0 - progress), false, 2, true)
 		return
-	draw_circle(Vector2.ZERO, RADIUS, Color(tint, 0.28), true, -1.0, true)
-	draw_circle(Vector2.ZERO, RADIUS, Color.WHITE if hit_flash > 0.0 else tint, false, 2.5, true)
+	var frame := ShooterEnemyBodyFrames.get_frame(ShooterEnemyBodyFrames.Shape.BUBBLE, body_frame(ShooterEnemyBodyFrames.SMALL_FRAMES))
+	draw_mesh(frame.fill, null, Transform2D.IDENTITY, Color(tint, 0.28))
+	draw_polyline(frame.outline, Color.WHITE if hit_flash > 0.0 else tint, 2.5, true)
 	draw_circle(Vector2(-4, -4), 2.5, Color(tint.lightened(0.55)), true, -1.0, true)

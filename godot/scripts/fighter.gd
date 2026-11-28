@@ -30,6 +30,9 @@ var pigment_experiment := false
 var experiment_settings: ShooterExperimentSettings:
 	get: return _fighter_state.experiment_settings
 	set(value): _fighter_state.experiment_settings = value
+var body_animation_fps := ShooterEnemyBodyFrames.SMALL_FPS
+var _body_frame_time := 0.0
+var _body_frame_tick := 0
 var hit_flash := 0.0
 var immune_flash := 0.0
 var brace_flash := 0.0
@@ -54,6 +57,25 @@ func _ready() -> void:
 	shape.radius = BODY_RADIUS
 	collider.shape = shape
 	add_child(collider)
+
+
+func advance_body_animation(delta: float) -> void:
+	_body_frame_time += delta * body_animation_fps
+	var elapsed_frames := floori(_body_frame_time)
+	if elapsed_frames > 0:
+		_body_frame_time -= elapsed_frames
+		_body_frame_tick += elapsed_frames
+		queue_redraw()
+
+
+func step_body_animation() -> void:
+	_body_frame_time = 0.0
+	_body_frame_tick += 1
+	queue_redraw()
+
+
+func body_frame(count: int, phase_offset := 0) -> int:
+	return posmod(_body_frame_tick + get_instance_id() + phase_offset, count)
 
 
 func take_damage(amount: float) -> void:

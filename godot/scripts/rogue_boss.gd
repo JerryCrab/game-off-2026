@@ -11,11 +11,11 @@ enum State { REST, WARNING, DASH, TRANSITION, WALL_RECOVERY, WATER_SWEEP, LASER_
 const RED := ShooterColor.Hue.RED
 const BLUE := ShooterColor.Hue.BLUE
 const GREEN := ShooterColor.Hue.GREEN
-const TIP := Vector2(39, 0)
-const LEFT := Vector2(-28, -30)
-const RIGHT := Vector2(-28, 30)
-const REAR := Vector2(-28, 0)
-const TIDE_RADIUS := 46.0
+const TIP := ShooterEnemyBodyFrames.TRIANGLE_TIP
+const LEFT := ShooterEnemyBodyFrames.TRIANGLE_LEFT
+const RIGHT := ShooterEnemyBodyFrames.TRIANGLE_RIGHT
+const REAR := ShooterEnemyBodyFrames.TRIANGLE_REAR
+const TIDE_RADIUS := ShooterEnemyBodyFrames.TIDE_RADIUS
 const BUBBLE_SPAWN_RADIUS := TIDE_RADIUS + ShooterRogueBossBubble.RADIUS + 4.0
 const TRIANGLE_WALK_RANGE := 150.0
 const TRIANGLE_RECOVERY_RANGE := 64.0
@@ -51,6 +51,7 @@ var _transition_light_phase := 0.0
 
 func _ready() -> void:
 	_rng.randomize()
+	body_animation_fps = ShooterEnemyBodyFrames.BOSS_FPS
 	pigment_experiment = true
 	combat_color = RED if _triangle() else GREEN
 	_last_defense_hue = combat_color
@@ -600,16 +601,19 @@ func _draw() -> void:
 	_draw_transition_backlight(145.0 if _triangle() else 172.0, backlight)
 	if state == State.WARNING:
 		_draw_warning()
+	var index := body_frame(ShooterEnemyBodyFrames.BOSS_FRAMES)
 	if _triangle():
-		draw_colored_polygon(PackedVector2Array([TIP, LEFT, REAR]), ShooterColor.PALETTE[RED])
-		draw_colored_polygon(PackedVector2Array([TIP, REAR, RIGHT]), blue)
-		draw_polyline(PackedVector2Array([TIP, LEFT, RIGHT, TIP]), Color("#ecd8dc").lerp(Color.WHITE, flash),
-			2.0 + flash, true)
+		var frame := ShooterEnemyBodyFrames.get_frame(ShooterEnemyBodyFrames.Shape.BOSS_TRIANGLE, index)
+		draw_mesh(frame.fill, null, Transform2D.IDENTITY, ShooterColor.PALETTE[RED].lightened(0.08))
+		draw_mesh(frame.second_fill, null, Transform2D.IDENTITY, blue.lightened(0.08))
+		draw_polyline(frame.outline, Color("#ecd8dc").lerp(Color.WHITE, flash), 2.0 + flash, true)
 		draw_line(TIP, REAR, Color("#18222a"), 2.0, true)
 	else:
 		var outer := ShooterColor.PALETTE[GREEN] if phase == 1 else blue
-		draw_circle(Vector2.ZERO, TIDE_RADIUS - 4.0, outer.lightened(flash * 0.28), false, 8.0, true)
-		draw_circle(Vector2.ZERO, 28.0, blue.lightened(flash * 0.28), false, 7.0, true)
+		var outer_frame := ShooterEnemyBodyFrames.get_frame(ShooterEnemyBodyFrames.Shape.TIDE_OUTER, index)
+		var inner_frame := ShooterEnemyBodyFrames.get_frame(ShooterEnemyBodyFrames.Shape.TIDE_INNER, index + 4)
+		draw_mesh(outer_frame.fill, null, Transform2D.IDENTITY, outer.lightened(0.08 + flash * 0.28))
+		draw_mesh(inner_frame.fill, null, Transform2D.IDENTITY, blue.lightened(0.08 + flash * 0.28))
 	_draw_wall_sparks()
 	_draw_transition_marker(48.0 if _triangle() else 58.0)
 	if state == State.WALL_RECOVERY:

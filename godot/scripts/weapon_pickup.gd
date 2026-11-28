@@ -34,5 +34,9 @@ func _draw() -> void:
 		draw_line(Vector2(-5, -3), Vector2(-5, 6), tint, 3.0, true)
 		if weapon.kind == ShooterWeapon.Kind.SHOTGUN:
 			draw_line(Vector2(-2, 1), Vector2(length / 2, 1), tint, 1.5, true)
+		elif weapon.kind == ShooterWeapon.Kind.RAINBOW:
+			for index in range(3):
+				draw_line(Vector2(-length / 2, -6 + index * 2.5), Vector2(length / 2, -6 + index * 2.5),
+					ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]], 2.0, true)
 	draw_string(ThemeDB.fallback_font, Vector2(-35, 31), weapon.title,
 		HORIZONTAL_ALIGNMENT_CENTER, 70.0, 14, tint)

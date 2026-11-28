@@ -20,6 +20,9 @@ var amount: int
 var heal_amount := 0
 var player: ShooterPlayer
 var pigment_color := ShooterColor.Hue.RED
+## 吸附半径：掉落物离玩家这么近且用得上时自动飞过去。肉鸽测试设置，0 为关闭。
+static var magnet_radius := 0.0
+var _attract_lift := true
 var _attract_delay := -1.0
 var _attract_time := 0.0
 var _attract_speed := 0.0
@@ -32,7 +35,8 @@ func _ready() -> void:
 
 
 ## 开始吸向玩家：等 delay 秒后起飞。飞到玩家身上时无论槽满没满都会被吸收。
-func attract(delay: float) -> void:
+func attract(delay: float, lift := true) -> void:
+	_attract_lift = lift
 	_attract_delay = maxf(0.0, delay)
 	_attract_time = 0.0
 	_attract_speed = ATTRACT_START_SPEED
@@ -49,6 +53,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_attracting():
 		_tick_attract(delta)
+		return
+	if magnet_radius > 0.0 and _is_useful() \
+			and global_position.distance_squared_to(player.global_position) <= magnet_radius * magnet_radius:
+		attract(0.0, false)
 		return
 	if global_position.distance_squared_to(player.global_position) > PICKUP_RADIUS * PICKUP_RADIUS:
 		return
@@ -75,7 +83,7 @@ func _tick_attract(delta: float) -> void:
 		_attract_delay = maxf(0.0, _attract_delay - delta)
 		return
 	_attract_time += delta
-	if _attract_time < ATTRACT_LIFT_TIME:
+	if _attract_lift and _attract_time < ATTRACT_LIFT_TIME:
 		scale = Vector2.ONE * (1.0 + 0.4 * sin(_attract_time / ATTRACT_LIFT_TIME * PI))
 		queue_redraw()
 		return
@@ -91,6 +99,18 @@ func _tick_attract(delta: float) -> void:
 		return
 	global_position += offset.normalized() * step
 	queue_redraw()
+
+
+func _is_useful() -> bool:
+	match kind:
+		Kind.HEALTH:
+			return player.health < player.max_health
+		Kind.PIGMENT:
+			return player.pigment_amount(pigment_color) < player.pigment_limit(pigment_color) \
+				or (heal_amount > 0 and player.health < player.max_health)
+		Kind.PIGMENT_BARREL:
+			return player.pigment_amount(pigment_color) < player.pigment_limit(pigment_color)
+	return true
 
 
 func _absorb() -> void:
@@ -116,7 +136,7 @@ func _draw() -> void:
 			var fade := 1.0 - float(index) / ATTRACT_TRAIL_POINTS
 			draw_line(to_local(_attract_trail[index]), to_local(_attract_trail[index + 1]),
 				Color(tint, 0.55 * fade), 5.0 * fade + 1.0, true)
-		if _attract_delay == 0.0 and _attract_time < ATTRACT_LIFT_TIME:
+		if _attract_lift and _attract_delay == 0.0 and _attract_time < ATTRACT_LIFT_TIME:
 			var glow := sin(_attract_time / ATTRACT_LIFT_TIME * PI)
 			draw_circle(Vector2.ZERO, 17.0, Color(tint, 0.5 * glow), false, 2.0, true)
 	match kind:

@@ -90,19 +90,18 @@ func _ready() -> void:
 	encounter_row.add_theme_constant_override("separation", 12)
 	content.add_child(encounter_row)
 	var encounter_label := Label.new()
-	encounter_label.text = "敌人测试房遭遇"
+	encounter_label.text = "第 3 关 Boss（测试）"
 	encounter_row.add_child(encounter_label)
 	_encounter = OptionButton.new()
-	_encounter.name = "TestEncounter"
-	_encounter.add_item("普通敌人", RogueRooms.Encounter.NORMAL)
+	_encounter.name = "MidBossEncounter"
+	_encounter.add_item("随机", RogueRooms.Encounter.NORMAL)
 	_encounter.add_item("赤焰三角", RogueRooms.Encounter.TRIANGLE)
 	_encounter.add_item("潮汐圆环", RogueRooms.Encounter.RING)
 	_encounter.add_item("藤蔓方阵", RogueRooms.Encounter.VINE)
-	_encounter.add_item("虚色之核", RogueRooms.Encounter.CORE)
 	encounter_row.add_child(_encounter)
 	var start_test := Button.new()
-	start_test.name = "StartTestEncounter"
-	start_test.text = "进入／重开测试房"
+	start_test.name = "StartMidBossEncounter"
+	start_test.text = "进入／重开第 3 关"
 	start_test.pressed.connect(func() -> void: encounter_chosen.emit(_encounter.get_selected_id()))
 	encounter_row.add_child(start_test)
 
@@ -125,7 +124,7 @@ func _ready() -> void:
 	content.add_child(row)
 	var help := AcceptDialog.new()
 	help.title = "操作说明"
-	help.dialog_text = "WASD 移动\n鼠标瞄准，左键攻击\nE 换装\n左 Shift 换色\nEsc 暂停或返回\n阵亡后按 R 回到存档点"
+	help.dialog_text = "WASD 移动\n鼠标瞄准，左键攻击\nE 换装\n左 Shift 单击换色、双击回白、长按打开轮盘\nEsc 暂停或返回\n阵亡后按 R 回到存档点"
 	help.min_size = Vector2i(360, 220)
 	add_child(help)
 	var controls := Button.new()

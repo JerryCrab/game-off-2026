@@ -19,6 +19,13 @@ var splash_duration := 0.0
 ## 同一次射击的子弹共用一个编号，击退按命中颗数叠加，最多 knockback_stack 颗。
 var volley := 0
 var knockback_stack := 1
+## 玩家子弹的发射者，命中时按实际伤害扣它的颜料。
+var shooter: ShooterPlayer
+## 彩虹枪的子弹：命中时才决定颜色，见 rainbow_hue。
+var rainbow := false
+## 命中减速（来自武器设置）。
+var hit_slow := 0.0
+var slow_time := 0.0
 var _time_left: float
 
 
@@ -44,13 +51,18 @@ func _physics_process(delta: float) -> void:
 	if not hit.is_empty():
 		var fighter := hit.collider as ShooterFighter
 		if fighter != null:
+			if rainbow:
+				combat_color = rainbow_hue(fighter.defense_hue_at(hit.position), shooter)
+			var dealt := fighter.receive_attack(damage, combat_color, direction, hit.position)
 			if splash_duration > 0.0 and fighter is ShooterPlayer:
-				(fighter as ShooterPlayer).receive_splash_attack(damage, combat_color, direction, splash_duration)
-			else:
-				fighter.receive_attack(damage, combat_color, direction, hit.position)
+				(fighter as ShooterPlayer).apply_splash(combat_color, splash_duration)
+			if from_player and is_instance_valid(shooter):
+				shooter.charge_pigment(combat_color, dealt)
 			if knockback > 0.0 or hit_stun > 0.0:
 				var share := knockback / maxi(1, knockback_stack)
 				fighter.colored_knockback(direction * share, hit_stun, combat_color, volley, knockback_stack)
+			if hit_slow > 0.0 and fighter.has_method("apply_slow"):
+				fighter.call("apply_slow", hit_slow, slow_time)
 		queue_free()
 		return
 	global_position = destination
@@ -60,8 +72,24 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+## 彩虹枪命中时的颜色：目标是彩色且玩家还有克制它的颜料时用克制色，否则用白色。
+static func rainbow_hue(target: ShooterColor.Hue, player: ShooterPlayer) -> ShooterColor.Hue:
+	if target not in ShooterColor.PIGMENTS:
+		return ShooterColor.Hue.WHITE
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		if ShooterColor.relation(hue, target) == ShooterColor.Relation.ADVANTAGE:
+			if not is_instance_valid(player) or player.pigment_amount(hue) > 0.0:
+				return hue
+	return ShooterColor.Hue.WHITE
+
+
 func _draw() -> void:
 	var color := ShooterColor.PALETTE[combat_color]
+	if rainbow:
+		for index in range(3):
+			draw_line(-direction * (4.0 * index + 4.0), -direction * 4.0 * index,
+				ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]], 3.0, true)
+		return
 	if from_player:
 		draw_line(-direction * 11.0, Vector2.ZERO, color, 3.0, true)
 	else:

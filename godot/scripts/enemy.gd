@@ -100,6 +100,9 @@ func _physics_process(delta: float) -> void:
 			_knock_total = 0.0
 		return
 	_route_left = maxf(0.0, _route_left - delta)
+	if _slow_left > 0.0:
+		_slow_left = maxf(0.0, _slow_left - delta)
+		queue_redraw()
 	if behavior != null:
 		_cooldown = maxf(0.0, _cooldown - delta)
 		behavior.tick(self, delta)
@@ -205,7 +208,22 @@ func _attack() -> void:
 			target.apply_splash(combat_color, splash_duration)
 
 
+## 减速：剩余秒数和移速降低比例。被武器命中时刷新为较强的一次。
+var _slow_left := 0.0
+var _slow_amount := 0.0
+
+
+func apply_slow(amount: float, seconds: float) -> void:
+	if amount <= 0.0 or seconds <= 0.0 or health <= 0.0:
+		return
+	_slow_amount = maxf(_slow_amount, amount) if _slow_left > 0.0 else amount
+	_slow_left = maxf(_slow_left, seconds)
+	queue_redraw()
+
+
 func _move_toward(destination: Vector2, speed_scale := 1.0) -> void:
+	if _slow_left > 0.0:
+		speed_scale *= 1.0 - _slow_amount
 	if not arena.has_open_route(global_position, destination):
 		if _route_left == 0.0 or _waypoint == _route.size():
 			_route = arena.route_to(global_position, destination)
@@ -269,6 +287,13 @@ func _draw() -> void:
 		for segment in range(12):
 			var start := TAU * segment / 12.0
 			draw_arc(Vector2.ZERO, 26.0, start, start + TAU / 24.0, 6, ring, 2.5, true)
+	_draw_skill_marks()
+	if _slow_left > 0.0:
+		## 减速：身体外一圈浅蓝灰的虚线环，剩余时间越少越淡。
+		var fade := clampf(_slow_left, 0.2, 1.0)
+		for segment in range(10):
+			var start := TAU * segment / 10.0
+			draw_arc(Vector2.ZERO, 23.0, start, start + TAU / 20.0, 4, Color(0.75, 0.85, 1.0, 0.8 * fade), 3.0, true)
 	if _stun_left > 0.0:
 		draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, minf(0.8, _stun_left * 4.0)), 2.0, true)
 	if health < max_health:
@@ -319,6 +344,23 @@ func _draw_skill() -> void:
 		ShooterEnemyBehavior.State.STUN:
 			draw_circle(Vector2(-5.0, -21.0), 2.5, Color("#ffd578"))
 			draw_circle(Vector2(5.0, -21.0), 2.5, Color("#ffd578"))
+
+
+## 带技能的敌人在身体左上方常驻标记，出场就能看出它会什么：橙色双箭头为冲刺，三色点为变色。
+func _draw_skill_marks() -> void:
+	if behavior == null or behavior.parameters == null:
+		return
+	var at := Vector2(-27.0, -24.0)
+	if behavior.parameters.dash.enabled and kind == Kind.MELEE:
+		for offset in [0.0, 6.0]:
+			draw_polyline(PackedVector2Array([
+				at + Vector2(offset - 3.0, -5.0), at + Vector2(offset + 2.0, 0.0), at + Vector2(offset - 3.0, 5.0),
+			]), Color("#ff9d49"), 2.5, true)
+		at.x -= 14.0
+	if behavior.parameters.recolor.enabled:
+		for index in range(3):
+			var dot := at + Vector2.from_angle(TAU * index / 3.0 - PI / 2.0) * 4.5
+			draw_circle(dot, 2.6, ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]], true, -1.0, true)
 
 
 func _draw_combat_outline(points: PackedVector2Array, default_tint: Color) -> void:

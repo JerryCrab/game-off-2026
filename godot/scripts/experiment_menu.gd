@@ -177,6 +177,10 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 	_parameter(player, "player_deceleration", "PlayerDeceleration", "停下减速度（px/s²，0 为立即停下）", 0, 20000)
 	_parameter(player, "player_trail_time", "PlayerTrailTime", "移动拖尾时长（秒，0 为关闭）", 0, 2, 0.01)
 	_parameter(player, "switch_interval", "SwitchInterval", "换色冷却（秒）", 0, 10, 0.01)
+	_parameter(player, "shift_hold_time", "ShiftHoldTime", "长按 Shift 呼出轮盘（秒）", 0.05, 2, 0.01)
+	_parameter(player, "shift_double_time", "ShiftDoubleTime", "双击 Shift 切白色的间隔（秒）", 0.05, 2, 0.01)
+	_parameter(player, "wheel_time_scale", "WheelTimeScale", "轮盘子弹时间倍率", 0.01, 1, 0.01)
+	_parameter(player, "pigment_per_damage", "PigmentPerDamage", "每点伤害消耗颜料（0 为按发射扣武器消耗）", 0, 5, 0.01)
 	_parameter(player, "stagger_duration", "StaggerDuration", "破韧硬直（秒）", 0, 10, 0.01)
 	_parameter(player, "guard_break_distance", "GuardBreakDistance", "破韧击退距离（px）", 0, 1000)
 	_parameter(player, "knockback_time", "KnockbackTime", "击退位移时长（秒，敌我共用）", 0, 2, 0.01)
@@ -271,6 +275,8 @@ func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
 		"firing_move_scale": ["攻击时移速系数", 0, 2, 0.01],
 		"knockback": ["命中击退敌人（px）", 0, 500, 1],
 		"hit_stun": ["命中敌人停顿（秒）", 0, 5, 0.01],
+		"hit_slow": ["命中减速比例（0.5 为移速减半，0 为不减速）", 0, 0.9, 0.05],
+		"slow_time": ["减速持续（秒）", 0, 10, 0.1],
 	}
 	if weapon.projectile_count == 0:
 		options["sweep_degrees"] = ["扫击角（度）", 1, 360, 1]

@@ -109,9 +109,9 @@ func _triangle_ray_hit(from: Vector2, to: Vector2) -> Vector2:
 
 
 func receive_attack(base_damage: float, attack_color: ShooterColor.Hue,
-		impact_direction := Vector2.ZERO, impact_position := Vector2.INF) -> void:
+		impact_direction := Vector2.ZERO, impact_position := Vector2.INF) -> float:
 	_last_defense_hue = defense_hue_at(impact_position)
-	super.receive_attack(base_damage, attack_color, impact_direction, impact_position)
+	return super.receive_attack(base_damage, attack_color, impact_direction, impact_position)
 
 
 func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, _impact: Vector2) -> float:

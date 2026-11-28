@@ -25,6 +25,7 @@ func _run() -> void:
 	create_timer(90).timeout.connect(func() -> void: quit(1))
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
+	await scene_changed
 	_bind()
 	await _test_route()
 	await _test_triangle()
@@ -49,27 +50,45 @@ func _visit(choice: ROOMS.Encounter) -> void:
 
 
 func _test_route() -> void:
-	for id in ["3A", "3C"]:
-		_round.call("_choose_room", ROOMS.index_of(id))
-		await scene_changed
-		_bind()
-		_player.health = 73.0
-		_round.call("_leave_room", false)
-		await scene_changed
-		_bind()
-		var arena := _world.get_node("Arena") as RogueArena
-		_check(_boss.variant == ROOMS.Encounter.TRIANGLE and arena.cover_boxes().is_empty()
-			and _player.health == 73.0, "Both tier-3 exits reach open test room, preserve HP, default to triangle")
-	await _visit(ROOMS.Encounter.NORMAL)
-	await _ticks(66)
-	_check(_boss == null and _round.call("_alive_count") == 3, "Normal encounter launches deterministic wave")
-	_round.call("_kill_all_enemies")
-	await _ticks(4)
-	_check((_world.get_node("Arena") as RogueArena).exit_open, "Normal test room clears through standard path")
+	_round.call("_choose_room", ROOMS.index_of("2"))
+	await scene_changed
+	_bind()
+	_player.health = 73.0
 	_round.call("_leave_room", false)
 	await scene_changed
 	_bind()
-	_check(_round.get("room_index") == ROOMS.index_of("1"), "Leaving test room finishes and restarts the run")
+	var rolled := _boss.variant
+	var arena := _world.get_node("Arena") as RogueArena
+	_check(rolled in ROOMS.MID_BOSS_CHOICES and _round.get("room_index") == ROOMS.index_of("3")
+		and arena.cover_boxes().is_empty() and not arena.exit_open and _player.health == 73.0,
+		"Main route enters its rolled stage-three Boss with carried health and a locked exit")
+	_round.call("_respawn_at_checkpoint")
+	await scene_changed
+	_bind()
+	_check(_boss.variant == rolled, "Checkpoint retries the same roll")
+	var menu := _round.find_child("MidBossEncounter", true, false) as OptionButton
+	var pick := ROOMS.Encounter.RING if rolled != ROOMS.Encounter.RING else ROOMS.Encounter.VINE
+	menu.select(menu.get_item_index(pick))
+	var start := _round.find_child("StartMidBossEncounter", true, false) as Button
+	start.pressed.emit()
+	await scene_changed
+	_bind()
+	_check(_boss.variant == pick, "Esc can override the rolled boss")
+	_round.call("_choose_room", ROOMS.index_of("3"))
+	await scene_changed
+	_bind()
+	_check(_boss.variant == pick, "Room restart keeps the chosen override")
+	await _visit(ROOMS.Encounter.NORMAL)
+	_check(_boss.variant == rolled, "Returning to random mode restores this run's draw")
+	await _visit(ROOMS.Encounter.TRIANGLE)
+	_boss.take_damage(_boss.health)
+	await _ticks(4)
+	_check((_world.get_node("Arena") as RogueArena).exit_open, "Boss defeat opens the stage-three exit")
+	_player.global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
+	await scene_changed
+	_bind()
+	_check(_round.get("room_index") == ROOMS.index_of("4") and _boss == null,
+		"Stage-three exit leads to Black Tide")
 
 
 func _test_triangle() -> void:
@@ -97,6 +116,20 @@ func _test_triangle() -> void:
 	_player._swing(12, GREEN, 144.0, 0.7)
 	_check(red_swing == red_hit and red_swing < before - _boss.health,
 		"Aiming a swing at opposite sides from one position chooses the actual hit point")
+	_player.refill_pigments()
+	for side in [-10.0, 10.0]:
+		var pigment := BLUE if side < 0.0 else GREEN
+		var defense := RED if side < 0.0 else BLUE
+		var remaining := _player.pigment_amount(pigment)
+		before = _boss.health
+		var shot := _round.call("_spawn_projectile", origin + Vector2(-74, side), Vector2.RIGHT, true, 10.0, WHITE) as ShooterProjectile
+		shot.rainbow = true
+		shot.shooter = _player
+		await _ticks(8)
+		var damage := 10.0 * float(_player.experiment_settings.damage_multipliers[pigment][defense])
+		var cost := damage * _player.experiment_settings.pigment_per_damage
+		_check(is_equal_approx(before - _boss.health, damage) and is_equal_approx(_player.pigment_amount(pigment), remaining - cost),
+			"Rainbow shot counters the actual triangle half and charges the pigment for the damage dealt")
 	var start := Vector2(355, 360)
 	_boss.global_position = start
 	_player.global_position = Vector2(540, 360)
@@ -612,7 +645,7 @@ func _test_config() -> void:
 	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(default_path))
 	var old_rogue: Dictionary = old["rogue"]
 	for key: String in old_rogue.keys():
-		if key.begins_with("Rogue_boss_") or key.begins_with("Rogue_room_TEST_"):
+		if key.begins_with("Rogue_boss_") or key.begins_with("Rogue_room_3_"):
 			old_rogue.erase(key)
 	old_rogue["Rogue_boss_vine_vine_length"] = 260.0
 	var file := FileAccess.open(export_path, FileAccess.WRITE)

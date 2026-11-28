@@ -20,9 +20,11 @@ func _run() -> void:
 	create_timer(30).timeout.connect(func() -> void: quit(1))
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
+	await scene_changed
 	_bind()
 	await _inspect_hud()
 	await _inspect_input()
+	_inspect_color_wheel()
 	await _inspect_route()
 	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
 	quit(1 if _failed != 0 else 0)
@@ -52,18 +54,26 @@ func _inspect_hud() -> void:
 	_player.weapon = SWORD
 	await process_frame
 	await process_frame
-	_check(stats.text.contains("剑") and stats.text.contains("攻击前摇  0.24"), "Sword shows configured windup")
+	var sword := _player.configured_weapon()
+	_check(stats.text.contains("剑") and stats.text.contains("攻击前摇  %s" % ShooterRogueHUD._number(sword.windup)),
+		"Sword shows configured windup")
 	_player.weapon = SHOTGUN
 	await process_frame
 	await process_frame
-	_check(stats.text.contains("6 / 颗 · 6 颗"), "Shotgun shows damage per pellet and count")
+	var shotgun := _player.configured_weapon()
+	_check(stats.text.contains("%s / 颗 · %d 颗" % [ShooterRogueHUD._number(shotgun.damage), shotgun.projectile_count]),
+		"Shotgun shows damage per pellet and count")
 	_player.weapon = AUTOMATIC
 	_player._weakness_left = 1.8
 	_player._splash_left = 1.25
 	await process_frame
 	await process_frame
 	var statuses := _hud.get_node("CombatStatuses") as Label
-	_check(stats.text.contains("攻击时移速  221") and stats.text.contains("攻击力  3")
+	var automatic := _player.configured_weapon()
+	var fire_speed := _player.move_speed * automatic.firing_move_scale
+	var weak_damage := automatic.damage * _player.experiment_settings.weakness_dealt
+	_check(stats.text.contains("攻击时移速  %s" % ShooterRogueHUD._number(fire_speed))
+		and stats.text.contains("攻击力  %s" % ShooterRogueHUD._number(weak_damage))
 		and statuses.text.contains("虚弱") and statuses.text.contains("溅色锁色"), "Live stats show active damage penalty and automatic fire movement limit")
 	_check(ShooterRogueHUD.PANEL_BOUNDS.encloses(stats.get_rect())
 		and ShooterRogueHUD.PANEL_BOUNDS.encloses(statuses.get_rect()), "Live readouts fit in the narrower panel")
@@ -71,7 +81,8 @@ func _inspect_hud() -> void:
 	_player._splash_left = 0.0
 	await process_frame
 	await process_frame
-	_check(stats.text.contains("攻击力  4") and statuses.text.is_empty(), "Expired effects clear and restore normal output")
+	_check(stats.text.contains("攻击力  %s" % ShooterRogueHUD._number(automatic.damage))
+		and statuses.text.is_empty(), "Expired effects clear and restore normal output")
 	_check(not _hud.get_node("BossStatus").visible, "Ordinary rooms keep boss row empty")
 	_hud.set_boss("测试目标", 35.0, 70.0, "阶段 2")
 	_check(_hud.get_node("BossStatus").text.contains("35 / 70") and _hud.get_node("BossStatus").visible,
@@ -119,23 +130,53 @@ func _inspect_input() -> void:
 	await _ticks(2)
 
 
+func _inspect_color_wheel() -> void:
+	_player._open_wheel()
+	_check(_player.wheel_open() and _player._wheel.get_viewport() == root
+		and is_equal_approx(Engine.time_scale, _player.experiment_settings.wheel_time_scale),
+		"Color wheel opens on the full HUD viewport and slows gameplay")
+	_player._close_wheel(false)
+	_check(not _player.wheel_open() and is_equal_approx(Engine.time_scale, 1.0),
+		"Closing the wheel restores normal speed")
+
+
 func _inspect_route() -> void:
-	_check(_hud.room_label.text.contains("1/4 波") and not _hud._route_branch,
+	_check(_hud.room_label.text.contains("1/5 波") and not _hud._route_branch,
 		"Initially spawned tutorial wave 0 appears as the first real wave")
-	_round.call("_choose_room", ROOMS.index_of("2B"))
+	_round.call("_choose_room", ROOMS.index_of("4"))
 	await scene_changed
 	_bind()
-	_check(_hud.room_label.text.contains("待开战") and _hud._route[_hud._route_step]["id"] == "2B",
-		"Room jump updates the selected route and waits for its first actual spawn")
-	_round.call("_choose_room", ROOMS.index_of("S"))
+	_check(_hud.room_label.text.contains("待开战") and _hud._route[_hud._route_step]["id"] == "4",
+		"Room jump updates the selected route while the first wave is pending")
+	await _ticks(90)
+	_check(_hud.room_label.text.contains("1/3 波"), "The HUD counts wave one after the enemies spawn")
+	var arena := _round.find_child("Arena", true, false) as RogueArena
+	_check(arena.branch_hidden and not arena.branch_open(), "Black Tide starts with its secret entrance hidden")
+	_round.set("god_mode", true)
+	for wave in range(3):
+		_round.call("_kill_all_enemies")
+		await _ticks(66)
+	_player.global_position = RogueArena.BRANCH_DOOR.get_center() + Vector2(0, 85)
+	await _ticks(4)
+	_check(arena.exit_open and arena.branch_open(), "Clearing Black Tide and nearing the crack reveals the entrance")
+	_player.global_position = RogueArena.BRANCH_DOOR.get_center() + Vector2(0, 15)
 	await scene_changed
 	_bind()
 	_check(_hud._route_branch and _hud.room_label.text.begins_with("S"), "Vault highlights the active route branch")
-	_round.call("_leave_room", false)
+	await _ticks(66)
+	_round.call("_kill_all_enemies")
+	await _ticks(4)
+	var rewards := get_nodes_in_group(&"shooter_weapon_pickups")
+	_check(rewards.any(func(node: Node) -> bool:
+		return node is ShooterWeaponPickup and (node as ShooterWeaponPickup).weapon.kind == ShooterWeapon.Kind.RAINBOW),
+		"Defeating the vault elite drops the rainbow gun")
+	_player.global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
 	await scene_changed
 	_bind()
 	_check(not _hud._route_branch and _hud._route_step == 4 and _hud._branch_completed,
 		"Vault exit restores main-route highlight and records the completed branch")
+	_check(_round.get("_boss") is ShooterRogueCoreBoss and _hud.get_node("BossStatus").visible,
+		"Vault exit leads to the final Boss with a real health bar")
 
 
 func _press(at: Vector2, pressed: bool) -> void:

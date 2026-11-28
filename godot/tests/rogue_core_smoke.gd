@@ -23,14 +23,15 @@ func _run() -> void:
 	create_timer(60).timeout.connect(func() -> void: quit(1))
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
+	await scene_changed
 	_round = current_scene
-	var menu := _round.find_child("TestEncounter", true, false) as OptionButton
-	_check(menu != null and menu.get_item_index(Rooms.Encounter.CORE) >= 0, "Core is selectable in the test room menu")
-	_round.call("_choose_encounter", Rooms.Encounter.CORE)
+	_round.call("_choose_room", Rooms.index_of("5"))
 	await scene_changed
 	_round = current_scene
 	_core = _round.get("_boss")
 	_player = _round.find_child("Player", true, false)
+	var arena := _round.find_child("Arena", true, false) as RogueArena
+	_check(_core != null and _core.variant == Rooms.Encounter.CORE and not arena.exit_open, "Stage five always starts with the Void Core and a locked exit")
 	_core._rng.seed = 519
 	_core.projectile_requested.connect(_record_shot)
 	await _test_chase_and_dash()
@@ -268,7 +269,8 @@ func _test_fire_and_summons() -> void:
 	_player.global_position = CENTER + Vector2(46.0, 0.0)
 	_core._contact_left = 0.0
 	await _ticks(3)
-	_check(_player.health == 82.0 and _player.splash_time_left() > 0.0
+	var expected_damage := 12.0 * float(_player.experiment_settings.damage_multipliers[Hue.BLACK][Hue.WHITE])
+	_check(is_equal_approx(_player.health, 100.0 - expected_damage) and _player.splash_time_left() > 0.0
 		and _player.combat_color in ShooterColor.PIGMENTS, "Black phase-two contact splashes a random primary pigment")
 	_player.global_position = CENTER + Vector2(250.0, 120.0)
 	_round.set("god_mode", true)
@@ -317,6 +319,9 @@ func _test_fire_and_summons() -> void:
 	_round.call("_kill_all_enemies")
 	await _ticks(4)
 	_check(arena.exit_open, "Defeating the remaining summons opens the exit")
+	_player.global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
+	await scene_changed
+	_check(current_scene.get("room_index") == Rooms.index_of("1"), "Final exit finishes the run and returns to the tutorial")
 
 
 func _until(condition: Callable, limit: int) -> void:

@@ -437,9 +437,9 @@ func _test_vine() -> void:
 	var correct_waves := four_vines.size() == 4
 	for index in four_vines.size():
 		var vine := four_vines[index] as ShooterRogueVineField
-		correct_waves = correct_waves and vine.hue == (first_hue if index < 2 else opposite)
+		correct_waves = correct_waves and vine.hue == (first_hue if index < 2 else opposite) and _vine_spans_room(vine)
 	_check(correct_waves and is_equal_approx(boss._move_cooldowns[Move.VINES] - boss.time_left, 2.5 * 0.65),
-		"Vine casts two pairs of barriers with opposite colors and a shorter cooldown")
+		"Both phase-two colors span the room and use the shorter cooldown")
 	boss.clear_attacks()
 	await _ticks(2)
 	await _test_vine_seeds(boss, 2)
@@ -468,6 +468,8 @@ func _test_vine() -> void:
 
 
 func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
+	# The first roll runs nearly vertically so the test can approach it along both walls.
+	boss._rng.seed = 518
 	boss.force_move(Move.VINES)
 	var attacks := boss.attack_root
 	var vine := attacks.get_child(0) as ShooterRogueVineField
@@ -475,9 +477,9 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 	_check(vine.hue == GREEN and other.hue == GREEN and vine.active_left == 8.0
 		and vine.start != other.start and vine._barrier.collision_layer == 0,
 		"Phase-one vines warn two distinct green lines with an eight-second lifetime")
+	_check(_vine_spans_room(vine) and _vine_spans_room(other), "Both phase-one vines meet the room boundary at both ends")
 	other.queue_free()
-	var midpoint := RogueArena.ROOM.position + Vector2(250, 155)
-	vine.global_position += midpoint - (vine.start + vine.end) * 0.5
+	var midpoint := (vine.start + vine.end) * 0.5
 	var normal := vine.start.direction_to(vine.end).orthogonal()
 	_player.global_position = midpoint + normal * 45.0
 	await _until_state(State.REST, 80)
@@ -492,6 +494,22 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 	_check(not shot.is_queued_for_deletion() and (shot.global_position - midpoint).dot(normal) < 0.0,
 		"Player bullets pass through the same solid vine")
 	shot.queue_free()
+	var walkable := RogueArena.ROOM.grow(-ShooterFighter.BODY_RADIUS - 0.25)
+	for wall_y in [walkable.position.y, walkable.end.y]:
+		var cross_at: Vector2 = Geometry2D.segment_intersects_segment(vine.start, vine.end,
+			Vector2(walkable.position.x, wall_y), Vector2(walkable.end.x, wall_y))
+		_player.global_position = cross_at - Vector2(45, 0)
+		var wall_collision := _player.move_and_collide(Vector2(90, 0), true)
+		_check(wall_collision != null and wall_collision.get_collider() == vine._barrier,
+			"Walking next to the room wall cannot bypass the vine endpoint")
+
+
+func _vine_spans_room(vine: ShooterRogueVineField) -> bool:
+	var room := RogueArena.ROOM
+	for point in [vine.to_global(vine.start), vine.to_global(vine.end)]:
+		if not room.grow(0.05).has_point(point) or room.grow(-0.05).has_point(point):
+			return false
+	return true
 
 
 func _test_vine_seeds(boss: ShooterRogueVineBoss, sets: int) -> void:
@@ -555,13 +573,14 @@ func _test_config() -> void:
 	for key: String in old_rogue.keys():
 		if key.begins_with("Rogue_boss_") or key.begins_with("Rogue_room_TEST_"):
 			old_rogue.erase(key)
+	old_rogue["Rogue_boss_vine_vine_length"] = 260.0
 	var file := FileAccess.open(export_path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(old))
 	file.close()
 	field.value = 48.0
 	loaded = menu.call("_load_rogue_file", export_path)
 	_check(loaded.begins_with("肉鸽测试配置已导入") and loaded.contains("缺") and field.value == 48.0,
-		"Older configs load and preserve current values for missing Boss fields")
+		"Older configs ignore the retired vine length and preserve current values for missing Boss fields")
 	DirAccess.remove_absolute(export_path)
 
 

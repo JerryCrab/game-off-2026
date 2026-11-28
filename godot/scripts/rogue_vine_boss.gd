@@ -157,14 +157,13 @@ func _start_second_color() -> bool:
 
 
 func _prepare_vines() -> void:
-	var room := RogueArena.ROOM
 	var radius := _seconds("vine_width") * 0.5
+	var inner := RogueArena.ROOM.grow(-radius - ShooterFighter.BODY_RADIUS)
 	for index in range(2):
-		var half_line := Vector2.from_angle(_rng.randf_range(0.0, PI)) * _seconds("vine_length") * 0.5
-		var margin := half_line.abs() + Vector2.ONE * radius
-		var center := Vector2(_rng.randf_range(room.position.x + margin.x, room.end.x - margin.x),
-			_rng.randf_range(room.position.y + margin.y, room.end.y - margin.y))
-		var field := _line_field(center - half_line, center + half_line, radius,
+		var axis := Vector2.from_angle(_rng.randf_range(0.0, PI))
+		var point := Vector2(_rng.randf_range(inner.position.x, inner.end.x),
+			_rng.randf_range(inner.position.y, inner.end.y))
+		var field := _line_field(_room_edge_from(point, -axis), _room_edge_from(point, axis), radius,
 			_seconds("vine_damage"), _seconds("vine_time"))
 		field.blocks_player = true
 		field.damage_interval = _seconds("vine_interval")
@@ -206,16 +205,20 @@ func _prepare_laser() -> void:
 	_laser_cell = _closest_cell(to_local(target.global_position), true)
 	var origin := to_global(CELLS[_laser_cell])
 	var aim := _target_direction(origin)
-	var bounds := RogueArena.ROOM
-	var distance := INF
-	for axis in range(2):
-		if absf(aim[axis]) > 0.0001:
-			var edge := bounds.end[axis] if aim[axis] > 0.0 else bounds.position[axis]
-			distance = minf(distance, (edge - origin[axis]) / aim[axis])
-	var field := _line_field(origin, origin + aim * distance, _seconds("laser_width") * 0.5,
+	var field := _line_field(origin, _room_edge_from(origin, aim), _seconds("laser_width") * 0.5,
 		_seconds("laser_damage"), _seconds("laser_time"))
 	field.damage_interval = INF
 	attack_root.add_child(field)
+
+
+func _room_edge_from(origin: Vector2, direction: Vector2) -> Vector2:
+	var bounds := RogueArena.ROOM
+	var distance := INF
+	for axis in range(2):
+		if absf(direction[axis]) > 0.0001:
+			var edge := bounds.end[axis] if direction[axis] > 0.0 else bounds.position[axis]
+			distance = minf(distance, (edge - origin[axis]) / direction[axis])
+	return (origin + direction * distance).clamp(bounds.position, bounds.end)
 
 
 func _line_field(from: Vector2, to: Vector2, radius: float, damage: float, duration: float) -> ShooterRogueVineField:

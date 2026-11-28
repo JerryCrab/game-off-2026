@@ -288,13 +288,32 @@ func _test_fire_and_summons() -> void:
 	await _until(func() -> bool: return _core.state == State.REST, 75)
 	_check(_round.call("_alive_count") == 5 and _core._move_cooldowns.has(Move.SUMMON),
 		"Both melee pairs spawn before the summon cooldown starts")
+	var enemies := _round.find_child("Enemies", true, false)
+	_core.force_move(Move.SUMMON)
+	await _until(func() -> bool: return _core._second_wave, 70)
+	_check(_core._second_wave and _round.call("_alive_count") == 5 and not _round.get("_summon_pending"),
+		"At four living minions, the first wave queues no spawns")
+	var minion := enemies.get_child(1) as ShooterEnemy
+	minion.take_damage(minion.health)
+	await _until(func() -> bool: return _round.get("_summon_pending"), 55)
+	pending = _round.get("_pending")
+	_check(pending.size() == 1, "A death between waves frees exactly one slot for the second wave")
+	await _until(func() -> bool: return _core.state == State.REST, 75)
+	_check(_round.call("_alive_count") == 5, "The second wave fills the vacancy without exceeding four minions")
+	_core.force_move(Move.SUMMON)
+	await _until(func() -> bool: return _core.state == State.REST, 105)
+	_check(_core.state == State.REST and _round.call("_alive_count") == 5 and not _round.get("_summon_pending"),
+		"A fully capped summon completes without getting stuck or spawning extra minions")
+	minion = enemies.get_child(1) as ShooterEnemy
+	minion.take_damage(minion.health)
 	_core.force_move(Move.SUMMON)
 	await _until(func() -> bool: return _round.get("_summon_pending"), 70)
+	_check(_round.get("_summon_pending"), "A later cast can queue a replacement after a death")
 	_core.take_damage(_core.health)
 	await _ticks(100)
 	var arena := _round.find_child("Arena", true, false) as RogueArena
-	_check(not arena.exit_open and _round.call("_alive_count") == 4 and not _round.get("_summon_pending"),
-		"Core defeat cancels pending summons and the four live melee enemies keep the exit closed")
+	_check(not arena.exit_open and _round.call("_alive_count") == 3 and not _round.get("_summon_pending"),
+		"Core defeat cancels the pending summon and the three live melee enemies keep the exit closed")
 	_round.call("_kill_all_enemies")
 	await _ticks(4)
 	_check(arena.exit_open, "Defeating the remaining summons opens the exit")

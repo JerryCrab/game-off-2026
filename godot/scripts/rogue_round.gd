@@ -26,6 +26,7 @@ const BOSS_CONFIG_IDS := {
 	RogueRooms.Encounter.CORE: "core",
 }
 const CORE_SUMMON_TYPES := ["M02", "M04"]
+const CORE_SUMMON_LIMIT := 4
 const SHIFT_HINT_RANGE := 420.0
 const BATTLE_SIZE := Vector2i(1024, 720)
 const BATTLE_OFFSET := ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position
@@ -390,8 +391,11 @@ func _spawn_pending_wave() -> void:
 	var core := _boss as ShooterRogueCoreBoss if _summon_pending else null
 	if not _summon_pending and not _pending.is_empty():
 		_active_wave = _wave
-	for spec: Dictionary in _pending:
-		_spawn_room_enemy(spec)
+	var spawn_count := _pending.size()
+	if is_instance_valid(core):
+		spawn_count = mini(spawn_count, _core_summon_slots())
+	for index in spawn_count:
+		_spawn_room_enemy(_pending[index])
 	_pending = []
 	_summon_pending = false
 	var no_points: Array[Vector2] = []
@@ -515,7 +519,7 @@ func _warn_core_summons() -> void:
 	if _summon_pending:
 		return
 	var specs: Array[Dictionary] = []
-	for index in range(2):
+	for index in mini(2, _core_summon_slots()):
 		var type: String = CORE_SUMMON_TYPES[_rng.randi_range(0, CORE_SUMMON_TYPES.size() - 1)]
 		var hue := ShooterColor.PIGMENTS[_rng.randi_range(0, ShooterColor.PIGMENTS.size() - 1)]
 		specs.append({"type": type, "beh": "追击", "hue": hue, "splash": _boss.boss_splash_duration()})
@@ -524,7 +528,13 @@ func _warn_core_summons() -> void:
 		(_boss as ShooterRogueCoreBoss).finish_summon_wave()
 
 
+func _core_summon_slots() -> int:
+	return maxi(0, CORE_SUMMON_LIMIT - (_alive_count() - 1))
+
+
 func _warn_boss_summons(specs: Array[Dictionary]) -> void:
+	if specs.is_empty():
+		return
 	var points: Array[Vector2] = []
 	var colors: Array[Color] = []
 	var tiles := [Vector2(6, 4), Vector2(6, 12), Vector2(12, 4), Vector2(12, 12), Vector2(18, 4), Vector2(18, 12),

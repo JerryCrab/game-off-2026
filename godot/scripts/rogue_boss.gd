@@ -365,6 +365,24 @@ func _base_move_cooldown(_move: Move) -> float:
 	return _seconds("cooldown")
 
 
+func death_burst_hues() -> Array[ShooterColor.Hue]:
+	var hues: Array[ShooterColor.Hue] = []
+	match variant:
+		RogueRooms.Encounter.TRIANGLE:
+			hues = [RED, BLUE]
+		RogueRooms.Encounter.RING:
+			hues = [BLUE]
+			if phase == 1:
+				hues.append(GREEN)
+		RogueRooms.Encounter.VINE:
+			hues = [GREEN, RED]
+		_:
+			hues = [ShooterColor.Hue.BLACK]
+			if combat_color != ShooterColor.Hue.BLACK:
+				hues.append(combat_color)
+	return hues
+
+
 func boss_projectile_speed() -> float:
 	return _seconds("ring_speed")
 
@@ -515,6 +533,9 @@ func _spawn_bubble(at: Vector2, hue: ShooterColor.Hue) -> void:
 	bubble.splash_duration = boss_splash_duration()
 	bubble.position = attack_root.to_local(at)
 	attack_root.add_child(bubble)
+	var world := attack_root.get_parent() as Node2D
+	if world != null:
+		bubble.died.connect(func() -> void: ShooterDeathBurst.spawn(world, bubble.global_position, [bubble.hue], 0.7))
 
 
 func _bubble_spawn_point(index: int, count: int) -> Vector2:

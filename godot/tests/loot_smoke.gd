@@ -42,8 +42,15 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	enemy = _spawn(ShooterTuning.SpawnMode.MELEE_ONLY)
 	var drop_point := enemy.global_position
+	var world := _enemies.get_parent()
+	var bursts_before := world.get_children().filter(func(node: Node) -> bool: return node is ShooterDeathBurst).size()
 	enemy.take_damage(enemy.health)
 	enemy.take_damage(enemy.max_health)
+	var bursts := world.get_children().filter(func(node: Node) -> bool: return node is ShooterDeathBurst)
+	var burst := bursts.back() as ShooterDeathBurst if not bursts.is_empty() else null
+	_check(bursts.size() == bursts_before + 1 and burst != null and burst.one_shot
+		and burst.global_position.is_equal_approx(drop_point),
+		"One lethal hit emits exactly one GPU burst at the enemy position")
 	var health_drop := _pickups.get_child(0) as ShooterPickup
 	_check(_pickups.get_child_count() == 1 and health_drop.kind == ShooterPickup.Kind.HEALTH
 		and health_drop.amount == 37 and health_drop.global_position == drop_point,

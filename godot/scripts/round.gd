@@ -348,6 +348,7 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 	if _finished:
 		enemy.queue_free()
 		return
+	_show_enemy_death(enemy)
 	if pigment_experiment:
 		if (enemy.combat_color in ShooterColor.PIGMENTS
 				and _loot_rng.randi_range(1, 100) <= _experiment_settings.pigment_drop_chance):
@@ -367,6 +368,11 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 		_pickups.add_child(pickup)
 	enemy.queue_free()
 	_update_spawn_status.call_deferred()
+
+
+func _show_enemy_death(enemy: ShooterEnemy) -> void:
+	var strength := 1.35 if enemy.elite else clampf(enemy.scale.x, 0.7, 1.2)
+	ShooterDeathBurst.spawn(_world, enemy.global_position, [enemy.combat_color], strength)
 
 
 func _add_pigment_pickup(

@@ -316,7 +316,12 @@ func _test_fire_and_summons() -> void:
 	await _until(func() -> bool: return _round.get("_summon_pending"), 70)
 	_check(_round.get("_summon_pending"), "A later cast can queue a replacement after a death")
 	_core.take_damage(_core.health)
+	var world := _round.get("_world") as Node2D
+	var bursts := world.get_children().filter(func(node: Node) -> bool: return node is ShooterDeathBurst)
+	var burst := bursts.back() as ShooterDeathBurst if not bursts.is_empty() else null
+	_check(burst != null and burst.amount > 24, "Core defeat spawns a boss-sized GPU burst")
 	await _ticks(100)
+	_check(not is_instance_valid(burst), "A completed death burst is removed from the world")
 	var arena := _round.find_child("Arena", true, false) as RogueArena
 	_check(not arena.exit_open and _round.call("_alive_count") == 3 and not _round.get("_summon_pending"),
 		"Core defeat cancels the pending summon and the three live melee enemies keep the exit closed")

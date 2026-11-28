@@ -1,4 +1,4 @@
-# 交接说明（2026-11-29，v0.6.11）
+# 交接说明（2026-11-29，v0.6.12）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -19,6 +19,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 
 | 文件 | 作用 |
 |---|---|
+| `death_burst.gd` | 敌人和 Boss 的一次性死亡粒子，展示实验室的攻击页可循环预览 |
 | `combat_color.gd` | 颜色枚举、克制关系、伤害倍率表、击退倍率表 |
 | `fighter.gd` | 玩家和敌人的基类：受伤、`colored_knockback`（按颜色表结算击退）、「顶住」/免疫提示 |
 | `fighter_state.gd` / `player_state.gd` | 玩家当前状态、基础数值和叠加强化后的有效数值 |

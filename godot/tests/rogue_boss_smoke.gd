@@ -81,7 +81,14 @@ func _test_route() -> void:
 	await _visit(ROOMS.Encounter.NORMAL)
 	_check(_boss.variant == rolled, "Returning to random mode restores this run's draw")
 	await _visit(ROOMS.Encounter.TRIANGLE)
+	var death_point := _boss.global_position
 	_boss.take_damage(_boss.health)
+	var bursts := _world.get_children().filter(func(node: Node) -> bool: return node is ShooterDeathBurst)
+	var burst := bursts.front() as ShooterDeathBurst if not bursts.is_empty() else null
+	var palette := (burst.process_material as ParticleProcessMaterial).color_initial_ramp as GradientTexture1D if burst else null
+	_check(burst != null and burst.global_position.is_equal_approx(death_point)
+		and burst.amount > 24 and palette != null and palette.gradient.get_point_count() == 4,
+		"Triangle defeat emits a larger two-color GPU burst")
 	await _ticks(4)
 	_check((_world.get_node("Arena") as RogueArena).exit_open, "Boss defeat opens the stage-three exit")
 	_player.global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)

@@ -361,6 +361,25 @@ func _build_attacks() -> void:
 	var vine := _boss(sweep, Vector2(81, 73), ROOMS.Encounter.VINE, _hidden_target(sweep))
 	vine.settings["sweep_range"] = 108.0
 	vine._sweep_flash_left = vine.SWEEP_FLASH_TIME * 0.75
+	_death_sample("小怪死亡飞溅 · 绿 / 黑", [[GREEN], [BLACK]], 1.0)
+	_death_sample("Boss 死亡飞溅 · 赤焰三角", [[RED, BLUE]], 2.8)
+
+
+func _death_sample(caption: String, palettes: Array, strength: float) -> void:
+	var stage := Node2D.new()
+	_card(caption).add_child(stage)
+	var timer := Timer.new()
+	timer.wait_time = 1.25
+	timer.autostart = true
+	stage.add_child(timer)
+	var play := func() -> void:
+		for index in palettes.size():
+			var hues: Array[ShooterColor.Hue] = []
+			hues.assign(palettes[index])
+			var center := Vector2(CARD_SIZE.x * (index + 1.0) / (palettes.size() + 1.0), CARD_SIZE.y * 0.5)
+			ShooterDeathBurst.spawn(stage, center, hues, strength)
+	timer.timeout.connect(play)
+	play.call()
 
 
 func _ring_card(caption: String, gap: bool) -> void:

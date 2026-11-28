@@ -14,7 +14,17 @@ const ROOM_WEAPONS := {
 	"pistol": preload("res://resources/weapons/pistol.tres"),
 	"automatic": preload("res://resources/weapons/automatic.tres"),
 	"shotgun": preload("res://resources/weapons/shotgun.tres"),
+	"rainbow": preload("res://resources/weapons/rainbow.tres"),
 }
+## 每波送的新武器出现时，提示它适合怎么用。
+const WEAPON_TIPS := {
+	"pistol": "射程比枪手远，站在掩体后一个个点掉",
+	"shotgun": "贴近一枪喷倒一群，打成群的色虫最爽",
+	"automatic": "按住连射，专打血厚的单个目标，打散开的群就浪费",
+	"sword": "一剑横扫一大片，把周围的怪全部击退并减速",
+}
+## 走到暗门多近时显出它（px）。
+const BRANCH_REVEAL_DISTANCE := 160.0
 const HUES := {
 	"W": ShooterColor.Hue.WHITE, "R": ShooterColor.Hue.RED, "G": ShooterColor.Hue.GREEN,
 	"B": ShooterColor.Hue.BLUE, "K": ShooterColor.Hue.BLACK,
@@ -44,6 +54,8 @@ static var checkpoint_branch := false
 static var lost_weapons: Dictionary = {}
 ## 下一个房间开场时显示的提示。
 static var notice := ""
+## 第一次进入时加载团队默认配置（godot/config/rogue_default.json）。
+static var defaults_loaded := false
 
 var _room: Dictionary
 var _rules: Dictionary
@@ -71,12 +83,14 @@ var _notice: Label
 var _notice_tween: Tween
 var _lost_pickups: Array = []
 var _leaving := false
+var _last_kill_at := Vector2.ZERO
 
 
 func _ready() -> void:
 	get_window().content_scale_size = ShooterRogueHUD.DESIGN_SIZE
 	_build_battle_viewport()
 	_player.external_pointer = true
+	_player.color_wheel_parent = $HUD
 	get_window().size_changed.connect(_on_viewport_resize)
 	pigment_experiment = true
 	room_index = clampi(room_index, 0, RogueRooms.ROOMS.size() - 1)
@@ -92,7 +106,9 @@ func _ready() -> void:
 		checkpoint_branch = in_branch
 
 	_rogue_arena = _arena as RogueArena
-	_rogue_arena.build_room(_room["cover"], _room.get("labels", []), _room.get("branch", false))
+	_rogue_arena.build_room(_room["cover"], _room.get("labels", []), _room.get("branch", false),
+		_room.get("branch_hidden", false))
+	_rogue_arena.exit_open = _room.get("exit_open", false)
 	_spawn_timer.stop()
 	_enemy_skill_effects = ShooterEnemySkillEffects.new()
 	_enemy_skill_effects.name = "EnemySkillEffects"
@@ -118,6 +134,7 @@ func _ready() -> void:
 	elif carry_enabled and next_load == "restart" and entry_state.get("room", -1) == room_index:
 		_apply_player_state(entry_state)
 	next_load = "restart"
+	var floored := _apply_pigment_floor()
 	entry_state = _capture_player_state()
 	_player.health_changed.connect(_update_health)
 	_player.color_changed.connect(_update_color)
@@ -127,6 +144,11 @@ func _ready() -> void:
 	_player.weapon_projectile_requested.connect(_spawn_weapon_projectile)
 
 	_build_hud()
+	if not defaults_loaded:
+		defaults_loaded = true
+		if _load_default_config():
+			_load_room.call_deferred(room_index, "fresh")
+	ShooterPickup.magnet_radius = RogueSettings.value("pickup_magnet")
 	_place_items()
 	_build_waves()
 	_update_health(_player.health, _player.max_health)
@@ -138,12 +160,51 @@ func _ready() -> void:
 	if carried:
 		title += " · 已继承上一房间的生命、颜料和武器"
 	_show_banner(str(hints.get(0, title)))
+	var notices: Array[String] = []
 	if not notice.is_empty():
-		_show_notice(notice)
+		notices.append(notice)
 		notice = ""
 	elif new_checkpoint and (run_step > 0 or in_branch):
-		_show_notice("到达存档点 · 之后阵亡会回到这里，按默认状态重来")
+		notices.append("到达存档点 · 之后阵亡会回到这里，按默认状态重来")
+	if floored:
+		notices.append("颜料保底：不足 %d 的颜色已补到 %d" % [
+			roundi(RogueSettings.value("entry_floor")), roundi(RogueSettings.value("entry_floor"))])
+	if not notices.is_empty():
+		_show_notice("　·　".join(notices))
 	_update_spawn_status()
+
+
+func _is_tutorial() -> bool:
+	return bool(_room.get("tutorial", false))
+
+
+## 进房保底：教学房以外，三色颜料不足 entry_floor 的补到 entry_floor。返回是否补过。
+func _apply_pigment_floor() -> bool:
+	var floor_amount := RogueSettings.value("entry_floor")
+	if floor_amount <= 0.0 or _is_tutorial():
+		return false
+	var raised := false
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		var target := minf(floor_amount, _player.pigment_limit(hue))
+		if _player.pigment_amount(hue) < target:
+			_player._set_pigment(hue, target)
+			raised = true
+	return raised
+
+
+## 第一次进入肉鸽测试时，把团队默认配置读进设置菜单并应用。成功时返回 true，由调用方重载房间。
+func _load_default_config() -> bool:
+	if not FileAccess.file_exists(RogueSettings.DEFAULT_CONFIG):
+		return false
+	_settings_menu._load(_experiment_settings)
+	_settings_menu._load_rogue(RogueSettings.current())
+	var message := _settings_menu._load_rogue_file(RogueSettings.DEFAULT_CONFIG)
+	if not message.begins_with("肉鸽测试配置已导入"):
+		push_warning("团队默认配置没有加载：%s" % message)
+		return false
+	_experiment_settings = _settings_menu.read_settings()
+	RogueSettings.state = _settings_menu.read_rogue()
+	return true
 
 
 func _capture_player_state() -> Dictionary:
@@ -320,8 +381,11 @@ func _physics_process(delta: float) -> void:
 	_update_shift_hint(delta)
 	_track_lost_weapons()
 	if _cleared:
+		_reveal_branch()
 		_check_doors()
 		return
+	if _room.get("exit_open", false):
+		_check_doors()
 	if not _wave_timer.is_stopped():
 		return
 	var alive := _alive_count()
@@ -356,6 +420,7 @@ func _begin_wave(wave: int) -> void:
 	_rogue_arena.set_spawn_marks(points, colors)
 	var hints: Dictionary = _room.get("hints", {})
 	_show_banner(str(hints.get(wave, "第 %d 波" % wave)))
+	_offer_wave_weapon(wave)
 	_wave_timer.start(maxf(0.01, RogueSettings.value("spawn_warning")))
 	_update_spawn_status()
 
@@ -391,7 +456,11 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 	enemy.combat_color = spec["hue"]
 	enemy.pigment_experiment = true
 	enemy.apply_experiment_stats(_experiment_settings)
-	enemy.max_health = maxi(1, roundi(float(stats["hp"])))
+	var skills := _spec_skills(spec)
+	var health := float(stats["hp"])
+	if not skills.is_empty():
+		health *= RogueSettings.value("skill_hp_scale")
+	enemy.max_health = maxi(1, roundi(health))
 	enemy.move_speed = maxf(1.0, float(stats["speed"]))
 	enemy.attack_damage = maxi(1, roundi(float(stats["damage"])))
 	enemy.attack_interval = float(stats["interval"])
@@ -403,7 +472,11 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 	enemy.elite = RogueRooms.TYPES[spec["type"]].get("elite", false)
 	enemy.attack_knockback = float(stats.get("push", 0.0))
 	enemy.knockback_scale = float(stats.get("kb", 1.0))
-	enemy.behavior = _make_behavior(spec, ranged, at)
+	enemy.behavior = _make_behavior(spec, ranged, at, skills)
+	enemy.set_meta(&"rogue_type", spec["type"])
+	var size := float(RogueRooms.TYPES[spec["type"]].get("size", 1.0))
+	if size != 1.0:
+		enemy.scale = Vector2.ONE * size
 	enemy.facing = Vector2.from_angle(deg_to_rad(float(spec.get("f", 180.0))))
 	enemy.attack_received.connect(_show_damage_number.bind(enemy))
 	enemy.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
@@ -423,9 +496,21 @@ func _spawn_enemy_projectile(
 		projectile.knockback = enemy.attack_knockback
 
 
-func _make_behavior(spec: Dictionary, ranged: bool, at: Vector2) -> ShooterEnemyBehavior:
+## 房间数据里一组敌人的技能：skill 字段可以是一个名字或名字列表（dash 冲刺、recolor 变色）。
+static func _spec_skills(spec: Dictionary) -> Array[String]:
+	var result: Array[String] = []
+	var value: Variant = spec.get("skill", [])
+	if value is String:
+		result.append(value)
+	else:
+		for entry in value:
+			result.append(str(entry))
+	return result
+
+
+func _make_behavior(spec: Dictionary, ranged: bool, at: Vector2, skills: Array[String]) -> ShooterEnemyBehavior:
 	var radius := float(spec.get("r", 3.0)) * RogueArena.TILE
-	var parameters := _behavior_parameters(radius)
+	var parameters := _behavior_parameters(radius, skills)
 	var preset: ShooterEnemyBehavior.Preset = ShooterEnemyBehavior.Preset.MELEE_CHASE
 	if ranged:
 		preset = ShooterEnemyBehavior.Preset.RANGED_STATIONARY
@@ -447,6 +532,7 @@ func _make_behavior(spec: Dictionary, ranged: bool, at: Vector2) -> ShooterEnemy
 		"静止":
 			mode = RogueEnemyBehavior.Mode.STATIC
 	var behavior := RogueEnemyBehavior.new(mode, preset, parameters, at)
+	behavior.skills = skills
 	for point in spec.get("route", []):
 		behavior.route.append(RogueArena.tile_to_px(float(point[0]), float(point[1])))
 	behavior.loop_route = spec.get("loop", false)
@@ -457,11 +543,13 @@ func _make_behavior(spec: Dictionary, ranged: bool, at: Vector2) -> ShooterEnemy
 	behavior.detect_distance = _experiment_settings.behavior_parameters.discovery_distance
 	if mode == RogueEnemyBehavior.Mode.PATROL:
 		behavior.detect_distance = RogueSettings.value("patrol_detect")
+	behavior.set_leash(float(spec.get("leash", 0.0)) * RogueArena.TILE, at)
 	return behavior
 
 
-## 复制实验参数里的行为参数，只把游荡范围换成这一组敌人的设定。
-func _behavior_parameters(wander_radius: float) -> ShooterEnemyBehavior.Parameters:
+## 复制实验参数里的行为参数，把游荡范围换成这一组敌人的设定。技能是否开启只看房间数据（skills），
+## 「行为参数」页的启用勾选在肉鸽测试里不生效，概率、冷却、距离等照常生效。
+func _behavior_parameters(wander_radius: float, skills: Array[String]) -> ShooterEnemyBehavior.Parameters:
 	var source := _experiment_settings.behavior_parameters
 	var copy := ShooterEnemyBehavior.Parameters.new()
 	for field in ["alert_distance", "discovery_distance", "lose_sight_time", "wander_interval",
@@ -475,6 +563,8 @@ func _behavior_parameters(wander_radius: float) -> ShooterEnemyBehavior.Paramete
 		for field in ["enabled", "chance", "cooldown", "minimum_distance", "maximum_distance",
 				"requires_sight", "charge"]:
 			to.set(field, from.get(field))
+	copy.dash.enabled = "dash" in skills
+	copy.recolor.enabled = "recolor" in skills
 	copy.wander_radius = wander_radius
 	return copy
 
@@ -483,14 +573,80 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 	if _finished:
 		enemy.queue_free()
 		return
-	var drop := float(_rules["drop"])
-	if (drop > 0.0 and enemy.combat_color in ShooterColor.PIGMENTS
-			and _loot_rng.randi_range(1, 100) <= _experiment_settings.pigment_drop_chance):
-		_add_pigment_pickup(enemy.global_position, enemy.combat_color,
-			roundi(_experiment_settings.pigment_drop_amount * drop), ShooterPickup.Kind.PIGMENT,
-			roundi(_experiment_settings.heal_amount * drop))
+	_last_kill_at = enemy.global_position
+	_drop_enemy_weapon(enemy)
+	_drop_loot(enemy)
 	enemy.queue_free()
 	_update_spawn_status.call_deferred()
+
+
+## 敌人掉武器：按类型的「掉武器%」掉它用的武器。教学房不掉；玩家手上已经是这把、或敌人掉的同样武器还在地上时不掉。
+func _drop_enemy_weapon(enemy: ShooterEnemy) -> void:
+	if _is_tutorial() or not enemy.has_meta(&"rogue_type"):
+		return
+	var type_id := str(enemy.get_meta(&"rogue_type"))
+	var kind := str(RogueRooms.TYPES[type_id].get("weapon", ""))
+	if not ROOM_WEAPONS.has(kind):
+		return
+	var weapon: ShooterWeapon = ROOM_WEAPONS[kind]
+	if _player.weapon.kind == weapon.kind:
+		return
+	for node in get_tree().get_nodes_in_group(&"shooter_weapon_pickups"):
+		var lying := node as ShooterWeaponPickup
+		if (lying != null and lying.has_meta(&"enemy_drop") and lying.weapon != null
+				and lying.weapon.kind == weapon.kind):
+			return
+	if _loot_rng.randf() * 100.0 >= float(RogueSettings.type_stats(type_id).get("weapon_drop", 0.0)):
+		return
+	var pickup := ShooterWeaponPickup.new()
+	pickup.weapon = weapon
+	pickup.set_meta(&"enemy_drop", true)
+	pickup.add_to_group(&"shooter_weapon_pickups")
+	pickup.position = enemy.global_position.clamp(RogueArena.ROOM.position + Vector2(30.0, 30.0),
+		RogueArena.ROOM.end - Vector2(30.0, 30.0))
+	_world.add_child.call_deferred(pickup)
+
+
+## 颜料循环：彩色敌人被打死按「数值参数」页的掉落概率掉它的颜色，用克制色打死再额外加「克制击杀额外掉落」；
+## 黑色敌人被打死掉三种颜色，按玩家各色缺口加权，主要补消耗最多的颜色。精英乘精英掉落倍率，全部再乘房间掉落倍率。
+func _drop_loot(enemy: ShooterEnemy) -> void:
+	var drop := float(_rules["drop"])
+	if drop <= 0.0:
+		return
+	var bonus: float = RogueSettings.value("elite_drop_scale") if enemy.elite else 1.0
+	if enemy.has_meta(&"rogue_type"):
+		bonus *= float(RogueRooms.TYPES[str(enemy.get_meta(&"rogue_type"))].get("loot", 1.0))
+	var heal := roundi(_experiment_settings.heal_amount * drop * bonus)
+	var hue := enemy.combat_color
+	if hue in ShooterColor.PIGMENTS:
+		var amount := 0.0
+		if _loot_rng.randi_range(1, 100) <= _experiment_settings.pigment_drop_chance:
+			amount += _experiment_settings.pigment_drop_amount
+		if ShooterColor.relation(enemy.last_attack_color, hue) == ShooterColor.Relation.ADVANTAGE:
+			amount += RogueSettings.value("counter_drop")
+		if amount > 0.0:
+			_add_pigment_pickup(enemy.global_position, hue, roundi(amount * drop * bonus),
+				ShooterPickup.Kind.PIGMENT, heal)
+	elif hue == ShooterColor.Hue.BLACK:
+		_drop_black_loot(enemy.global_position, RogueSettings.value("black_drop") * drop * bonus, heal)
+
+
+## 黑色掉落：总量分给三种颜色，每色保底 15%，其余 55% 按缺口（上限减当前）比例分配。
+func _drop_black_loot(at: Vector2, total: float, heal: int) -> void:
+	if total <= 0.0:
+		return
+	var missing: Array[float] = []
+	var sum := 0.0
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		var gap := maxf(0.0, _player.pigment_limit(hue) - _player.pigment_amount(hue))
+		missing.append(gap)
+		sum += gap
+	for index in range(ShooterColor.PIGMENTS.size()):
+		var share := 1.0 / 3.0 if sum <= 0.0 else 0.15 + 0.55 * missing[index] / sum
+		var amount := maxi(1, roundi(total * share))
+		var offset := Vector2.from_angle(TAU * index / 3.0 - PI / 2.0) * 18.0
+		_add_pigment_pickup(at + offset, ShooterColor.PIGMENTS[index], amount, ShooterPickup.Kind.PIGMENT,
+			heal if index == 0 else 0)
 
 
 func _alive_count() -> int:
@@ -506,15 +662,78 @@ func _room_cleared() -> void:
 	_cleared = true
 	_rogue_arena.exit_open = true
 	_rogue_arena.queue_redraw()
+	_spawn_clear_reward()
 	_attract_leftovers()
 	var text := "房间清空！走进右边的绿色出口进入下一个房间"
 	if not in_branch and run_step + 1 >= run_rooms.size():
 		text = "最后一个房间清空！走进出口完成本局"
-	if _rogue_arena.has_branch:
+	if _rogue_arena.branch_hidden:
+		text += "。上方墙上好像有道裂缝"
+	elif _rogue_arena.has_branch:
 		var branch: Dictionary = RogueRooms.ROOMS[RogueRooms.index_of(RogueRooms.BRANCH_ROOM)]
 		text += "，上方黄色岔路通往%s" % branch["name"]
+	if _room.has("placeholder"):
+		text = str(_room["placeholder"])
+	if _drop_reward_weapon():
+		text = "黑色精英倒下了，掉出%s！走过去按 E 拿起，再走右边出口" % ROOM_WEAPONS[_room["reward_weapon"]].title
 	_show_banner(text, true)
 	_update_spawn_status()
+
+
+## 清房后掉落房间的奖励武器（彩虹枪），放在最后一个敌人倒下的地方。没有奖励时返回 false。
+func _drop_reward_weapon() -> bool:
+	var kind := str(_room.get("reward_weapon", ""))
+	if kind.is_empty() or not ROOM_WEAPONS.has(kind):
+		return false
+	var pickup := ShooterWeaponPickup.new()
+	pickup.weapon = ROOM_WEAPONS[kind]
+	pickup.add_to_group(&"shooter_weapon_pickups")
+	var at := _last_kill_at if _last_kill_at != Vector2.ZERO else RogueArena.ROOM.get_center()
+	pickup.position = at.clamp(RogueArena.ROOM.position + Vector2(40.0, 40.0), RogueArena.ROOM.end - Vector2(40.0, 40.0))
+	_world.add_child(pickup)
+	return true
+
+
+## 这一波送的新武器：房间数据 wave_weapons 里 {波次: [x, y, 武器]}，在波次开始时出现在地上。
+func _offer_wave_weapon(wave: int) -> void:
+	var offers: Dictionary = _room.get("wave_weapons", {})
+	if not offers.has(wave):
+		return
+	var entry: Array = offers[wave]
+	var kind := str(entry[2])
+	var pickup := ShooterWeaponPickup.new()
+	pickup.weapon = ROOM_WEAPONS[kind]
+	pickup.add_to_group(&"shooter_weapon_pickups")
+	pickup.position = RogueArena.tile_to_px(float(entry[0]), float(entry[1]))
+	_world.add_child(pickup)
+	_show_notice("新武器：%s（地上，按 E 换）—— %s" % [pickup.weapon.title, WEAPON_TIPS.get(kind, "")])
+
+
+## 清完房间后走近上方的裂缝，显出暗门。
+func _reveal_branch() -> void:
+	if not _rogue_arena.branch_hidden or _rogue_arena.branch_revealed:
+		return
+	if _player.global_position.distance_to(RogueArena.BRANCH_DOOR.get_center()) > BRANCH_REVEAL_DISTANCE:
+		return
+	_rogue_arena.branch_revealed = true
+	_rogue_arena.queue_redraw()
+	var branch: Dictionary = RogueRooms.ROOMS[RogueRooms.index_of(RogueRooms.BRANCH_ROOM)]
+	_show_banner("发现暗门！通往%s（%s）。可选，里面随时能走" % [branch["name"], branch["group"]], true)
+
+
+## 清房奖励：教学房以外，在房间中央放三色颜料和一个回血，随后和其他掉落一起吸到玩家身上。
+func _spawn_clear_reward() -> void:
+	if _is_tutorial():
+		return
+	var center := RogueArena.ROOM.get_center()
+	var amount := roundi(RogueSettings.value("clear_pigment"))
+	if amount > 0:
+		for index in range(ShooterColor.PIGMENTS.size()):
+			_add_pigment_pickup(center + Vector2((index - 1) * 36.0, 0.0), ShooterColor.PIGMENTS[index],
+				amount, ShooterPickup.Kind.PIGMENT)
+	var heal := roundi(RogueSettings.value("clear_heal"))
+	if heal > 0:
+		_add_pigment_pickup(center + Vector2(0.0, 36.0), ShooterColor.Hue.WHITE, heal, ShooterPickup.Kind.HEALTH)
 
 
 ## 房间清空时，地上没捡的颜料和颜料桶按离玩家由近到远依次飞向玩家并被吸收。
@@ -538,7 +757,7 @@ func _check_doors() -> void:
 	var at := _player.global_position
 	if RogueArena.EXIT_DOOR.grow(reach).has_point(at):
 		_leave_room(false)
-	elif _rogue_arena.has_branch and RogueArena.BRANCH_DOOR.grow(reach).has_point(at):
+	elif _rogue_arena.branch_open() and RogueArena.BRANCH_DOOR.grow(reach).has_point(at):
 		_leave_room(true)
 
 
@@ -555,7 +774,7 @@ func _leave_room(branch: bool) -> void:
 	in_branch = false
 	if run_step + 1 >= run_rooms.size():
 		_new_run()
-		notice = "一局完成！两个 Boss 还没做，已从头开始新的一局（路线重新抽取）"
+		notice = "一局完成！（两个 Boss 还在制作）已从头开始新的一局"
 		_load_room(run_rooms[0], "fresh")
 		return
 	run_step += 1
@@ -615,6 +834,8 @@ func _route_text() -> String:
 		parts.append(part)
 		if bool(RogueSettings.room_rules(id).get("checkpoint", false)):
 			saves.append(id)
+		if room.get("branch", false) and bool(RogueSettings.room_rules(RogueRooms.BRANCH_ROOM).get("checkpoint", false)):
+			saves.append(RogueRooms.BRANCH_ROOM)
 	return "本局路线：%s → 通关\n存档点：%s    最近存档：%s    方括号为当前房间" % [
 		" → ".join(parts), "、".join(saves), RogueRooms.ROOMS[_checkpoint_room()]["id"],
 	]
@@ -674,7 +895,8 @@ func _show_notice(text: String) -> void:
 
 
 func _update_shift_hint(delta: float) -> void:
-	if not shift_hint_enabled:
+	## 拿着彩虹枪时子弹自己变克制色，不再提示换色。
+	if not shift_hint_enabled or _player.weapon.kind == ShooterWeapon.Kind.RAINBOW:
 		_shift_label.hide()
 		_wrong_color_time = 0.0
 		return
@@ -682,14 +904,16 @@ func _update_shift_hint(delta: float) -> void:
 	var nearest_distance := SHIFT_HINT_RANGE * SHIFT_HINT_RANGE
 	for node in _enemies.get_children():
 		var enemy := node as ShooterEnemy
-		if enemy == null or enemy.health <= 0.0 or enemy.combat_color not in ShooterColor.PIGMENTS:
+		if enemy == null or enemy.health <= 0.0 or enemy.combat_color == ShooterColor.Hue.WHITE:
 			continue
 		var distance := enemy.global_position.distance_squared_to(_player.global_position)
 		if distance < nearest_distance:
 			nearest = enemy
 			nearest_distance = distance
 	var wanted := -1
-	if nearest != null:
+	if nearest != null and nearest.combat_color == ShooterColor.Hue.BLACK:
+		wanted = ShooterColor.Hue.WHITE
+	elif nearest != null:
 		for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 			if (ShooterColor.relation(hue, nearest.combat_color) == ShooterColor.Relation.ADVANTAGE
 					and _player.pigment_amount(hue) > 0.0):
@@ -701,9 +925,12 @@ func _update_shift_hint(delta: float) -> void:
 	if _wrong_color_time < RogueSettings.value("shift_hint_delay"):
 		_shift_label.hide()
 		return
-	_shift_label.text = "按 左Shift 换成%s色 · %s克%s" % [
-		ShooterColor.LABELS[wanted], ShooterColor.LABELS[wanted], ShooterColor.LABELS[nearest.combat_color],
-	]
+	if wanted == ShooterColor.Hue.WHITE:
+		_shift_label.text = "双击 左Shift 换成白色 · 白色打黑色不耗颜料"
+	else:
+		_shift_label.text = "按 左Shift 换成%s色 · %s克%s" % [
+			ShooterColor.LABELS[wanted], ShooterColor.LABELS[wanted], ShooterColor.LABELS[nearest.combat_color],
+		]
 	_shift_label.modulate.a = 0.55 + 0.45 * absf(sin(_wrong_color_time * 5.0))
 	_shift_label.show()
 
@@ -832,7 +1059,7 @@ func _apply_settings(restart: bool) -> void:
 		enemy.experiment_settings = _experiment_settings
 		var behavior := enemy.behavior as RogueEnemyBehavior
 		if behavior != null:
-			behavior.apply_parameters(_behavior_parameters(behavior.wander_radius))
+			behavior.apply_parameters(_behavior_parameters(behavior.wander_radius, behavior.skills))
 	_update_weapon_hud()
 	_close_menu()
 	_show_banner("设置已应用。敌人数值和房间规则在重开房间后生效")

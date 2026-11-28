@@ -23,6 +23,7 @@ const WEAPONS: Array[ShooterWeapon] = [
 	preload("res://resources/weapons/pistol.tres"),
 	preload("res://resources/weapons/automatic.tres"),
 	preload("res://resources/weapons/shotgun.tres"),
+	preload("res://resources/weapons/rainbow.tres"),
 ]
 const BATCH_HUES: Array[ShooterColor.Hue] = [
 	ShooterColor.Hue.RED, ShooterColor.Hue.GREEN, ShooterColor.Hue.BLUE,
@@ -45,6 +46,13 @@ var player_trail_time := 0.2
 var pigment_limits: Array[float] = [100.0, 100.0, 100.0]
 var initial_pigments: Array[float] = [100.0, 100.0, 100.0]
 var switch_interval := 0.5
+## Shift：按住超过 shift_hold_time 秒呼出轮盘；两次单击间隔不超过 shift_double_time 秒算双击（切白色）。
+var shift_hold_time := 0.22
+var shift_double_time := 0.3
+## 轮盘呼出期间的子弹时间倍率。
+var wheel_time_scale := 0.2
+## 颜料按造成的伤害扣：每点实际伤害消耗多少颜料，打空不扣。0 为按发射扣（用武器的每次消耗）。
+var pigment_per_damage := 0.25
 var stagger_duration := 0.5
 var guard_break_distance := 96.0
 ## 击退位移用多少秒走完（敌我共用）；玩家被击退期间不能操作。

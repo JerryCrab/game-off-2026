@@ -14,6 +14,15 @@ var keep_distance := 220.0
 var detect_distance := 312.0
 var wander_radius := 117.0
 var engaged := false
+## 这一组敌人带的技能（dash 冲刺、recolor 变色），由房间数据决定。
+var skills: Array[String] = []
+## 活动范围（px，0 为不限）：以出生点为圆心；巡逻的以巡逻路线为中线。玩家在范围外不会主动追，
+## 追着玩家出了范围、玩家也在范围外时，回到范围里继续警戒 / 游荡 / 巡逻。回去的路上不理玩家。
+var leash := 0.0
+var home := Vector2.ZERO
+var returning := false
+var _return_point := Vector2.ZERO
+var _calm_health := -1.0
 var _route_index := 0
 var _route_step := 1
 
@@ -27,10 +36,31 @@ func _init(
 	engaged = mode == Mode.CHASE or mode == Mode.WANDER or mode == Mode.KITE or mode == Mode.HOLD
 
 
+## 设活动范围。只对会走动、会离开原位的模式生效：追击、游荡、警戒、巡逻。
+func set_leash(radius: float, at: Vector2) -> void:
+	if radius <= 0.0 or mode not in [Mode.CHASE, Mode.WANDER, Mode.ALERT, Mode.PATROL]:
+		return
+	leash = radius
+	home = at
+	engaged = false
+
+
 func tick(enemy: ShooterEnemy, delta: float) -> void:
 	if mode == Mode.STATIC:
 		enemy.velocity = Vector2.ZERO
 		return
+	if leash > 0.0:
+		if _calm_health < 0.0:
+			_calm_health = enemy.max_health
+		if returning:
+			_tick_return(enemy)
+			return
+		if engaged and _out_of_area(enemy.target.global_position, 40.0) and _out_of_area(enemy.global_position, 0.0):
+			_start_return(enemy)
+			return
+		if engaged and mode == Mode.WANDER and state == ShooterEnemyBehavior.State.WANDER:
+			## 游荡怪丢了玩家：回到自己的游荡，不按原来的发现距离重新追。
+			engaged = false
 	if reacting():
 		engaged = true
 		super.tick(enemy, delta)
@@ -46,12 +76,18 @@ func tick(enemy: ShooterEnemy, delta: float) -> void:
 	var offset := goal - enemy.global_position
 	var distance := offset.length()
 	if not engaged:
-		if enemy.health < enemy.max_health or (distance <= detect_distance and enemy.has_clear_shot(goal)):
+		if _should_engage(enemy, distance, goal):
 			engaged = true
-		elif mode == Mode.ALERT:
+			if state == ShooterEnemyBehavior.State.WANDER or state == ShooterEnemyBehavior.State.IDLE:
+				state = ShooterEnemyBehavior.State.CHASE
+		elif mode == Mode.ALERT or (leash > 0.0 and mode == Mode.CHASE):
 			enemy.velocity = Vector2.ZERO
 			return
 		elif _follow_route(enemy):
+			return
+		elif leash > 0.0 and mode == Mode.WANDER:
+			state = ShooterEnemyBehavior.State.WANDER
+			_tick_wander(enemy)
 			return
 		else:
 			engaged = true
@@ -73,6 +109,65 @@ func tick(enemy: ShooterEnemy, delta: float) -> void:
 				enemy._move_toward(goal)
 				return
 	super.tick(enemy, delta)
+
+
+func _should_engage(enemy: ShooterEnemy, distance: float, goal: Vector2) -> bool:
+	if leash <= 0.0:
+		return enemy.health < enemy.max_health or (distance <= detect_distance and enemy.has_clear_shot(goal))
+	if enemy.health < _calm_health:
+		return true
+	return not _out_of_area(goal, 0.0) and distance <= detect_distance and enemy.has_clear_shot(goal)
+
+
+## 点到活动范围的距离超出 margin 时返回 true。巡逻按到路线的距离算，其余按到出生点的距离算。
+func _out_of_area(point: Vector2, margin: float) -> bool:
+	return _area_center(point).distance_to(point) > leash + margin
+
+
+func _area_center(point: Vector2) -> Vector2:
+	if mode != Mode.PATROL or route.is_empty():
+		return home
+	if route.size() == 1:
+		return route[0]
+	var best := route[0]
+	var best_distance := INF
+	var count := route.size() if loop_route else route.size() - 1
+	for index in range(count):
+		var closest := Geometry2D.get_closest_point_to_segment(point, route[index], route[(index + 1) % route.size()])
+		var distance := closest.distance_squared_to(point)
+		if distance < best_distance:
+			best_distance = distance
+			best = closest
+	return best
+
+
+func _start_return(enemy: ShooterEnemy) -> void:
+	returning = true
+	engaged = false
+	rush_left = 0.0
+	cover_left = 0.0
+	_pursuit_left = 0.0
+	state = ShooterEnemyBehavior.State.WANDER
+	_return_point = _area_center(enemy.global_position)
+	_tick_return(enemy)
+
+
+func _tick_return(enemy: ShooterEnemy) -> void:
+	rush_left = 0.0
+	cover_left = 0.0
+	if enemy.global_position.distance_to(_return_point) > 12.0:
+		enemy._move_toward(_return_point)
+		return
+	returning = false
+	_calm_health = enemy.health
+	enemy.velocity = Vector2.ZERO
+	match mode:
+		Mode.WANDER:
+			_enter_wander(home)
+		Mode.PATROL:
+			start_near(enemy.global_position)
+		_:
+			state = ShooterEnemyBehavior.State.IDLE
 
 
 ## 巡逻从离出生点最近的路径点开始，避免同组成员都先挤向第一个点。

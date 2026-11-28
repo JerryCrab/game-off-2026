@@ -23,6 +23,8 @@ var experiment_settings: ShooterExperimentSettings
 var hit_flash := 0.0
 var immune_flash := 0.0
 var brace_flash := 0.0
+## 最后一次打中自己的颜色，用来判断是不是克制击杀。
+var last_attack_color := ShooterColor.Hue.WHITE
 var facing := Vector2.RIGHT
 var combat_color := ShooterColor.Hue.WHITE:
 	set(value):
@@ -56,18 +58,22 @@ func take_damage(amount: float) -> void:
 		died.emit()
 
 
+## 返回实际造成的伤害（不超过剩余生命），玩家按它扣颜料。
 func receive_attack(
 	base_damage: float, attack_color: ShooterColor.Hue, impact_direction := Vector2.ZERO
-) -> void:
+) -> float:
 	if health == 0 or base_damage < 0 or (base_damage == 0 and not pigment_experiment):
-		return
+		return 0.0
+	last_attack_color = attack_color
 	var amount := resolve_attack_damage(base_damage, attack_color, impact_direction)
 	attack_received.emit(amount, attack_color)
 	if amount == 0:
 		immune_flash = IMMUNE_FLASH_TIME
 		queue_redraw()
-		return
+		return 0.0
+	var dealt := minf(float(amount), health)
 	take_damage(amount)
+	return dealt
 
 
 ## 被推开 offset（px），并停顿 stun 秒。volley 为同一次射击的编号，stack 为击退叠加的满额颗数。

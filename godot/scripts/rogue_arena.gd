@@ -16,6 +16,9 @@ const BRANCH_DOOR := Rect2(ORIGIN + Vector2(11.0, -0.35) * TILE, Vector2(2.0, 0.
 var room_boxes: Array[Rect2] = []
 var room_labels: Array = []
 var has_branch := false
+## 隐藏岔路：没显出来时只画墙上的裂缝，不能进；branch_revealed 后画成金色暗门。
+var branch_hidden := false
+var branch_revealed := false
 var exit_open := false
 var spawn_marks: Array[Vector2] = []
 var spawn_mark_colors: Array[Color] = []
@@ -30,7 +33,7 @@ func _ready() -> void:
 	show_color_zones = false
 
 
-func build_room(cover: Array, labels: Array, branch: bool) -> void:
+func build_room(cover: Array, labels: Array, branch: bool, hidden := false) -> void:
 	room_boxes.clear()
 	for entry in cover:
 		var box := Rect2(tile_to_px(float(entry[0]), float(entry[1])),
@@ -43,6 +46,8 @@ func build_room(cover: Array, labels: Array, branch: bool) -> void:
 	_add_wall(Rect2(ROOM.position.x - 12, ROOM.end.y, ROOM.size.x + 24, 12))
 	room_labels = labels
 	has_branch = branch
+	branch_hidden = branch and hidden
+	branch_revealed = false
 	_build_routes()
 	queue_redraw()
 
@@ -104,8 +109,31 @@ func _draw() -> void:
 	draw_rect(ROOM, Color("#6b8691"), false, 2.0)
 	_draw_door(Rect2(tile_to_px(-0.35, 7.0), Vector2(0.7, 2.0) * TILE), Color("#6b8691"), "入口")
 	_draw_door(EXIT_DOOR, DOOR_OPEN if exit_open else DOOR_LOCKED, "出口")
-	if has_branch:
+	if branch_hidden and not branch_revealed:
+		_draw_crack(BRANCH_DOOR)
+	elif branch_hidden:
+		_draw_door(BRANCH_DOOR, DOOR_BRANCH, "暗门")
+	elif has_branch:
 		_draw_door(BRANCH_DOOR, DOOR_BRANCH if exit_open else DOOR_LOCKED, "岔路")
+
+
+## 岔路能不能走进去：普通岔路清房后开，隐藏岔路显出暗门后开。
+func branch_open() -> bool:
+	if not has_branch:
+		return false
+	return branch_revealed if branch_hidden else exit_open
+
+
+func _draw_crack(bounds: Rect2) -> void:
+	var tint := Color("#8fa6b0")
+	var top := bounds.get_center() + Vector2(0.0, -2.0)
+	var points := PackedVector2Array([
+		top + Vector2(-30.0, -4.0), top + Vector2(-14.0, 3.0), top + Vector2(-4.0, -3.0),
+		top + Vector2(8.0, 5.0), top + Vector2(18.0, -2.0), top + Vector2(31.0, 4.0),
+	])
+	draw_polyline(points, tint, 2.0, true)
+	draw_line(top + Vector2(-4.0, -3.0), top + Vector2(-1.0, 9.0), tint, 1.5, true)
+	draw_line(top + Vector2(18.0, -2.0), top + Vector2(22.0, 8.0), tint, 1.5, true)
 
 
 func _draw_door(bounds: Rect2, tint: Color, title: String) -> void:

@@ -38,6 +38,7 @@ var _swing_reach := 0.0
 var _swing_half_angle := 0.0
 var _aim_position: Vector2
 var external_pointer := false
+var color_wheel_parent: Node
 var _board_shoot := false
 var _wait_for_shoot_release := false
 var _wait_for_melee_release := false
@@ -60,6 +61,10 @@ var _trail_hues: Array[ShooterColor.Hue] = []
 var _trail_anchor := Vector2.INF
 var _absorb_left := 0.0
 var _absorb_hue := ShooterColor.Hue.WHITE
+## Shift 输入（按真实时间计，不受子弹时间影响）：按下时刻、上一次单击的时刻、轮盘。
+var _shift_down_at := -1.0
+var _last_tap_at := -100.0
+var _wheel: ShooterColorWheel
 
 
 func _ready() -> void:
@@ -79,6 +84,106 @@ func set_board_pointer(position: Vector2, inside: bool, event: InputEventMouse) 
 		_board_shoot = false
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_board_shoot = inside and event.pressed and not event.canceled
+
+
+func _process(_delta: float) -> void:
+	if pigment_experiment and experiment_settings != null:
+		_update_shift_input()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED, NOTIFICATION_DISABLED, NOTIFICATION_EXIT_TREE]:
+		_close_wheel(false)
+		_shift_down_at = -1.0
+
+
+## 单击 Shift：红 → 绿 → 蓝 循环（只在有颜料的颜色里切）；双击：切回白色；
+## 长按：呼出轮盘并进入子弹时间，松开时切到指向的颜色。
+func _update_shift_input() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var locked := health <= 0.0 or _splash_left > 0.0 or _stagger_left > 0.0 or _push_left > 0.0
+	if Input.is_action_just_pressed("shift_color"):
+		_shift_down_at = now
+	if _shift_down_at < 0.0:
+		return
+	if Input.is_action_pressed("shift_color"):
+		if not locked and not wheel_open() and now - _shift_down_at >= experiment_settings.shift_hold_time:
+			_open_wheel()
+		return
+	_shift_down_at = -1.0
+	if wheel_open():
+		var picked := _close_wheel(true)
+		if picked >= 0 and not locked:
+			_switch_to(picked as ShooterColor.Hue, true)
+		return
+	if locked:
+		return
+	if now - _last_tap_at <= experiment_settings.shift_double_time:
+		_last_tap_at = -100.0
+		_switch_to(ShooterColor.Hue.WHITE, true)
+		return
+	_last_tap_at = now
+	_cycle_pigment_color()
+
+
+func wheel_open() -> bool:
+	return _wheel != null and _wheel.visible
+
+
+func _open_wheel() -> void:
+	if _wheel == null:
+		_wheel = ShooterColorWheel.new()
+		_wheel.player = self
+		if is_instance_valid(color_wheel_parent):
+			color_wheel_parent.add_child(_wheel)
+			tree_exiting.connect(_wheel.queue_free, CONNECT_ONE_SHOT)
+		else:
+			add_child(_wheel)
+	_wheel.open()
+	Engine.time_scale = experiment_settings.wheel_time_scale
+
+
+func _close_wheel(keep_choice: bool) -> int:
+	if not wheel_open():
+		return -1
+	Engine.time_scale = 1.0
+	var picked := _wheel.close()
+	return picked if keep_choice else -1
+
+
+func _cycle_pigment_color() -> void:
+	if not is_zero_approx(_switch_cooldown):
+		return
+	var colors := ShooterColor.PIGMENTS
+	var current := colors.find(combat_color)
+	for offset in range(1, colors.size() + 1):
+		var hue := colors[(current + offset) % colors.size()]
+		if hue != combat_color and pigment_amount(hue) > 0.0:
+			_switch_to(hue, false)
+			return
+
+
+## 切到指定颜色。force 时无视换色冷却（双击切白、轮盘选择）；切完都会重新开始冷却。
+func _switch_to(hue: ShooterColor.Hue, force: bool) -> void:
+	if hue == combat_color or _splash_left > 0.0:
+		return
+	if not force and not is_zero_approx(_switch_cooldown):
+		return
+	if hue == ShooterColor.Hue.BLACK or (hue in ShooterColor.PIGMENTS and pigment_amount(hue) <= 0.0):
+		return
+	combat_color = hue
+	_last_switch_interval = experiment_settings.switch_interval
+	_switch_cooldown = _last_switch_interval
+
+
+## 按造成的伤害扣颜料（pigment_per_damage 大于 0 时）。白色不扣。
+func charge_pigment(hue: ShooterColor.Hue, dealt: float) -> void:
+	if not pigment_experiment or experiment_settings == null or hue not in ShooterColor.PIGMENTS:
+		return
+	var rate := experiment_settings.pigment_per_damage
+	if rate <= 0.0 or dealt <= 0.0:
+		return
+	_set_pigment(hue, pigment_amount(hue) - dealt * rate)
 
 
 func resume_input() -> void:
@@ -113,9 +218,8 @@ func _physics_process(delta: float) -> void:
 			_update_push(delta)
 			tick_feedback(delta)
 			return
-		_update_color_switch()
 	var shoot_held := Input.is_action_pressed("shoot")
-	var shooting := shoot_held and (not external_pointer or _board_shoot)
+	var shooting := shoot_held and (not external_pointer or _board_shoot) and not wheel_open()
 	_wait_for_shoot_release = _wait_for_shoot_release and shoot_held
 	_wait_for_melee_release = _wait_for_melee_release and Input.is_action_pressed("melee")
 	var speed := movement_speed_limit(shooting and not _wait_for_shoot_release)
@@ -236,7 +340,8 @@ func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 		attack_weapon = configured_weapon()
 	var damage := weapon_output(attack_weapon)
 	var attack_color := combat_color
-	if attack_color in ShooterColor.PIGMENTS:
+	if (attack_color in ShooterColor.PIGMENTS and experiment_settings.pigment_per_damage <= 0.0
+			and attack_weapon.kind != ShooterWeapon.Kind.RAINBOW):
 		_set_pigment(attack_color, pigment_amount(attack_color) - attack_weapon.pigment_cost)
 	if attack_weapon.projectile_count == 0:
 		_swing(damage, attack_color, attack_weapon.reach,
@@ -283,19 +388,24 @@ func _swing(
 	_swing_origin = global_position
 	_swing_reach = reach
 	_swing_half_angle = half_angle
+	var dealt := 0.0
 	for node in get_tree().get_nodes_in_group(&"shooter_enemies"):
 		var enemy := node as ShooterFighter
 		if _in_swing(enemy.global_position, reach, half_angle):
-			enemy.receive_attack(damage, hue)
+			dealt += enemy.receive_attack(damage, hue)
 			if melee_weapon != null and (melee_weapon.knockback > 0.0 or melee_weapon.hit_stun > 0.0):
 				var direction := global_position.direction_to(enemy.global_position)
 				enemy.colored_knockback(direction * melee_weapon.knockback, melee_weapon.hit_stun, hue)
+			if melee_weapon != null and melee_weapon.hit_slow > 0.0 and enemy.has_method("apply_slow"):
+				enemy.call("apply_slow", melee_weapon.hit_slow, melee_weapon.slow_time)
 	if melee_weapon != null and melee_weapon.kind == ShooterWeapon.Kind.KNIFE:
 		for node in get_tree().get_nodes_in_group(&"shooter_projectiles"):
 			var projectile := node as ShooterProjectile
 			if not projectile.from_player and _in_swing(projectile.global_position, reach, half_angle):
 				projectile.set_physics_process(false)
 				projectile.queue_free()
+	if melee_weapon != null:
+		charge_pigment(hue, dealt)
 
 
 func _in_swing(at: Vector2, reach: float, half_angle: float) -> bool:
@@ -429,20 +539,6 @@ func apply_splash(hue: ShooterColor.Hue, duration: float) -> void:
 
 func splash_time_left() -> float:
 	return _splash_left
-
-
-func _update_color_switch() -> void:
-	if _splash_left > 0.0 or not is_zero_approx(_switch_cooldown) or not Input.is_action_just_pressed("shift_color"):
-		return
-	var colors := ShooterColor.PIGMENTS
-	var current := colors.find(combat_color)
-	for offset in range(1, colors.size() + 1):
-		var hue := colors[(current + offset) % colors.size()]
-		if hue != combat_color and pigment_amount(hue) > 0.0:
-			combat_color = hue
-			_last_switch_interval = experiment_settings.switch_interval
-			_switch_cooldown = _last_switch_interval
-			return
 
 
 func _draw() -> void:

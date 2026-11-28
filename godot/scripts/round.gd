@@ -418,7 +418,11 @@ func _spawn_weapon_projectile(
 		projectile.knockback = stats.knockback
 		projectile.hit_stun = stats.hit_stun
 		projectile.knockback_stack = stats.knockback_stack
+		projectile.shooter = _player
 		projectile.volley = Engine.get_physics_frames() + 1
+		projectile.rainbow = _player.weapon.kind == ShooterWeapon.Kind.RAINBOW
+		projectile.hit_slow = stats.hit_slow
+		projectile.slow_time = stats.slow_time
 
 
 func _update_weapon_hud() -> void:
@@ -427,7 +431,12 @@ func _update_weapon_hud() -> void:
 	_weapon_hint.visible = pickup != null
 	if pickup != null:
 		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
-		_weapon_hint.text = "E 换为 %s  ·  每次消耗 %d 颜料" % [configured.title, configured.pigment_cost]
+		if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
+			_weapon_hint.text = "E 换为 %s  ·  子弹自动变成克制目标的颜色，扣那种颜料；打白色、黑色按白色算" % configured.title
+		elif _experiment_settings.pigment_per_damage > 0.0:
+			_weapon_hint.text = "E 换为 %s  ·  颜料按打出的伤害扣，打空不扣" % configured.title
+		else:
+			_weapon_hint.text = "E 换为 %s  ·  每次消耗 %d 颜料" % [configured.title, configured.pigment_cost]
 
 
 func _update_health(current: float, maximum: int) -> void:

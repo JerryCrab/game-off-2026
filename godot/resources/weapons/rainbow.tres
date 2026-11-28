@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShooterWeapon" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+title = "彩虹枪"
+kind = 5
+damage = 8
+interval = 0.18
+pigment_cost = 2
+reach = 576.0
+projectile_count = 1
+projectile_speed = 960.0
+spread_degrees = 4.0
+knockback = 18.0
+hit_stun = 0.06

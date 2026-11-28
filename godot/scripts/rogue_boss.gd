@@ -6,7 +6,7 @@ signal phase_changed(phase_number: int)
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 
 enum Move { DASH, FIRE_RING, FIREBALLS, WATER_WALL, BUBBLES, VORTEX, VINES, SEEDS, SWEEP, LASER }
-enum State { REST, WARNING, DASH, TRANSITION, WALL_RECOVERY, WATER_SWEEP }
+enum State { REST, WARNING, DASH, TRANSITION, WALL_RECOVERY, WATER_SWEEP, LASER_FIRE }
 
 const RED := ShooterColor.Hue.RED
 const BLUE := ShooterColor.Hue.BLUE

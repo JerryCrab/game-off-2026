@@ -8,11 +8,15 @@ const CELLS := [
 	Vector2(-44, 0), Vector2.ZERO, Vector2(44, 0),
 	Vector2(-44, 44), Vector2(0, 44), Vector2(44, 44),
 ]
+const ALL_CELLS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+const GREEN_CORNERS: Array[int] = [0, 2, 6, 8]
+const RED_SIDES: Array[int] = [1, 3, 5, 7]
 
 var _seeds_left := 0
 var _sweep_aim := Vector2.RIGHT
 var _sweep_flash_left := 0.0
 var _laser_cell := 1
+var _laser_field: ShooterRogueVineField
 
 
 func _ready() -> void:
@@ -29,10 +33,10 @@ func _ready() -> void:
 			add_child(collider)
 
 
-func _closest_cell(point: Vector2, red_only := false) -> int:
-	var closest := 1 if red_only else 0
+func _closest_cell(point: Vector2, candidates: Array[int] = ALL_CELLS) -> int:
+	var closest := candidates[0]
 	var distance := INF
-	for index in range(closest, CELLS.size(), 2 if red_only else 1):
+	for index in candidates:
 		var candidate := point.distance_squared_to(CELLS[index])
 		if candidate < distance:
 			closest = index
@@ -41,8 +45,20 @@ func _closest_cell(point: Vector2, red_only := false) -> int:
 
 
 func _physics_process(delta: float) -> void:
+	if target.health <= 0.0:
+		return
+	rotation = wrapf(rotation + _rotation_step(delta), -PI, PI)
 	_sweep_flash_left = maxf(0.0, _sweep_flash_left - delta)
 	super._physics_process(delta)
+	if state == State.LASER_FIRE and not is_instance_valid(_laser_field):
+		if _start_second_color():
+			_prepare_laser()
+		else:
+			_rest_after_move(_seconds("recovery"))
+
+
+func _rotation_step(seconds: float) -> float:
+	return deg_to_rad(_seconds("rotation_speed")) * seconds
 
 
 func defense_hue_at(point: Vector2) -> ShooterColor.Hue:
@@ -71,11 +87,9 @@ func boss_projectile_speed() -> float:
 
 
 func _choose_move() -> void:
-	var allowed: Array[Move] = [Move.VINES, Move.SEEDS]
+	var allowed: Array[Move] = [Move.VINES, Move.SEEDS, Move.LASER]
 	if global_position.distance_squared_to(target.global_position) <= pow(_seconds("sweep_range"), 2):
 		allowed.append(Move.SWEEP)
-	if phase == 2:
-		allowed.append(Move.LASER)
 	_select_move(allowed)
 
 
@@ -105,7 +119,7 @@ func force_move(move: Move) -> void:
 			_sweep_aim = _target_direction(global_position)
 			_warn(_seconds("sweep_warning"))
 		Move.LASER:
-			warning_hue = RED
+			_choose_wave_hue()
 			_warn(_seconds("laser_warning"))
 			_prepare_laser()
 
@@ -142,7 +156,7 @@ func _release_move() -> void:
 			_rest_after_move(0.0)
 			return
 		Move.LASER:
-			_rest_after_move(_seconds("recovery") + _seconds("laser_time"))
+			state = State.LASER_FIRE
 			return
 	_rest_after_move(_seconds("recovery"))
 
@@ -202,12 +216,16 @@ func _sweep_half_angle() -> float:
 
 
 func _prepare_laser() -> void:
-	_laser_cell = _closest_cell(to_local(target.global_position), true)
-	var origin := to_global(CELLS[_laser_cell])
+	var candidates := GREEN_CORNERS if warning_hue == GREEN else RED_SIDES
+	_laser_cell = _closest_cell(to_local(target.global_position), candidates)
+	var cell: Vector2 = CELLS[_laser_cell]
+	# Freeze the warning in world space, starting where the rotating cell will fire.
+	var origin := to_global(cell.rotated(_rotation_step(time_left)))
 	var aim := _target_direction(origin)
 	var field := _line_field(origin, _room_edge_from(origin, aim), _seconds("laser_width") * 0.5,
 		_seconds("laser_damage"), _seconds("laser_time"))
 	field.damage_interval = INF
+	_laser_field = field
 	attack_root.add_child(field)
 
 
@@ -237,7 +255,7 @@ func _line_field(from: Vector2, to: Vector2, radius: float, damage: float, durat
 func _draw() -> void:
 	var warning_sweep := state == State.WARNING and active_move == Move.SWEEP
 	if warning_sweep or _sweep_flash_left > 0.0:
-		var angle := _sweep_aim.angle()
+		var angle := _sweep_aim.angle() - global_rotation
 		var half_angle := _sweep_half_angle()
 		var radius := _seconds("sweep_range")
 		var sector := PackedVector2Array([Vector2.ZERO])
@@ -248,14 +266,15 @@ func _draw() -> void:
 		draw_colored_polygon(sector, Color(tint, 0.24 if warning_sweep else 0.38 * strength))
 		draw_arc(Vector2.ZERO, radius, angle - half_angle, angle + half_angle, 24,
 			Color(tint, 1.0 if warning_sweep else strength), 2.0 if warning_sweep else 6.0, true)
+	var laser_active := active_move == Move.LASER and (state == State.WARNING or state == State.LASER_FIRE)
 	for index in CELLS.size():
 		var cell: Vector2 = CELLS[index]
 		var tint := ShooterColor.PALETTE[GREEN if index % 2 == 0 else RED]
 		draw_circle(cell, CELL_RADIUS, tint, true, -1.0, true)
-		var bright := state == State.TRANSITION or hit_flash > 0.0 or (
-			state == State.WARNING and active_move == Move.LASER and index == _laser_cell)
+		var bright := state == State.TRANSITION or hit_flash > 0.0 or (laser_active and index == _laser_cell)
 		draw_circle(cell, CELL_RADIUS - 1.0, Color.WHITE if bright else tint.darkened(0.65), false, 2.0, true)
 	if state == State.WARNING:
+		draw_set_transform(Vector2.ZERO, -global_rotation)
 		var bar := Rect2(-33, -78, 66, 5)
 		draw_rect(bar.grow(1.5), Color("#0b1116"))
 		bar.size.x *= time_left / _warning_duration

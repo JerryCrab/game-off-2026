@@ -179,6 +179,7 @@
 		"Rogue_boss_vine_phase_time": 1.5,
 		"Rogue_boss_vine_phase_two_cooldown_scale": 0.65,
 		"Rogue_boss_vine_recovery": 0.8,
+		"Rogue_boss_vine_rotation_speed": 12.0,
 		"Rogue_boss_vine_seed_count": 5.0,
 		"Rogue_boss_vine_seed_damage": 10.0,
 		"Rogue_boss_vine_seed_interval": 0.3,

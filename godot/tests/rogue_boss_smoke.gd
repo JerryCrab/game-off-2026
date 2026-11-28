@@ -396,21 +396,31 @@ func _test_vine() -> void:
 	_round.set("god_mode", false)
 	_player.health = 100.0
 	_player.combat_color = WHITE
+	var starting_rotation := boss.rotation
+	boss.time_left = 10.0
+	await _ticks(24)
+	# The first physics_frame signal may precede the first boss tick after a scene switch.
+	var rotated := rad_to_deg(boss.rotation - starting_rotation)
+	_check(boss.global_position == center and absf(rotated - 4.8) <= 0.21,
+		"Vine rotates at twelve degrees per second around a fixed center")
 	var damage_table := _player.experiment_settings.damage_multipliers
 	for row in [0.0, -44.0]:
-		var at := center + Vector2(-160, row)
+		var at := boss.to_global(Vector2(-160, row))
+		var direction := Vector2.RIGHT.rotated(boss.global_rotation)
 		var expected_color := RED if row == 0.0 else GREEN
-		var melee := boss.melee_hit_position(at, Vector2.RIGHT, 150.0)
+		var melee := boss.melee_hit_position(at, direction, 150.0)
+		var melee_color := boss.defense_hue_at(melee)
 		var before := boss.health
-		_round.call("_spawn_projectile", at, Vector2.RIGHT, true, 10.0, RED)
+		_round.call("_spawn_projectile", at, direction, true, 10.0, RED)
 		await _ticks(14)
-		_check(boss.defense_hue_at(melee) == expected_color
+		_check(melee_color == expected_color
 			and is_equal_approx(before - boss.health, 10.0 * float(damage_table[RED][expected_color])),
-			"Player projectile and melee ray use the actual cell color")
+			"Player projectile and melee ray use the actual rotating cell color")
 	await _test_vine_barriers(boss)
 	await _test_vine_seeds(boss, 1)
 	boss._move_cooldowns[Move.VINES] = 10.0
 	boss._move_cooldowns[Move.SEEDS] = 10.0
+	await _test_vine_lasers(boss, GREEN)
 	_player.global_position = center + Vector2(-300, 0)
 	boss._choose_move()
 	_check(boss.state == State.REST, "Vine cannot select the sweep outside its trigger distance")
@@ -443,28 +453,59 @@ func _test_vine() -> void:
 	boss.clear_attacks()
 	await _ticks(2)
 	await _test_vine_seeds(boss, 2)
-	_player.global_position = center + Vector2(35, -220)
-	boss.force_move(Move.LASER)
-	var laser := attacks.get_child(-1) as ShooterRogueVineField
-	var expected_origin := center + Vector2(0, -44)
-	_check(laser.start == expected_origin and laser.hue == RED and laser.radius == 4.0
-		and not laser.blocks_player and laser.warning_left > 0.0 and attacks.get_child_count() == 1,
-		"The closest red cell alone telegraphs one thin red laser")
-	var end_point := laser.end
-	_player.global_position = center + Vector2(200, 140)
-	await _ticks(25)
-	_check(laser.end == end_point and laser.warning_left > 0.0, "Laser keeps its warned path when the player moves")
-	_round.set("god_mode", false)
-	_player.global_position = expected_origin.lerp(end_point, 0.5)
-	_player.health = 100.0
-	await _until_state(State.REST, 55)
-	await _ticks(3)
-	_check(_player.health == 78.0 and is_equal_approx(boss._move_cooldowns[Move.LASER] - boss.time_left, 4.5 * 0.65),
-		"Laser lands its red hit and uses the phase-two cooldown")
+	boss._rng.seed = 1
+	await _test_vine_lasers(boss, GREEN)
+	boss._rng.seed = 2
+	await _test_vine_lasers(boss, RED)
 	boss.take_damage(boss.health)
 	await _ticks(4)
 	_check(attacks.get_child_count() == 0 and (_world.get_node("Arena") as RogueArena).exit_open,
 		"Vine defeat clears hazards and opens the exit")
+
+
+func _test_vine_lasers(boss: ShooterRogueVineBoss, first_hue: ShooterColor.Hue) -> void:
+	_round.set("god_mode", false)
+	_player.health = 100.0
+	_player.global_position = boss.to_global(Vector2(220, -170))
+	if boss.phase == 1:
+		boss._choose_move()
+	else:
+		boss.force_move(Move.LASER)
+	var attacks := boss.attack_root
+	var first := attacks.get_child(0) as ShooterRogueVineField
+	var first_cell := 2 if first_hue == GREEN else 5
+	_check(boss.active_move == Move.LASER and boss._laser_cell == first_cell and first.hue == first_hue
+		and first.radius == 4.0 and not first.blocks_player and first.warning_left > 0.0
+		and attacks.get_child_count() == 1, "The nearest matching outer cell warns one laser")
+	var origin := first.start
+	var end_point := first.end
+	_player.global_position = boss.to_global(Vector2(-220, 170))
+	await _ticks(20)
+	_check(first.start == origin and first.end == end_point and first.warning_left > 0.0,
+		"Laser warning remains fixed as the player moves and the emitter rotates")
+	_player.global_position = origin.lerp(end_point, 0.5)
+	await _until_state(State.LASER_FIRE, 55)
+	var cell_position := boss.to_global(ShooterRogueVineBoss.CELLS[first_cell])
+	_check(cell_position.distance_to(first.start) < 0.6, "Laser activates from the rotating emitter's current position")
+	await _ticks(3)
+	_check(_player.health == 78.0 and attacks.get_child_count() == 1, "The locked laser deals one hit")
+	_player.global_position = boss.to_global(Vector2(-240, 165))
+	if boss.phase == 2:
+		await _until_state(State.WARNING, 35)
+		var second := attacks.get_child(0) as ShooterRogueVineField
+		var second_hue := RED if first_hue == GREEN else GREEN
+		var second_cell := 3 if second_hue == RED else 6
+		_check(not is_instance_valid(first) and attacks.get_child_count() == 1 and second.warning_left > 0.0
+			and second.hue == second_hue and boss._laser_cell == second_cell,
+			"Second laser waits for the first to expire and chooses the nearest outer cell of the other color")
+		_player.global_position = second.start.lerp(second.end, 0.5)
+		await _until_state(State.LASER_FIRE, 55)
+		await _ticks(3)
+		_check(_player.health == 56.0, "The second laser fires along its own warned path")
+	await _until_state(State.REST, 40)
+	var cooldown := 4.5 if boss.phase == 1 else 4.5 * 0.65
+	_check(attacks.get_child_count() == 0 and is_equal_approx(boss._move_cooldowns[Move.LASER] - boss.time_left, cooldown),
+		"Laser enters cooldown after the phase's final shot")
 
 
 func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:

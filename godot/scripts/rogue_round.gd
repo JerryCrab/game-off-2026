@@ -458,7 +458,7 @@ func _boss_phase_changed(_phase: int) -> void:
 		_show_banner("赤焰三角 · 第二阶段 · 双重火焰环与双波火球")
 		return
 	if test_encounter == RogueRooms.Encounter.VINE:
-		_show_banner("藤蔓方阵 · 第二阶段 · 双色攻势与红色激光")
+		_show_banner("藤蔓方阵 · 第二阶段 · 双色攻势与双波激光")
 		return
 	_show_banner("潮汐圆环 · 第二阶段 · 蓝色防御")
 	_warn_green_summons(int(_boss.settings["summon_count"]))

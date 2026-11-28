@@ -1,4 +1,4 @@
-# 交接说明（2026-11-28，v0.5.23）
+# 交接说明（2026-11-28，v0.5.24）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -43,7 +43,7 @@ GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是�
 | `upgrade.gd` / `upgrade_inventory.gd` / `upgrade_pickup.gd` | 强化资源契约、按 ID 记层数与加总修正、场内二选一掉落 |
 | `projectile.gd` | 子弹，带击退、叠加编号 |
 
-武器默认值在 `godot/resources/weapons/*.tres`。强化定义位于 `godot/resources/upgrades/`，添加到 `rogue_round.gd`的 `upgrade_pool` 即可进入掉落池和 Esc 测试入口。池内要有至少两项不同且可授予的强化。层数及房间领取记录随本局快照，参数导入导出只包含配置。
+武器默认值在 `godot/resources/weapons/*.tres`。强化定义位于 `godot/resources/upgrades/`，添加到 `rogue_round.gd` 的 `upgrade_pool` 即可进入掉落池和 Esc 测试入口。当前池含攻击力、攻速和移速三项。池内要有至少两项不同且可授予的强化。层数及房间领取记录随本局快照，参数导入导出只包含配置。
 
 ## 参数与配置
 

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resources/upgrades/move_speed.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"move_speed"
+title = "移速 +5"
+description = "每层增加 5 px/s 基础移速，攻击时按当前武器的移速倍率计算。"
+icon = ExtResource("2")
+max_stacks = 0
+move_speed = 5.0

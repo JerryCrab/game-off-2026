@@ -73,6 +73,7 @@ static var defaults_loaded := false
 @export var upgrade_pool: Array[ShooterUpgrade] = [
 	preload("res://resources/upgrades/attack.tres"),
 	preload("res://resources/upgrades/attack_rate.tres"),
+	preload("res://resources/upgrades/move_speed.tres"),
 ]
 
 var _entry_upgrades: Dictionary

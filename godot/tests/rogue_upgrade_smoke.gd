@@ -2,6 +2,7 @@ extends SceneTree
 
 const ATTACK := preload("res://resources/upgrades/attack.tres")
 const SPEED := preload("res://resources/upgrades/attack_rate.tres")
+const MOVE := preload("res://resources/upgrades/move_speed.tres")
 const AUTOMATIC := preload("res://resources/weapons/automatic.tres")
 const SHOTGUN := preload("res://resources/weapons/shotgun.tres")
 const SWORD := preload("res://resources/weapons/sword.tres")
@@ -26,7 +27,8 @@ func _run() -> void:
 	await scene_changed
 	await scene_changed
 	_bind()
-	await _clear_room()
+	_check_default_pool()
+	await _clear_room([ATTACK, SPEED])
 	var picks := _pickups()
 	_check(picks.size() == 2, "Normal wave completion drops exactly two upgrades")
 	if picks.size() != 2:
@@ -69,7 +71,7 @@ func _run() -> void:
 	await scene_changed
 	_bind()
 	_round.call("_grant_test_upgrade", SPEED.id)
-	await _clear_room()
+	await _clear_room([ATTACK, SPEED])
 	await _take(ATTACK.id)
 	_check(_stacks(ATTACK) == 2 and _stacks(SPEED) == 1, "Room rewards stack after previous grants")
 	_player.take_damage(_player.health)
@@ -78,7 +80,7 @@ func _run() -> void:
 	_bind()
 	_check(_round.get("room_index") == ROOMS.index_of("3") and _stacks(ATTACK) == 1 and _stacks(SPEED) == 0,
 		"Death restores the checkpoint inventory")
-	await _clear_room()
+	await _clear_room([ATTACK, SPEED])
 	_check(_pickups().size() == 2, "Checkpoint rollback restores reward eligibility")
 	await _take(SPEED.id)
 	_check(_stacks(SPEED) == 1 and _stacks(ATTACK) == 1, "Both reward types can be picked and coexist")
@@ -91,14 +93,36 @@ func _run() -> void:
 	_bind()
 	_check(_round.get("room_index") == ROOMS.index_of("S") and _stacks(SPEED) == 1 and _stacks(ATTACK) == 1,
 		"Entering the hidden branch carries the upgrades")
-	await _clear_room()
+	await _clear_room([SPEED, MOVE])
 	_check(_pickups().size() == 2, "Clearing the optional vault also offers a reward")
-	await _take(SPEED.id)
+	await _take(MOVE.id)
+	_check(_stacks(MOVE) == 1 and _stacks(SPEED) == 1, "Picking move speed only adds the selected upgrade")
+	_check(_round.get_node("HUD/RogueHUD/UpgradeInventory").find_child("move_speed", true, false) != null,
+		"Move speed reward shows its HUD icon")
 	_player.global_position = RogueArena.EXIT_DOOR.get_center()
 	await scene_changed
 	_bind()
-	_check(_round.get("room_index") == ROOMS.index_of("5") and _stacks(SPEED) == 2,
+	_check(_round.get("room_index") == ROOMS.index_of("5") and _stacks(MOVE) == 1,
 		"Vault reward carries to the final boss")
+	var move_button := _round.get_node("HUD/RogueMenu").find_child("Grant_move_speed", true, false) as Button
+	_round.call("_open_menu")
+	move_button.pressed.emit()
+	_round.call("_close_menu")
+	_player.weapon = AUTOMATIC
+	var expected_speed := _player.move_speed + 10.0
+	_check(_stacks(MOVE) == 2 and is_equal_approx(_player.movement_speed_limit(false), expected_speed),
+		"The Esc button adds a second +5 px/s stack")
+	_check(is_equal_approx(_player.movement_speed_limit(true),
+		expected_speed * _player.configured_weapon().firing_move_scale),
+		"Firing applies the weapon multiplier to the boosted movement speed")
+	Input.action_press("move_down")
+	for frame in range(20):
+		await physics_frame
+	Input.action_release("move_down")
+	var stats := _round.get_node("HUD/RogueHUD/WeaponStats") as Label
+	_check(is_equal_approx(_player.velocity.y, expected_speed)
+		and stats.text.contains("移速  %s px/s" % ShooterRogueHUD._number(expected_speed)),
+		"Actual movement and the HUD agree on the boosted speed")
 	_round.call("_start_new_run")
 	await scene_changed
 	_bind()
@@ -126,6 +150,27 @@ func _check_inventory() -> void:
 	var pair := inventory.draw_pair(pool)
 	_check(pair.size() == 2 and pair[0].id != pair[1].id and capped not in pair,
 		"Random draws filter duplicates and capped upgrades")
+
+
+func _check_default_pool() -> void:
+	var pool: Array[ShooterUpgrade] = _round.upgrade_pool
+	_check(pool.size() == 3 and ATTACK in pool and SPEED in pool and MOVE in pool,
+		"The production reward pool includes all three upgrades")
+	var combinations: Dictionary[String, bool]
+	var distinct_pairs := true
+	var inventory := _player.player_state.upgrades
+	seed(524)
+	for draw in range(64):
+		var pair := inventory.draw_pair(pool)
+		if pair.size() != 2 or pair[0].id == pair[1].id:
+			distinct_pairs = false
+			continue
+		var ids: Array[String] = [String(pair[0].id), String(pair[1].id)]
+		ids.sort()
+		combinations["/".join(ids)] = true
+	randomize()
+	_check(distinct_pairs and combinations.size() == 3,
+		"Repeated draws from the default pool produce all three distinct pairs")
 
 
 func _check_effective_stats() -> void:
@@ -159,7 +204,10 @@ func _bind() -> void:
 	_player = _round.get_node("BattleViewport/World/Player")
 
 
-func _clear_room() -> void:
+func _clear_room(pool: Array[ShooterUpgrade] = []) -> void:
+	# Pin the pool only for scenarios that must pick a particular upgrade.
+	if not pool.is_empty():
+		_round.upgrade_pool = pool
 	for frame in range(720):
 		if _round.get("_cleared"):
 			return

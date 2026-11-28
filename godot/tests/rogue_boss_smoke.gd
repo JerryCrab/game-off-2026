@@ -101,9 +101,22 @@ func _test_triangle() -> void:
 	_player.global_position = Vector2(540, 360)
 	_boss.force_move(Move.DASH)
 	_player.global_position.y += 20.0
-	await _until_state(State.REST, 160)
+	await _until_state(State.WALL_RECOVERY, 160)
 	_check(_boss._dash_hit and _player.health == 100.0 - float(_boss.settings["dash_damage"])
-		and _boss.global_position.x > 900.0 and _boss.time_left > 1.3, "Swept charge hits once, then recovers at wall")
+		and _boss.global_position.x > 900.0 and _boss.time_left > 1.3, "Swept charge hits once, then enters a long wall recovery")
+	var first_recovery := _boss.time_left
+	_check(is_equal_approx(_boss._move_cooldowns[Move.DASH] - first_recovery, 2.5),
+		"Phase one retains its base cooldown")
+	var wall_position := _boss.global_position
+	_player.global_position = Vector2(540, 360)
+	_boss.force_move(Move.FIRE_RING)
+	_boss.force_move(Move.FIREBALLS)
+	await _ticks(12)
+	var walked := _boss.global_position.distance_to(wall_position)
+	_check(_boss.state == State.WALL_RECOVERY and _boss.attack_root.get_child_count() == 0
+		and _boss.ring_projectiles.is_empty(), "Wall recovery blocks both fire techniques")
+	_check(walked > 1.0 and walked < 8.0, "Boss moves away from the wall at the reduced walk speed")
+	await _until_state(State.REST, 100)
 	_boss.global_position = RogueArena.tile_to_px(15, 8)
 	_player.global_position = RogueArena.tile_to_px(4, 8)
 	_boss.force_move(Move.FIRE_RING)
@@ -128,11 +141,40 @@ func _test_triangle() -> void:
 	_check(_boss.state == State.WARNING and _boss.warning_hue != first_tint and _boss.gap_angle != first_gap,
 		"Second ring previews the alternate hue and shifted gap")
 	await _until_state(State.REST, 130)
+	var second_cooldown := float(_boss.settings["cooldown"]) * float(_boss.settings["phase_two_cooldown_scale"])
+	_check(is_equal_approx(_boss._move_cooldowns[Move.FIRE_RING] - _boss.time_left, second_cooldown),
+		"Phase-two ring uses the shortened cooldown")
+	var matching_shot := false
 	for shot in _boss.ring_projectiles:
 		if is_instance_valid(shot) and shot.combat_color == _boss.warning_hue:
-			_check(true, "Second ring fires its preview hue")
-			return
-	_check(false, "Second ring fires its preview hue")
+			matching_shot = true
+	_check(matching_shot, "Second ring fires its preview hue")
+	_boss.force_move(Move.FIREBALLS)
+	var fire_hue := _boss.warning_hue
+	var first_landing := (_boss.attack_root.get_child(0) as Node2D).global_position
+	_player.global_position = Vector2(350, 550)
+	await _ticks(54)
+	var fireballs := _boss.attack_root.get_children()
+	_check(_boss.state == State.WARNING and fireballs.size() == 6,
+		"Phase two starts a second three-fireball volley before completing the cast")
+	if fireballs.size() == 6:
+		var second_landing := fireballs[3] as ShooterRogueBossField
+		_check(second_landing.hue == fire_hue and second_landing.global_position.distance_to(first_landing) > 60.0,
+			"Second wave re-aims while retaining the cast color")
+	_player.global_position = Vector2(180, 230)
+	await _until_state(State.REST, 90)
+	_check(_boss.attack_root.get_child_count() == 6
+		and is_equal_approx(_boss._move_cooldowns[Move.FIREBALLS] - _boss.time_left, second_cooldown),
+		"Phase-two fireball cast stops at two waves and uses the shorter cooldown")
+	_boss.global_position = Vector2(355, 360)
+	_player.global_position = Vector2(540, 360)
+	_boss.force_move(Move.DASH)
+	_player.global_position.y += 120.0
+	await _until_state(State.WALL_RECOVERY, 160)
+	_check(_boss.state == State.WALL_RECOVERY and _boss.time_left < first_recovery
+		and is_equal_approx(_boss.time_left, 0.9)
+		and is_equal_approx(_boss._move_cooldowns[Move.DASH] - _boss.time_left, second_cooldown),
+		"Phase-two dash shortens the wall recovery and its cooldown")
 
 
 func _test_tide() -> void:

@@ -6,7 +6,7 @@ signal phase_changed(phase_number: int)
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 
 enum Move { DASH, FIRE_RING, FIREBALLS, WATER_WALL, BUBBLES, VORTEX }
-enum State { REST, WARNING, DASH, TRANSITION }
+enum State { REST, WARNING, DASH, TRANSITION, WALL_RECOVERY }
 
 const RED := ShooterColor.Hue.RED
 const BLUE := ShooterColor.Hue.BLUE
@@ -16,6 +16,8 @@ const LEFT := Vector2(-28, -30)
 const RIGHT := Vector2(-28, 30)
 const REAR := Vector2(-28, 0)
 const TIDE_RADIUS := 33.0
+const TRIANGLE_WALK_RANGE := 150.0
+const TRIANGLE_RECOVERY_RANGE := 64.0
 
 var variant: int
 var phase := 1
@@ -30,7 +32,7 @@ var time_left := 0.85
 var _warning_duration := 0.0
 var _dash_length := 0.0
 var _dash_hit := false
-var _second_ring := false
+var _second_wave := false
 var _last_move := -1
 var _move_cooldowns: Dictionary[Move, float]
 var _last_defense_hue := RED
@@ -120,7 +122,10 @@ func _on_health_changed(current: float, maximum: int) -> void:
 	clear_attacks()
 	_dash_hit = false
 	collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
-	_second_ring = false
+	_second_wave = false
+	if _triangle():
+		for move: Move in _move_cooldowns:
+			_move_cooldowns[move] = minf(_move_cooldowns[move], _move_cooldown())
 	if not _triangle():
 		combat_color = BLUE
 		_last_defense_hue = BLUE
@@ -154,6 +159,13 @@ func _physics_process(delta: float) -> void:
 		State.REST:
 			if time_left == 0.0:
 				_choose_move()
+			if _triangle() and state == State.REST:
+				_walk_toward_target(delta, _seconds("walk_speed"), TRIANGLE_WALK_RANGE)
+		State.WALL_RECOVERY:
+			if time_left > 0.0:
+				_walk_toward_target(delta, _seconds("walk_speed") * _seconds("wall_speed_scale"), TRIANGLE_RECOVERY_RANGE)
+			else:
+				state = State.REST
 		State.WARNING:
 			if time_left == 0.0:
 				_release_move()
@@ -164,6 +176,16 @@ func _physics_process(delta: float) -> void:
 				state = State.REST
 				time_left = _seconds("recovery")
 	tick_feedback(delta)
+
+
+func _walk_toward_target(delta: float, speed: float, stop_distance: float) -> void:
+	var offset := target.global_position - global_position
+	var remaining := offset.length() - stop_distance
+	if remaining <= 0.0:
+		return
+	facing = offset.normalized()
+	rotation = facing.angle()
+	move_and_collide(facing * minf(speed * delta, remaining))
 
 
 func _choose_move() -> void:
@@ -190,9 +212,11 @@ func _choose_move() -> void:
 
 
 func force_move(move: Move) -> void:
+	if state == State.WALL_RECOVERY:
+		return
 	active_move = move
 	state = State.WARNING
-	_second_ring = false
+	_second_wave = false
 	warning_hue = RED if _triangle() and _rng.randi_range(0, 1) == 0 else BLUE
 	var aim := global_position.direction_to(target.global_position)
 	match move:
@@ -228,12 +252,19 @@ func _release_move() -> void:
 			return
 		Move.FIRE_RING:
 			_shoot_ring()
-			if phase == 2 and not _second_ring:
-				_second_ring = true
+			if phase == 2 and not _second_wave:
+				_second_wave = true
 				warning_hue = BLUE if warning_hue == RED else RED
 				gap_angle += deg_to_rad(_seconds("double_ring_offset"))
 				time_left = _seconds("double_ring_interval")
 				_warning_duration = time_left
+				return
+		Move.FIREBALLS:
+			if phase == 2 and not _second_wave:
+				_second_wave = true
+				time_left = _seconds("double_fire_interval")
+				_warning_duration = time_left
+				_prepare_fireballs(global_position.direction_to(target.global_position))
 				return
 		Move.WATER_WALL:
 			_rest_after_move(_seconds("water_recovery") + _water_travel_time())
@@ -246,11 +277,16 @@ func _release_move() -> void:
 	_rest_after_move(_seconds("recovery"))
 
 
-func _rest_after_move(seconds: float) -> void:
-	state = State.REST
+func _rest_after_move(seconds: float, recovery_state := State.REST) -> void:
+	state = recovery_state
 	time_left = seconds
 	_last_move = active_move
-	_move_cooldowns[active_move] = _seconds("cooldown") + seconds
+	_move_cooldowns[active_move] = _move_cooldown() + seconds
+
+
+func _move_cooldown() -> float:
+	var base := _seconds("cooldown")
+	return base * _seconds("phase_two_cooldown_scale") if _triangle() and phase == 2 else base
 
 
 func _distance_to_room_edge() -> float:
@@ -282,7 +318,10 @@ func _tick_charge_dash(delta: float) -> void:
 		collision_mask = ShooterArena.WORLD
 		return
 	collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
-	_rest_after_move(_seconds("wall_stun"))
+	var duration := _seconds("wall_stun")
+	if phase == 2:
+		duration *= _seconds("phase_two_wall_scale")
+	_rest_after_move(duration, State.WALL_RECOVERY)
 
 
 func _shoot_ring() -> void:
@@ -380,6 +419,10 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 20.0, blue, false, 5.0, true)
 	if hit_flash > 0.0 or state == State.TRANSITION:
 		draw_circle(Vector2.ZERO, 40.0, Color("#fff4d3"), false, 2.0, true)
+	if state == State.WALL_RECOVERY:
+		draw_arc(Vector2.ZERO, 43.0, -PI * 0.8, PI * 0.8, 28, Color("#f2c14e"), 2.5, true)
+		draw_set_transform(Vector2.ZERO, -rotation)
+		draw_string(ThemeDB.fallback_font, Vector2(-44, -47), "撞墙减速", HORIZONTAL_ALIGNMENT_CENTER, 88, 14, Color("#f2c14e"))
 	if state == State.WARNING:
 		draw_set_transform(Vector2.ZERO, -rotation)
 		var bounds := Rect2(-33, -51, 66, 5)

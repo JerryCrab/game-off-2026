@@ -448,7 +448,7 @@ func _update_boss_hud() -> void:
 func _boss_phase_changed(_phase: int) -> void:
 	_update_boss_hud()
 	if test_encounter == RogueRooms.Encounter.TRIANGLE:
-		_show_banner("赤焰三角 · 第二阶段 · 双重火焰环")
+		_show_banner("赤焰三角 · 第二阶段 · 双重火焰环与双波火球")
 		return
 	_show_banner("潮汐圆环 · 第二阶段 · 蓝色防御")
 	var desired: int = int(_boss.settings["summon_count"])

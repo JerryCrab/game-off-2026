@@ -73,8 +73,12 @@ func _test_chase_and_dash() -> void:
 		and _shots.all(func(shot: Dictionary) -> bool: return shot["hue"] == Hue.GREEN)
 		and _shots[2]["heading"] == Vector2.RIGHT and _shots[7]["heading"].x < 0.0,
 		"Two green fans fire along both charges, with a new heading at the wall")
+	var first_wall := _core._wall_hit_point
+	var first_sparks := _core._wall_impact_left > 0.0
 	await _until(func() -> bool: return _core.state == State.REST, 160)
 	_check(_core.state == State.REST and _core.combat_color == Hue.RED, "Red coating persists through dash recovery")
+	_check(first_sparks and _core._wall_impact_left > 0.0 and first_wall.distance_to(_core._wall_hit_point) > 40.0,
+		"Both charges emit sparks at their own wall contact")
 	_core.clear_attacks()
 	await _ticks(2)
 

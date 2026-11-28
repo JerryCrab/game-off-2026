@@ -557,26 +557,25 @@ func _build_status() -> void:
 		var number := ROUND.make_damage_number([40.0, 20.0, 0.0][index], RED, enemy_hue)
 		numbers.add_child(number)
 		number.position = at - Vector2(number.get_combined_minimum_size().x * 0.5, 60)
-	var bosses := _card("Boss · 撞墙减速 / 转阶段无敌")
-	var triangle := _boss(bosses, Vector2(75, 94), ROOMS.Encounter.TRIANGLE, _hidden_target(bosses))
+	var wall := _card("赤焰三角和虚色之核 · 撞墙火星")
+	var triangle := _boss(wall, Vector2(60, 94), ROOMS.Encounter.TRIANGLE, _hidden_target(wall))
 	triangle.state = ShooterRogueBoss.State.WALL_RECOVERY
-	triangle._wall_recovery_duration = 1.6
-	triangle._wall_hit_point = triangle.global_position + Vector2(58, 0)
-	triangle._wall_hit_normal = Vector2.LEFT
-	var wall_sample := func(elapsed: float) -> void:
-		triangle.time_left = maxf(0.0, triangle._wall_recovery_duration - elapsed)
-		triangle._wall_impact_left = maxf(0.0, triangle.WALL_IMPACT_TIME - elapsed)
-		triangle.queue_redraw()
-	triangle.create_tween().set_loops().tween_method(wall_sample, 0.0, 1.6, 1.6)
-	_preview_transition(_boss(bosses, Vector2(225, 84), ROOMS.Encounter.CORE, _hidden_target(bosses)))
+	var core := _boss(wall, Vector2(209, 90), ROOMS.Encounter.CORE, _hidden_target(wall))
+	for boss: ShooterRogueBoss in [triangle, core]:
+		boss._record_wall_impact(boss.global_position + Vector2(60, 0), Vector2.LEFT)
+		var sparks := func(elapsed: float) -> void:
+			boss._wall_impact_left = maxf(0.0, boss.WALL_IMPACT_TIME - elapsed)
+			boss.queue_redraw()
+		boss.create_tween().set_loops().tween_method(sparks, 0.0, 1.4, 1.4)
 
 	var transition := _card("赤焰三角和潮汐圆环 · 转阶段")
 	_preview_transition(_boss(transition, Vector2(77, 83), ROOMS.Encounter.TRIANGLE, _hidden_target(transition)))
 	var tide := _boss(transition, Vector2(230, 77), ROOMS.Encounter.RING, _hidden_target(transition))
 	tide.phase = 2
 	_preview_transition(tide)
-	var vine_stage := _card("藤蔓方阵 · 转阶段", Vector2i(330, 180))
-	_preview_transition(_boss(vine_stage, Vector2(165, 94), ROOMS.Encounter.VINE, _hidden_target(vine_stage)))
+	var vine_stage := _card("藤蔓方阵和虚色之核 · 转阶段", Vector2i(385, 182))
+	_preview_transition(_boss(vine_stage, Vector2(100, 94), ROOMS.Encounter.VINE, _hidden_target(vine_stage)))
+	_preview_transition(_boss(vine_stage, Vector2(286, 94), ROOMS.Encounter.CORE, _hidden_target(vine_stage)))
 
 
 func _preview_transition(boss: ShooterRogueBoss) -> void:

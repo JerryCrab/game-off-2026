@@ -243,7 +243,7 @@ func _line_field(from: Vector2, to: Vector2, radius: float, damage: float, durat
 
 
 func _draw() -> void:
-	_draw_transition_backlight(218.0)
+	_draw_transition_backlight(218.0, ShooterColor.PALETTE[GREEN])
 	var warning_sweep := state == State.WARNING and active_move == Move.SWEEP
 	if warning_sweep or _sweep_flash_left > 0.0:
 		var angle := _sweep_aim.angle() - global_rotation

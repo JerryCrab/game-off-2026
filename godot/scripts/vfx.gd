@@ -17,7 +17,6 @@ const FIREBALL_NEUTRAL := preload("res://resources/vfx/brackeys/predrawn/fire_po
 const FIRE_RING_NEUTRAL := preload("res://resources/vfx/brackeys/predrawn/fire_ring_neutral_6x5.png")
 const CHARGE := preload("res://resources/vfx/brackeys/predrawn/charge_7x6.png")
 const IMPACT_SPARK := preload("res://resources/vfx/light-particle-pack-v1/spark_streak_256.png")
-const RECOVERY_SMOKE := preload("res://resources/vfx/light-particle-pack-v1/smoke_trail_256.png")
 const STATE_BACKLIGHT := preload("res://resources/vfx/light-particle-pack-v1/radial_soft_256.png")
 const STATE_STAR := preload("res://resources/vfx/light-particle-pack-v1/flare_star4_256.png")
 const RING_REGION := Rect2(6, 0, 482, 449)

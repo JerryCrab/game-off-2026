@@ -205,6 +205,7 @@ func _tick_charge_dash(delta: float) -> void:
 		target.receive_attack(_seconds("dash_damage"), RED, facing)
 		target.colored_knockback(facing * _seconds("dash_push"), 0.0, RED)
 	if impact != null:
+		_record_wall_impact(impact.get_position(), impact.get_normal())
 		if not _second_wave:
 			_second_wave = true
 			_aim_charge(_aim_at(global_position))
@@ -387,6 +388,7 @@ func _draw() -> void:
 	var flash := clampf(hit_flash / HIT_FLASH_TIME, 0.0, 1.0)
 	draw_polyline(star, shell.lightened(flash * 0.35), 3.5 + flash, true)
 	draw_circle(Vector2.ZERO, 13.0, shell.darkened(0.65), false, 2.0, true)
+	_draw_wall_sparks()
 	_draw_transition_marker(54.0)
 	if state == State.WARNING:
 		draw_set_transform(Vector2.ZERO, -rotation)

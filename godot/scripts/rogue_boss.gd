@@ -46,7 +46,6 @@ var _water_wall: ShooterRogueBossField
 var _wall_hit_point := Vector2.ZERO
 var _wall_hit_normal := Vector2.LEFT
 var _wall_impact_left := 0.0
-var _wall_recovery_duration := 0.0
 var _transition_light_phase := 0.0
 
 
@@ -409,9 +408,7 @@ func _tick_charge_dash(delta: float) -> void:
 		collision_mask = ShooterArena.WORLD
 		return
 	collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
-	_wall_hit_point = impact.get_position()
-	_wall_hit_normal = impact.get_normal()
-	_wall_impact_left = WALL_IMPACT_TIME
+	_record_wall_impact(impact.get_position(), impact.get_normal())
 	if _triangle() and phase == 2 and not _second_wave:
 		_second_wave = true
 		_dash_hit = false
@@ -420,7 +417,6 @@ func _tick_charge_dash(delta: float) -> void:
 	var duration := _seconds("wall_stun")
 	if phase == 2:
 		duration *= _seconds("phase_two_wall_scale")
-	_wall_recovery_duration = duration
 	_rest_after_move(duration, State.WALL_RECOVERY)
 
 
@@ -533,11 +529,11 @@ func tick_feedback(delta: float) -> void:
 	super.tick_feedback(delta)
 
 
-func _draw_transition_backlight(diameter: float) -> void:
+func _draw_transition_backlight(diameter: float, tint := TRANSITION_LIGHT) -> void:
 	if state == State.TRANSITION:
 		var strength := 0.72 + 0.10 * sin(_transition_light_phase)
 		ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * diameter,
-			Color(TRANSITION_LIGHT, strength))
+			Color(tint, strength))
 
 
 func _draw_transition_marker(label_height: float) -> void:
@@ -552,6 +548,12 @@ func _draw_transition_marker(label_height: float) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(-35, -label_height), "无敌",
 		HORIZONTAL_ALIGNMENT_CENTER, 70, 14, TRANSITION_LIGHT)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _record_wall_impact(point: Vector2, normal: Vector2) -> void:
+	_wall_hit_point = point
+	_wall_hit_normal = normal
+	_wall_impact_left = WALL_IMPACT_TIME
 
 
 func _draw_wall_sparks() -> void:
@@ -572,11 +574,8 @@ func _draw_wall_sparks() -> void:
 func _draw() -> void:
 	var blue := ShooterColor.PALETTE[BLUE]
 	var flash := clampf(hit_flash / HIT_FLASH_TIME, 0.0, 1.0)
-	_draw_transition_backlight(145.0 if _triangle() else 172.0)
-	if state == State.WALL_RECOVERY and _wall_recovery_duration > 0.0:
-		var fade := clampf(time_left / _wall_recovery_duration, 0.0, 1.0)
-		ShooterVfx.centered(self, ShooterVfx.RECOVERY_SMOKE, Vector2(-44.0, 10.0), Vector2(88.0, 59.0),
-			Color(0.81, 0.78, 0.72, fade * 0.83), -0.37)
+	var backlight := ShooterColor.PALETTE[RED] if _triangle() else blue
+	_draw_transition_backlight(145.0 if _triangle() else 172.0, backlight)
 	if state == State.WARNING:
 		_draw_warning()
 	if _triangle():

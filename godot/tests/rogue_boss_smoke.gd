@@ -260,10 +260,21 @@ func _test_tide() -> void:
 	_boss.clear_attacks()
 	await _ticks(2)
 	_player.global_position = center
+	var vortex_seed := _boss._rng.state
 	_boss.force_move(Move.VORTEX)
 	var vortex := _boss.attack_root.get_child(0) as ShooterRogueBossField
+	var landing := vortex.global_position
+	_boss.clear_attacks()
+	await _ticks(2)
+	_player.global_position = room.position + Vector2(45, 45)
+	_boss._rng.state = vortex_seed
+	_boss.force_move(Move.VORTEX)
+	vortex = _boss.attack_root.get_child(0) as ShooterRogueBossField
+	_check(vortex.global_position == landing and room.grow(-vortex.radius + 0.01).has_point(landing)
+		and vortex.radius == 90.0 and vortex.core_radius == 22.0,
+		"Smaller vortex lands entirely inside the room, independently of the player's position")
 	var initial_health := _player.health
-	_player.global_position += Vector2(94, 0)
+	_player.global_position = landing + Vector2(75, 0)
 	var outer_position := _player.global_position
 	await _ticks(60)
 	_check(vortex.hue == BLUE and _player.global_position.x < outer_position.x and _player.health == initial_health,
@@ -271,13 +282,17 @@ func _test_tide() -> void:
 	_round.set("god_mode", true)
 	_player.global_position = room.position + Vector2(45, 45)
 	await _until_state(State.REST, 55)
-	for cast in range(3):
+	for cast in range(2):
 		_boss.force_move(Move.BUBBLES)
 		await _until_state(State.REST, 55)
 	_check(is_instance_valid(vortex) and _boss.attack_root.get_child_count() >= 5,
-		"Vortex remains active across three later skill releases")
-	await _ticks(270)
-	_check(is_instance_valid(vortex) and vortex.lifetime == 12.0, "Vortex outlives its old four-second lifetime")
+		"Vortex remains active across two later skill releases")
+	_check(is_instance_valid(vortex) and vortex.lifetime == 8.0, "Vortex uses the shortened eight-second lifetime")
+	for tick in range(510):
+		if not is_instance_valid(vortex):
+			break
+		await physics_frame
+	_check(not is_instance_valid(vortex), "Vortex expires independently of the boss's active skill")
 	_boss.take_damage(_boss.health - _boss.max_health * 0.5)
 	_check(_boss.phase == 2 and _boss.combat_color == BLUE and _round.get("_summon_pending"),
 		"Tide phase changes to blue defense and warns the initial green summons")
@@ -342,7 +357,7 @@ func _test_tide_double_casts() -> void:
 	var second := attacks.get_child(-1) as ShooterRogueBossField
 	_check(first != second and first._warning_left == 0.0 and second._warning_left > 0.0
 		and first.global_position != second.global_position and second.hue == BLUE,
-		"Second vortex targets the new player position while the first is active")
+		"Second vortex rolls a separate position while the first is active")
 	await _until_state(State.REST, 55)
 	_check(attacks.get_child_count() == 2 and is_equal_approx(_boss._move_cooldowns[Move.VORTEX] - _boss.time_left, cooldown),
 		"Two vortexes coexist after release and their lifetime does not hold the caster")
@@ -350,13 +365,20 @@ func _test_tide_double_casts() -> void:
 	await _ticks(2)
 	_boss.force_move(Move.WATER_WALL)
 	first = attacks.get_child(0) as ShooterRogueBossField
+	var first_axis := first.wall_axis
 	await _ticks(63)
+	_check(_boss.state == State.WATER_SWEEP and attacks.get_child_count() == 1
+		and is_instance_valid(first) and first._warning_left == 0.0,
+		"Only the first water wall exists while it sweeps the room")
+	await _until_state(State.WARNING, 190)
 	second = attacks.get_child(-1) as ShooterRogueBossField
-	_check(first.wall_axis != second.wall_axis and first._warning_left == 0.0 and second._warning_left > 0.0,
-		"Double water wall warns the perpendicular second sweep during the first sweep")
-	await _until_state(State.REST, 55)
-	_check(attacks.get_child_count() == 2 and is_equal_approx(_boss._move_cooldowns[Move.WATER_WALL] - _boss.time_left, cooldown),
-		"Water wall stops at two sweeps and uses the shortened cooldown")
+	_check(not is_instance_valid(first) and attacks.get_child_count() == 1 and second != null
+		and first_axis != second.wall_axis and second._warning_left > 0.0,
+		"Second wall previews the perpendicular sweep only after the first wall is gone")
+	await _until_state(State.REST, 260)
+	_check(attacks.get_child_count() == 0 and not is_instance_valid(second)
+		and is_equal_approx(_boss._move_cooldowns[Move.WATER_WALL] - _boss.time_left, cooldown),
+		"Water wall starts recovery and cooldown after the second sweep ends")
 
 
 func _test_config() -> void:

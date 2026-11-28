@@ -6,7 +6,7 @@ signal phase_changed(phase_number: int)
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 
 enum Move { DASH, FIRE_RING, FIREBALLS, WATER_WALL, BUBBLES, VORTEX }
-enum State { REST, WARNING, DASH, TRANSITION, WALL_RECOVERY }
+enum State { REST, WARNING, DASH, TRANSITION, WALL_RECOVERY, WATER_SWEEP }
 
 const RED := ShooterColor.Hue.RED
 const BLUE := ShooterColor.Hue.BLUE
@@ -40,7 +40,7 @@ var _last_defense_hue := RED
 var _rng := RandomNumberGenerator.new()
 var _contact_left := 0.0
 var _water_axis := Vector2.AXIS_X
-var _water_travel_left := 0.0
+var _water_wall: ShooterRogueBossField
 
 
 func _ready() -> void:
@@ -129,7 +129,6 @@ func _on_health_changed(current: float, maximum: int) -> void:
 	clear_attacks()
 	_dash_hit = false
 	_second_wave = false
-	_water_travel_left = 0.0
 	for move: Move in _move_cooldowns:
 		_move_cooldowns[move] = minf(_move_cooldowns[move], _move_cooldown())
 	if _triangle():
@@ -162,7 +161,6 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _triangle():
 		_tick_tide_motion(delta)
-		_water_travel_left = maxf(0.0, _water_travel_left - delta)
 	time_left = maxf(0.0, time_left - delta)
 	for move: Move in _move_cooldowns:
 		_move_cooldowns[move] = maxf(0.0, _move_cooldowns[move] - delta)
@@ -182,6 +180,9 @@ func _physics_process(delta: float) -> void:
 				_release_move()
 		State.DASH:
 			_tick_charge_dash(delta)
+		State.WATER_SWEEP:
+			if not is_instance_valid(_water_wall):
+				_finish_water_sweep()
 		State.TRANSITION:
 			if time_left == 0.0:
 				state = State.REST
@@ -303,12 +304,7 @@ func _release_move() -> void:
 				_prepare_fireballs(global_position.direction_to(target.global_position))
 				return
 		Move.WATER_WALL:
-			_water_travel_left = maxf(_water_travel_left, _water_travel_time())
-			if _start_second_tide_wave():
-				_water_axis = Vector2.AXIS_Y if _water_axis == Vector2.AXIS_X else Vector2.AXIS_X
-				_prepare_water_wall()
-				return
-			_rest_after_move(_seconds("water_recovery") + _water_travel_left)
+			state = State.WATER_SWEEP
 			return
 		Move.BUBBLES:
 			_release_bubbles()
@@ -319,6 +315,15 @@ func _release_move() -> void:
 				_prepare_vortex()
 				return
 	_rest_after_move(_seconds("recovery"))
+
+
+func _finish_water_sweep() -> void:
+	if _start_second_tide_wave():
+		state = State.WARNING
+		_water_axis = Vector2.AXIS_Y if _water_axis == Vector2.AXIS_X else Vector2.AXIS_X
+		_prepare_water_wall()
+		return
+	_rest_after_move(_seconds("water_recovery"))
 
 
 func _start_second_tide_wave() -> bool:
@@ -435,12 +440,17 @@ func _prepare_water_wall() -> void:
 	hazard.speed = _seconds("water_speed")
 	hazard.damage = _seconds("water_damage")
 	hazard.lifetime = _water_travel_time()
+	_water_wall = hazard
 	attack_root.add_child(hazard)
 
 
 func _prepare_vortex() -> void:
-	var hazard := _field(ShooterRogueBossField.Kind.VORTEX, target.global_position)
-	hazard.radius = _seconds("vortex_radius")
+	var radius := _seconds("vortex_radius")
+	var bounds := RogueArena.ROOM.grow(-radius)
+	var landing := Vector2(_rng.randf_range(bounds.position.x, bounds.end.x),
+		_rng.randf_range(bounds.position.y, bounds.end.y))
+	var hazard := _field(ShooterRogueBossField.Kind.VORTEX, landing)
+	hazard.radius = radius
 	hazard.core_radius = minf(hazard.radius, _seconds("vortex_core"))
 	hazard.speed = _seconds("vortex_speed")
 	hazard.damage = _seconds("vortex_damage")

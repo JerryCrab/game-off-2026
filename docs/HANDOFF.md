@@ -1,10 +1,12 @@
-# 交接说明（2026-11-29，v0.6.0）
+# 交接说明（2026-11-29，v0.6.1）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
 ## 项目是什么
 
 GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是换颜色：红克绿、绿克蓝、蓝克红，左 Shift 换色。Godot 4.7.2，GDScript（全部写类型）。当前主场景是肉鸽房间测试 `godot/scenes/rogue_demo.tscn`（F5）；原来的颜料实验是 `pigment_experiment.tscn`（在编辑器里打开后 F6）。
+
+UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器中按 F6 打开。展示样本使用实战脚本绘图，位置、时间和样本标签在 `visual_lab.gd` 里布置。[临时视觉盘点](临时视觉盘点.md)
 
 ## 设计约束（策划定的，不要改）
 

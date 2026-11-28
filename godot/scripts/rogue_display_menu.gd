@@ -9,6 +9,8 @@ const PREFERENCES := "user://rogue-display.cfg"
 static var _remembered_size := Vector2i.ZERO
 static var _fullscreen := false
 
+var visual_preview := false
+
 var _mode: OptionButton
 var _width: SpinBox
 var _height: SpinBox
@@ -59,14 +61,16 @@ func _ready() -> void:
 	_note = _label(content, "")
 	var actions := HBoxContainer.new()
 	content.add_child(actions)
-	_button(actions, "应用并预览", "ApplyDisplay").pressed.connect(_apply_edits)
+	var apply := _button(actions, "应用并预览", "ApplyDisplay")
+	apply.pressed.connect(_apply_edits)
+	apply.disabled = visual_preview
 	_button(actions, "返回", "BackDisplay").pressed.connect(back_requested.emit)
 	_save_timer = Timer.new()
 	_save_timer.one_shot = true
 	_save_timer.wait_time = 0.45
 	_save_timer.timeout.connect(_save_preferences)
 	add_child(_save_timer)
-	if DisplayServer.get_name() != "headless":
+	if not visual_preview and DisplayServer.get_name() != "headless":
 		_initialize_preferences()
 		get_window().size_changed.connect(_on_resize)
 

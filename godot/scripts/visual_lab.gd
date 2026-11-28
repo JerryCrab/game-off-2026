@@ -1,0 +1,650 @@
+extends Control
+## 独立视觉基准。每个样本拥有自己的视口，实战脚本的呈现代码直接在样本里运行。
+
+const ROUND := preload("res://scripts/round.gd")
+const ROOMS := preload("res://scripts/rogue_rooms.gd")
+const MENU := preload("res://scripts/rogue_menu.gd")
+const SETTINGS_MENU := preload("res://scripts/rogue_settings_menu.gd")
+const MAIN := preload("res://scenes/main.tscn")
+const PLAYER := preload("res://scenes/player.tscn")
+const MELEE := preload("res://scenes/melee_enemy.tscn")
+const RANGED := preload("res://scenes/ranged_enemy.tscn")
+const WHITE := ShooterColor.Hue.WHITE
+const RED := ShooterColor.Hue.RED
+const GREEN := ShooterColor.Hue.GREEN
+const BLUE := ShooterColor.Hue.BLUE
+const BLACK := ShooterColor.Hue.BLACK
+const WEAPONS: Array[ShooterWeapon] = [
+	preload("res://resources/weapons/knife.tres"), preload("res://resources/weapons/sword.tres"),
+	preload("res://resources/weapons/pistol.tres"), preload("res://resources/weapons/automatic.tres"),
+	preload("res://resources/weapons/shotgun.tres"), preload("res://resources/weapons/rainbow.tres"),
+]
+const UPGRADES: Array[ShooterUpgrade] = [
+	preload("res://resources/upgrades/attack.tres"), preload("res://resources/upgrades/attack_rate.tres"),
+	preload("res://resources/upgrades/move_speed.tres"),
+]
+const PAGE_NAMES := ["图标与掉落", "角色与 Boss", "攻击与弹幕", "场地与预警", "状态反馈", "实战 HUD"]
+const CARD_SIZE := Vector2i(310, 143)
+const BOSS_TYPES := [
+	[ROOMS.Encounter.TRIANGLE, "triangle", "赤焰三角"],
+	[ROOMS.Encounter.RING, "tide", "潮汐圆环"],
+	[ROOMS.Encounter.VINE, "vine", "藤蔓方阵"],
+	[ROOMS.Encounter.CORE, "core", "虚色之核"],
+]
+
+var _tabs: TabContainer
+var _pages: Array[Control] = []
+var _content: Control
+var _grid: GridContainer
+var _hud_menu: Control
+var _settings_menu: ShooterExperimentMenu
+var _wheel: ShooterColorWheel
+var _display_menu: ShooterRogueDisplayMenu
+var _result: Control
+var _settings := ShooterExperimentSettings.new()
+
+
+func _ready() -> void:
+	get_window().content_scale_size = ShooterRogueHUD.DESIGN_SIZE
+	var base := ColorRect.new()
+	base.color = Color("#10171c")
+	base.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(base)
+	base.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var bar := HBoxContainer.new()
+	bar.position = Vector2(30, 18)
+	bar.add_theme_constant_override("separation", 20)
+	add_child(bar)
+	_label(bar, "临时视觉展示关", 24)
+	_button(bar, "重播本页", func() -> void: _open_page(_tabs.current_tab))
+	_label(bar, "左右方向键切页 · 可纵向滚动 · Esc 关闭菜单或换色盘", 15)
+	_tabs = TabContainer.new()
+	add_child(_tabs)
+	_tabs.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_tabs.offset_left = 24
+	_tabs.offset_top = 62
+	_tabs.offset_right = -24
+	_tabs.offset_bottom = -22
+	for title in PAGE_NAMES:
+		var page := Control.new()
+		page.name = title
+		_tabs.add_child(page)
+		_pages.append(page)
+	_tabs.tab_changed.connect(_open_page)
+	_open_page(0)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if is_instance_valid(_wheel) and _wheel.visible:
+			_wheel.close()
+		elif is_instance_valid(_result) and _result.visible:
+			_result.hide()
+		elif is_instance_valid(_display_menu) and _display_menu.visible:
+			_display_menu.hide()
+		elif is_instance_valid(_settings_menu) and _settings_menu.visible:
+			_settings_menu.hide()
+		elif is_instance_valid(_hud_menu) and _hud_menu.visible:
+			_hud_menu.hide()
+		return
+	var direction := int(event.is_action_pressed("ui_right")) - int(event.is_action_pressed("ui_left"))
+	if direction != 0:
+		_tabs.current_tab = posmod(_tabs.current_tab + direction, _pages.size())
+		get_viewport().set_input_as_handled()
+
+
+func _open_page(index: int) -> void:
+	if is_instance_valid(_content):
+		_content.get_parent().remove_child(_content)
+		_content.queue_free()
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pages[index].add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_content = scroll
+	if index == PAGE_NAMES.size() - 1:
+		_grid = null
+		_build_hud(scroll)
+		return
+	_grid = GridContainer.new()
+	_grid.columns = 4
+	_grid.add_theme_constant_override("h_separation", 16)
+	_grid.add_theme_constant_override("v_separation", 12)
+	scroll.add_child(_grid)
+	match index:
+		0: _build_icons()
+		1: _build_actors()
+		2: _build_attacks()
+		3: _build_fields()
+		4: _build_status()
+
+
+func _label(parent: Node, caption: String, font_size := 16) -> Label:
+	var label := Label.new()
+	label.text = caption
+	label.add_theme_font_size_override("font_size", font_size)
+	parent.add_child(label)
+	return label
+
+
+func _button(parent: Node, caption: String, pressed: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.pressed.connect(pressed)
+	parent.add_child(button)
+
+
+func _viewport(parent: Node, extent: Vector2i, display_size: Vector2) -> SubViewport:
+	var picture := TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = display_size
+	picture.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(picture)
+	var viewport := SubViewport.new()
+	viewport.size = extent
+	viewport.world_2d = World2D.new()
+	viewport.transparent_bg = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	picture.add_child(viewport)
+	picture.texture = viewport.get_texture()
+	return viewport
+
+
+func _card(caption: String, extent := CARD_SIZE) -> SubViewport:
+	var panel := PanelContainer.new()
+	_grid.add_child(panel)
+	var stack := VBoxContainer.new()
+	panel.add_child(stack)
+	_label(stack, caption).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return _viewport(stack, extent, CARD_SIZE)
+
+
+func _fixture(parent: Node, node: Node2D, at: Vector2) -> void:
+	node.position = at
+	parent.add_child(node)
+	node.set_physics_process(false)
+	node.set_process(false)
+
+
+func _player(parent: Node, at: Vector2, hue: ShooterColor.Hue) -> ShooterPlayer:
+	var player := PLAYER.instantiate() as ShooterPlayer
+	player.pigment_experiment = true
+	player.external_pointer = true
+	_fixture(parent, player, at)
+	player.apply_experiment_settings(_settings, true)
+	for index in 3:
+		player._set_pigment(ShooterColor.PIGMENTS[index], player.pigment_limit(ShooterColor.PIGMENTS[index]) * [0.82, 0.45, 0.67][index])
+	player.combat_color = hue
+	return player
+
+
+func _enemy(parent: Node, at: Vector2, hue: ShooterColor.Hue, ranged := false, pigment := true) -> ShooterEnemy:
+	var enemy := (RANGED if ranged else MELEE).instantiate() as ShooterEnemy
+	enemy.pigment_experiment = pigment
+	enemy.combat_color = hue
+	_fixture(parent, enemy, at)
+	return enemy
+
+
+func _boss(parent: Node, at: Vector2, kind: int, target: ShooterPlayer) -> ShooterRogueBoss:
+	var boss: ShooterRogueBoss
+	match kind:
+		ROOMS.Encounter.VINE: boss = ShooterRogueVineBoss.new()
+		ROOMS.Encounter.CORE: boss = ShooterRogueCoreBoss.new()
+		_: boss = ShooterRogueBoss.new()
+	for spec in BOSS_TYPES:
+		if spec[0] == kind:
+			boss.settings = ShooterRogueBossTuning.defaults()[spec[1]]
+	boss.variant = kind
+	boss.target = target
+	boss.experiment_settings = _settings
+	boss.attack_root = Node2D.new()
+	parent.add_child(boss.attack_root)
+	_fixture(parent, boss, at)
+	return boss
+
+
+func _pickup(parent: Node, at: Vector2, kind: ShooterPickup.Kind, hue := RED) -> ShooterPickup:
+	var pickup := ShooterPickup.new()
+	pickup.kind = kind
+	pickup.pigment_color = hue
+	_fixture(parent, pickup, at)
+	return pickup
+
+
+func _build_icons() -> void:
+	for weapon in WEAPONS:
+		var stage := _card(weapon.title)
+		var pickup := ShooterWeaponPickup.new()
+		pickup.weapon = weapon
+		_fixture(stage, pickup, Vector2(155, 68))
+	var lost := ShooterWeaponPickup.new()
+	lost.weapon = WEAPONS[3]
+	lost.lost = true
+	_fixture(_card("遗落武器 · 金框"), lost, Vector2(155, 68))
+	var nearby := ShooterWeaponPickup.new()
+	nearby.weapon = WEAPONS[1]
+	_fixture(_card("可交换武器"), nearby, Vector2(155, 68))
+	for upgrade in UPGRADES:
+		var stage := _card(upgrade.title + " · 地面与拾取高亮")
+		for index in 2:
+			var reward := ShooterUpgradePickup.new()
+			reward.upgrade = upgrade
+			reward.in_reach = index == 1
+			_fixture(stage, reward, Vector2(94 + index * 122, 65))
+	var drops := _card("回血与金币")
+	_pickup(drops, Vector2(115, 70), ShooterPickup.Kind.HEALTH)
+	_pickup(drops, Vector2(195, 70), ShooterPickup.Kind.COIN)
+	var pigments := _card("三色颜料和颜料桶")
+	for index in 3:
+		var hue := ShooterColor.PIGMENTS[index]
+		_pickup(pigments, Vector2(85 + index * 70, 49), ShooterPickup.Kind.PIGMENT, hue)
+		_pickup(pigments, Vector2(85 + index * 70, 98), ShooterPickup.Kind.PIGMENT_BARREL, hue)
+	var skills := _card("特殊指示 · 冲刺箭头 / 变色三点")
+	_skill(_enemy(skills, Vector2(105, 80), RED), ShooterEnemyBehavior.State.CHASE)
+	_skill(_enemy(skills, Vector2(214, 80), BLUE, true), ShooterEnemyBehavior.State.CHASE)
+
+
+func _build_actors() -> void:
+	var players := _card("玩家 · 白 / 红 / 绿 / 蓝")
+	var melee := _card("颜料实验与肉鸽 · 近战")
+	var ranged := _card("颜料实验与肉鸽 · 远程")
+	_enemy(_card("基础对照 · 近战菱形"), Vector2(155, 73), RED, false, false)
+	var hues: Array[ShooterColor.Hue] = [WHITE, RED, GREEN, BLUE, BLACK]
+	for index in hues.size():
+		var hue := hues[index]
+		var at := Vector2(45 + index * 55, 75)
+		if hue != BLACK:
+			_player(players, Vector2(53 + index * 68, 75), hue)
+		_enemy(melee, at, hue)
+		_enemy(ranged, at, hue, true)
+	for id in ROOMS.TYPES:
+		var spec: Dictionary = ROOMS.TYPES[id]
+		var stage := _card("%s · %s" % [id, spec["name"]])
+		var hue := BLACK if id in ["M07", "E02"] else (WHITE if id in ["T01", "M01"] else GREEN)
+		var enemy := _enemy(stage, Vector2(155, 77), hue, spec["ranged"])
+		enemy.elite = spec.get("elite", false)
+		enemy.scale = Vector2.ONE * float(spec.get("size", 1.0))
+	for spec in BOSS_TYPES:
+		var stage := _card(spec[2])
+		var boss := _boss(stage, Vector2(155, 74), spec[0], _hidden_target(stage))
+		if boss is ShooterRogueVineBoss:
+			boss.create_tween().set_loops().tween_property(boss, "rotation", TAU, 12.0).from(0.0)
+	var tide_stage := _card("潮汐圆环 · 二阶段")
+	_boss(tide_stage, Vector2(155, 76), ROOMS.Encounter.RING, _hidden_target(tide_stage)).phase = 2
+	var core_stage := _card("虚色之核 · 三色镀层")
+	for index in 3:
+		var core := _boss(core_stage, Vector2(55 + 100 * index, 74), ROOMS.Encounter.CORE, _hidden_target(core_stage))
+		core.combat_color = ShooterColor.PIGMENTS[index]
+
+
+func _hidden_target(parent: Node, at := Vector2(20, 128)) -> ShooterPlayer:
+	var target := _player(parent, at, WHITE)
+	target.hide()
+	target.collision_layer = 0
+	return target
+
+
+func _skill(enemy: ShooterEnemy, state: ShooterEnemyBehavior.State) -> void:
+	var parameters := ShooterEnemyBehavior.Parameters.new()
+	parameters.dash.enabled = true
+	parameters.recolor.enabled = true
+	enemy.behavior = ShooterEnemyBehavior.new(ShooterEnemyBehavior.Preset.MELEE_CHASE, parameters, enemy.position)
+	enemy.behavior.state = state
+	if state in [ShooterEnemyBehavior.State.DASH_CHARGE, ShooterEnemyBehavior.State.RECOLOR_CHARGE]:
+		enemy.behavior.charge_duration = 1.0
+		enemy.behavior.time_left = 0.62
+
+
+func _shot(parent: Node, at: Vector2, direction: Vector2, hue: ShooterColor.Hue, friendly := false, rainbow := false) -> ShooterProjectile:
+	var shot := ShooterProjectile.new()
+	shot.direction = direction
+	shot.from_player = friendly
+	shot.combat_color = hue
+	shot.rainbow = rainbow
+	_fixture(parent, shot, at)
+	return shot
+
+
+func _build_attacks() -> void:
+	var shots := _card("玩家弹道 · 四色与彩虹枪")
+	for index in 5:
+		_shot(shots, Vector2(52 + index * 51, 75), Vector2.RIGHT,
+			[WHITE, RED, GREEN, BLUE, WHITE][index], true, index == 4)
+	var hostile := _card("敌弹 · 五色轮廓")
+	for index in 5:
+		_shot(hostile, Vector2(52 + index * 51, 75), Vector2.RIGHT, [WHITE, RED, GREEN, BLUE, BLACK][index])
+	var swing := _card("小刀与剑 · 扇形近战")
+	for index in 2:
+		var fighter := _player(swing, Vector2(52 + index * 151, 82), [RED, BLUE][index])
+		var weapon := WEAPONS[index]
+		fighter._swing(0.0, fighter.combat_color, weapon.reach * 0.53, deg_to_rad(weapon.sweep_degrees) * 0.5)
+	var stream := _card("手枪 / 自动枪 / 散弹 · 弹迹")
+	for row in 3:
+		var center := Vector2(35, 30 + row * 40)
+		for pellet in [1, 5, 6][row]:
+			var direction := Vector2.RIGHT.rotated((pellet - 2.5) * 0.07 if row == 2 else 0.0)
+			_shot(stream, center + direction * (125.0 if row == 2 else 38.0 + pellet * 38), direction, [WHITE, BLUE, RED][row], true)
+	_ring_card("火焰环 · 缺口与双色双环", true)
+	_ring_card("虚色之核转场 · 三色连续密环", false)
+	var fans := _card("种子扇 / 虚色之核扇形")
+	for wave in 2:
+		for index in 7:
+			var aim := Vector2.RIGHT.rotated((index - 3) * 0.155)
+			_shot(fans, Vector2(50, 72) + aim * (71.0 + wave * 65.0), aim, [GREEN, RED][wave])
+	var bubbles := _card("追踪泡泡 · 蓝色 / 破裂")
+	for index in 2:
+		var bubble := ShooterRogueBossBubble.new()
+		_fixture(bubbles, bubble, Vector2(108 + index * 92, 72))
+		if index == 1:
+			bubble._burst_left = bubble.BURST_DURATION * 0.68
+	var skills := _card("小怪冲刺尾迹与变色扩散 · 循环")
+	var effects := ShooterEnemySkillEffects.new()
+	skills.add_child(effects)
+	var timer := Timer.new()
+	timer.wait_time = 0.95
+	timer.autostart = true
+	skills.add_child(timer)
+	var play := func() -> void:
+		effects.add_dash_travel(Vector2(34, 76), Vector2(130, 76))
+		effects.add_recolor(Vector2(220, 76), GREEN)
+	timer.timeout.connect(play)
+	play.call()
+	var sweep := _card("藤蔓横扫 · 近身范围")
+	var vine := _boss(sweep, Vector2(81, 73), ROOMS.Encounter.VINE, _hidden_target(sweep))
+	vine.settings["sweep_range"] = 108.0
+	vine._sweep_flash_left = vine.SWEEP_FLASH_TIME * 0.75
+
+
+func _ring_card(caption: String, gap: bool) -> void:
+	var stage := _card(caption)
+	for index in (2 if gap else 3):
+		var hue: ShooterColor.Hue = [RED, BLUE, GREEN][index]
+		for angle_index in (20 if gap else 24):
+			var angle := angle_index * TAU / (20.0 if gap else 24.0)
+			if gap and angle_index in [0, 1, 19]:
+				continue
+			var aim := Vector2.from_angle(angle)
+			_shot(stage, Vector2(155, 72) + aim * (26.0 + index * 18.0), aim, hue)
+
+
+func _field(parent: Node, kind: ShooterRogueBossField.Kind, at: Vector2, hue: ShooterColor.Hue, pending: bool) -> ShooterRogueBossField:
+	var field := ShooterRogueBossField.new()
+	field.kind = kind
+	field.hue = hue
+	field.warning = 1.0 if pending else 0.0
+	field.radius = 28.0
+	field.core_radius = 14.0
+	field.lifetime = 3.0
+	field.projectile_origin = at - Vector2(55, 0)
+	_fixture(parent, field, at)
+	if pending:
+		field._warning_left = 0.48
+	return field
+
+
+func _beam(stage: Node, start: Vector2, end: Vector2, hue: ShooterColor.Hue, pending: bool, solid := false) -> void:
+	var beam := ShooterRogueVineField.new()
+	beam.hue = hue
+	beam.start = start
+	beam.end = end
+	beam.radius = 8.0 if solid else 3.0
+	beam.warning_left = 0.55 if pending else 0.0
+	beam.active_left = 2.0
+	beam.blocks_player = solid
+	_fixture(stage, beam, Vector2.ZERO)
+
+
+func _build_fields() -> void:
+	var fire := _card("飞行火球预警 / 地火 / 虚色火痕")
+	_field(fire, ShooterRogueBossField.Kind.FIRE, Vector2(83, 96), RED, true)
+	_field(fire, ShooterRogueBossField.Kind.FIRE, Vector2(157, 94), BLUE, false)
+	_field(fire, ShooterRogueBossField.Kind.FIRE, Vector2(254, 88), GREEN, false).radius = 41.0
+	var vortices := _card("蓝色漩涡 · 预警与吸引区")
+	_field(vortices, ShooterRogueBossField.Kind.VORTEX, Vector2(86, 72), BLUE, true).radius = 43.0
+	var vortex := _field(vortices, ShooterRogueBossField.Kind.VORTEX, Vector2(224, 72), BLUE, false)
+	vortex.radius = 53.0
+	var spin := func(time: float) -> void:
+		vortex._remaining = time
+		vortex.queue_redraw()
+	vortex.create_tween().set_loops().tween_method(spin, TAU / 9.0, 0.0, TAU / 9.0)
+	for axis in 2:
+		var water := _card(["竖向水墙 · 缺口与预警", "横向水墙 · 缺口与激活"][axis], Vector2i(1024, 720))
+		var field := _field(water, ShooterRogueBossField.Kind.WATER, Vector2.ZERO, BLUE, axis == 0)
+		field.wall_axis = axis
+		field.gap_center = RogueArena.ROOM.get_center()[1 - axis]
+		field.radius = 105.0
+		field._wall_position = 330.0
+	var vines := _card("藤蔓穿刺 · 双色全长线")
+	_beam(vines, Vector2(6, 44), Vector2(304, 65), RED, true, true)
+	_beam(vines, Vector2(6, 111), Vector2(304, 100), GREEN, false, true)
+	var lasers := _card("方阵细激光 · 绿预警 / 红激活")
+	_beam(lasers, Vector2(18, 46), Vector2(290, 46), GREEN, true)
+	_beam(lasers, Vector2(18, 99), Vector2(290, 99), RED, false)
+	var emitter := _card("藤蔓方阵 · 激光发射点高亮")
+	var vine := _boss(emitter, Vector2(88, 72), ROOMS.Encounter.VINE, _hidden_target(emitter))
+	vine.state = ShooterRogueBoss.State.LASER_FIRE
+	vine.active_move = ShooterRogueBoss.Move.LASER
+	vine._laser_cell = 5
+	_beam(emitter, Vector2(132, 72), Vector2(302, 72), RED, false)
+	var barrage := _card("虚色之核转场 · 三色旋转激光")
+	var center := Vector2(155, 71)
+	var rays := Node2D.new()
+	rays.position = center
+	barrage.add_child(rays)
+	for index in 3:
+		var direction := Vector2.from_angle(TAU * index / 3.0 - PI * 0.5)
+		_beam(rays, Vector2.ZERO, direction * 63.0, ShooterColor.PIGMENTS[index], false)
+	var turn := rays.create_tween().set_loops()
+	turn.tween_property(rays, "rotation", PI, 2.6)
+	turn.tween_property(rays, "rotation", 0.0, 2.6)
+	_boss(barrage, center, ROOMS.Encounter.CORE, _hidden_target(barrage)).state = ShooterRogueBoss.State.TRANSITION
+	var rush := _card("赤焰三角 · 冲撞路径预警")
+	var triangle := _boss(rush, Vector2(61, 78), ROOMS.Encounter.TRIANGLE, _hidden_target(rush))
+	triangle._dash_length = 205.0
+	_warn(triangle, ShooterRogueBoss.Move.DASH)
+	var ring := _card("赤焰三角 · 火焰环缺口预警")
+	_warn(_boss(ring, Vector2(145, 79), ROOMS.Encounter.TRIANGLE, _hidden_target(ring)), ShooterRogueBoss.Move.FIRE_RING)
+	var bubble := _card("潮汐圆环 · 泡泡生成位置")
+	var tide := _boss(bubble, Vector2(155, 71), ROOMS.Encounter.RING, _hidden_target(bubble))
+	tide.warning_hue = BLUE
+	_warn(tide, ShooterRogueBoss.Move.BUBBLES)
+	var stun := _card("虚色之核 · 冲撞预警")
+	var core := _boss(stun, Vector2(51, 79), ROOMS.Encounter.CORE, _hidden_target(stun))
+	core.combat_color = RED
+	_warn(core, ShooterRogueBoss.Move.DASH)
+	for index in 3:
+		var stage := _card(["场地 · 网格、掩体、锁定出口与裂缝", "场地 · 暗门、开放出口和刷怪标记", "对照场地 · 色区与障碍物"][index], Vector2i(1024, 720))
+		if index == 2:
+			stage.add_child(ShooterArena.new())
+		else:
+			_arena_preview(stage, index == 1)
+
+
+func _warn(boss: ShooterRogueBoss, move: ShooterRogueBoss.Move) -> void:
+	boss.state = ShooterRogueBoss.State.WARNING
+	boss.active_move = move
+	boss._warning_duration = 1.0
+	boss.time_left = 0.65
+
+
+func _arena_preview(stage: Node, open: bool) -> void:
+	var arena := RogueArena.new()
+	stage.add_child(arena)
+	arena.build_room(ROOMS.LAYOUT_A, [[3, 13, "补给"]], true, not open)
+	arena.exit_open = open
+	if open:
+		arena.set_spawn_marks([Vector2(748, 168), Vector2(850, 340), Vector2(746, 550)],
+			[ShooterColor.PALETTE[RED], ShooterColor.PALETTE[GREEN], ShooterColor.PALETTE[BLUE]])
+
+
+func _build_status() -> void:
+	var break_stage := _card("玩家 · 破韧环 / 硬直 / 虚弱")
+	var broken := _player(break_stage, Vector2(155, 88), WHITE)
+	broken._break_color = RED
+	broken._break_origin = broken.global_position
+	broken._break_ring_left = 0.36
+	broken.player_state.weakness_left = 2.1
+	broken.player_state.stagger_left = 0.3
+	var splash := _player(_card("玩家 · 溅色锁色"), Vector2(155, 88), GREEN)
+	splash.player_state.splash_left = 1.2
+	var switch := _player(_card("玩家 · 换色冷却与颜料弧"), Vector2(155, 76), BLUE)
+	switch._last_switch_interval = 0.5
+	switch.player_state.switch_cooldown = 0.32
+	var trail := _player(_card("玩家 · 拖尾与吸收光环"), Vector2(190, 76), RED)
+	trail.absorb_flash(GREEN)
+	trail._absorb_left = 0.18
+	trail._trail_points = PackedVector2Array([Vector2(104, 87), Vector2(123, 86), Vector2(145, 81), Vector2(170, 77)])
+	trail._trail_ages = PackedFloat32Array([0.16, 0.12, 0.08, 0.04])
+	trail._trail_hues = [RED, RED, RED, RED]
+	var attracted := _pickup(_card("颜料吸附 · 提升环与轨迹"), Vector2(180, 76), ShooterPickup.Kind.PIGMENT, BLUE)
+	attracted._attract_time = 0.1
+	attracted._attract_delay = 0.0
+	attracted._attract_trail = PackedVector2Array([Vector2(179, 79), Vector2(162, 83), Vector2(144, 95), Vector2(119, 104)])
+	var charge := _player(_card("玩家 · 剑的攻击前摇"), Vector2(104, 76), BLUE)
+	charge._winding_weapon = WEAPONS[1].duplicate() as ShooterWeapon
+	charge._winding_weapon.reach = 78.0
+	charge._weapon_windup = 0.16
+	var player_flash := _player(_card("玩家 · 受伤闪白 / 免疫 / 顶住"), Vector2(155, 77), RED)
+	player_flash.hit_flash = 0.1
+	player_flash.immune_flash = 0.2
+	player_flash.brace_flash = 0.2
+	var normal := _card("敌人 · 近战弧与远程瞄准")
+	for index in 2:
+		var foe := _enemy(normal, Vector2(50 + index * 155, 92), [RED, BLUE][index], index == 1)
+		foe.attack_range = 56
+		foe._windup_duration = 1.0
+		foe._windup_left = 0.62
+	var casting := _card("敌人 · 冲刺蓄力与变色蓄力")
+	_skill(_enemy(casting, Vector2(103, 85), RED), ShooterEnemyBehavior.State.DASH_CHARGE)
+	_skill(_enemy(casting, Vector2(210, 85), GREEN, true), ShooterEnemyBehavior.State.RECOLOR_CHARGE)
+	var stuns := _card("敌人 · 晕厥 / 减速 / 停顿")
+	_skill(_enemy(stuns, Vector2(65, 80), RED), ShooterEnemyBehavior.State.STUN)
+	_enemy(stuns, Vector2(155, 80), BLUE)._slow_left = 0.8
+	_enemy(stuns, Vector2(245, 80), GREEN)._stun_left = 0.18
+	var enemy_flash := _card("敌人 · 血条、闪白、免疫、顶住")
+	for index in 2:
+		var enemy := _enemy(enemy_flash, Vector2(103 + index * 104, 80), [RED, BLUE][index])
+		enemy.health = enemy.max_health * 0.55
+		if index == 0:
+			enemy.hit_flash = 0.1
+			enemy.brace_flash = 0.18
+		else:
+			enemy.immune_flash = 0.25
+	var related := _card("白边克制 / 黑边被克制 / 中性")
+	var observer := _hidden_target(related)
+	observer.combat_color = RED
+	for index in 4:
+		var foe := _enemy(related, Vector2(60 + index * 64, 79), [GREEN, BLUE, RED, BLACK][index])
+		foe.target = observer
+	var numbers := _card("伤害跳字 · 克制 / 平级 / 被克制")
+	for index in 3:
+		var enemy_hue: ShooterColor.Hue = [GREEN, RED, BLUE][index]
+		var at := Vector2(54 + index * 92, 92)
+		_enemy(numbers, at, enemy_hue)
+		var number := ROUND.make_damage_number([40.0, 20.0, 0.0][index], RED, enemy_hue)
+		numbers.add_child(number)
+		number.position = at - Vector2(number.get_combined_minimum_size().x * 0.5, 60)
+	var bosses := _card("Boss · 撞墙减速 / 转阶段无敌")
+	_boss(bosses, Vector2(75, 94), ROOMS.Encounter.TRIANGLE, _hidden_target(bosses)).state = ShooterRogueBoss.State.WALL_RECOVERY
+	_boss(bosses, Vector2(225, 83), ROOMS.Encounter.CORE, _hidden_target(bosses)).state = ShooterRogueBoss.State.TRANSITION
+
+
+func _build_hud(scroll: ScrollContainer) -> void:
+	var stack := VBoxContainer.new()
+	scroll.add_child(stack)
+	var buttons := HBoxContainer.new()
+	stack.add_child(buttons)
+	var hud_view := Control.new()
+	hud_view.custom_minimum_size = Vector2(1085, 647)
+	stack.add_child(hud_view)
+	var stage := Control.new()
+	stage.size = Vector2(ShooterRogueHUD.DESIGN_SIZE)
+	stage.scale = Vector2.ONE * 0.77
+	hud_view.add_child(stage)
+	var room := Node2D.new()
+	room.position = ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position
+	stage.add_child(room)
+	_arena_preview(room, true)
+	var player := _player(room, Vector2(266, 375), BLUE)
+	player.health = 52.0
+	player.weapon = WEAPONS[4]
+	player.player_state.weakness_left = 2.4
+	player.player_state.push_left = 0.1
+	for upgrade in UPGRADES:
+		player.player_state.upgrades.grant(upgrade)
+	_boss(room, Vector2(635, 390), ROOMS.Encounter.RING, player)
+	var hud := ShooterRogueHUD.new()
+	stage.add_child(hud)
+	var route: Array[Dictionary] = [
+		{"id": "1", "type": "tutorial"}, {"id": "2", "type": "combat"},
+		{"id": "3", "type": "boss"}, {"id": "4", "type": "combat", "branch": true, "branch_id": "S"},
+		{"id": "5", "type": "boss"},
+	]
+	hud.set_route(route, 2, false, false)
+	hud.room_label.text = "第 3 关 · 双色 Boss    1/1 波"
+	hud.set_boss("潮汐圆环", 231.0, 420.0, "阶段 1")
+	hud.refresh_player(player)
+	hud.refresh_upgrades(player.player_state.upgrades)
+	_label(room, "接近武器按 E 交换", 19).position = Vector2(428, 580)
+	_label(room, "Shift · 试试切换克制色", 19).position = Vector2(407, 615)
+	_label(room, "到达存档点", 19).position = Vector2(456, 112)
+	_button(buttons, "换色轮盘", func() -> void: _show_wheel(player))
+	_button(buttons, "Esc 房间菜单", _show_room_menu)
+	_button(buttons, "参数设置", _show_settings)
+	_button(buttons, "显示设置", _show_display)
+	_button(buttons, "结算提示", _show_result)
+
+
+func _show_wheel(player: ShooterPlayer) -> void:
+	if not is_instance_valid(_wheel):
+		_wheel = ShooterColorWheel.new()
+		add_child(_wheel)
+	_wheel.player = player
+	_wheel.open()
+
+
+func _show_room_menu() -> void:
+	if not is_instance_valid(_hud_menu):
+		_hud_menu = MENU.new()
+		_hud_menu.upgrade_pool = UPGRADES
+		_hud_menu.z_index = 10
+		add_child(_hud_menu)
+		_hud_menu.resume_requested.connect(_hud_menu.hide)
+		_hud_menu.settings_requested.connect(_show_settings)
+		_hud_menu.display_requested.connect(_show_display)
+	_hud_menu.open(2, true, false, true, ROOMS.Encounter.NORMAL)
+	_hud_menu.set_route("1 → 2 → [3] → 4（岔路 S）→ 5 → 通关")
+
+
+func _show_settings() -> void:
+	if not is_instance_valid(_settings_menu):
+		_settings_menu = SETTINGS_MENU.new()
+		_settings_menu.z_index = 11
+		add_child(_settings_menu)
+		_settings_menu.apply_requested.connect(func(_restart: bool) -> void: _settings_menu.hide())
+	_settings_menu.open_rogue(_settings, "视觉展示 · 参数设置")
+
+
+func _show_display() -> void:
+	if not is_instance_valid(_display_menu):
+		_display_menu = ShooterRogueDisplayMenu.new()
+		_display_menu.visual_preview = true
+		_display_menu.z_index = 11
+		add_child(_display_menu)
+		_display_menu.back_requested.connect(_display_menu.hide)
+	_display_menu.open()
+
+
+func _show_result() -> void:
+	if not is_instance_valid(_result):
+		var template := MAIN.instantiate()
+		_result = template.get_node("HUD/EndScreen").duplicate() as Control
+		template.free()
+		_result.z_index = 12
+		add_child(_result)
+		_result.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		(_result.get_node("Message/Title") as Label).text = "你倒下了"
+		(_result.get_node("Message/Restart") as Label).text = "按 R 回到存档点\n按 Esc 关闭展示"
+	_result.show()

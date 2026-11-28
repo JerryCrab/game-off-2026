@@ -463,6 +463,17 @@ func _update_pigment(hue: ShooterColor.Hue, amount: float) -> void:
 
 
 func _show_damage_number(amount: float, hue: ShooterColor.Hue, enemy: ShooterEnemy) -> void:
+	var label := make_damage_number(amount, hue, enemy.damage_feedback_hue())
+	_world.add_child(label, true)
+	label.position = _world.to_local(enemy.global_position) + Vector2(randf_range(-11.0, 11.0), -52.0)
+	label.position.x -= label.get_combined_minimum_size().x * 0.5
+	var tween := label.create_tween().set_parallel()
+	tween.tween_property(label, "position:y", label.position.y - 28.0, 0.65)
+	tween.tween_property(label, "modulate:a", 0.0, 0.35).set_delay(0.30)
+	tween.chain().tween_callback(label.queue_free)
+
+
+static func make_damage_number(amount: float, hue: ShooterColor.Hue, defense_hue: ShooterColor.Hue) -> Label:
 	var label := Label.new()
 	label.name = "DamageNumber"
 	label.text = String.num(amount, 4).trim_suffix(".0")
@@ -473,19 +484,13 @@ func _show_damage_number(amount: float, hue: ShooterColor.Hue, enemy: ShooterEne
 	label.add_theme_color_override("font_outline_color", Color("#0b1116"))
 	label.add_theme_constant_override("outline_size", 4)
 	var font_size := 19
-	match ShooterColor.relation(hue, enemy.damage_feedback_hue()):
+	match ShooterColor.relation(hue, defense_hue):
 		ShooterColor.Relation.ADVANTAGE:
 			font_size = 27
 		ShooterColor.Relation.DISADVANTAGE:
 			font_size = 14
 	label.add_theme_font_size_override("font_size", font_size)
-	_world.add_child(label, true)
-	label.position = _world.to_local(enemy.global_position) + Vector2(randf_range(-11.0, 11.0), -52.0)
-	label.position.x -= label.get_combined_minimum_size().x * 0.5
-	var tween := label.create_tween().set_parallel()
-	tween.tween_property(label, "position:y", label.position.y - 28.0, 0.65)
-	tween.tween_property(label, "modulate:a", 0.0, 0.35).set_delay(0.30)
-	tween.chain().tween_callback(label.queue_free)
+	return label
 
 
 func _finish() -> void:

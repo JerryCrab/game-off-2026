@@ -271,6 +271,7 @@ func _move_toward(destination: Vector2, speed_scale := 1.0) -> void:
 
 
 func _draw() -> void:
+	_draw_combat_backlight()
 	var color := ShooterColor.PALETTE[combat_color]
 	if behavior != null:
 		_draw_skill()
@@ -291,11 +292,8 @@ func _draw() -> void:
 	var frame := ShooterEnemyBodyFrames.get_frame(shape, body_frame(ShooterEnemyBodyFrames.SMALL_FRAMES))
 	draw_set_transform(Vector2.ZERO, body_angle)
 	draw_mesh(frame.fill, null, Transform2D.IDENTITY, body_color)
-	var dark_outline := Color("#a7adbd") if kind == Kind.MELEE or combat_color == ShooterColor.Hue.BLACK else Color.TRANSPARENT
-	if pigment_experiment:
-		_draw_combat_outline(frame.outline, dark_outline)
-	elif combat_color == ShooterColor.Hue.BLACK:
-		draw_polyline(frame.outline, dark_outline, 2.0, true)
+	if combat_color == ShooterColor.Hue.BLACK or (pigment_experiment and kind == Kind.MELEE):
+		draw_polyline(frame.outline, Color("#a7adbd"), 2.0, true)
 	draw_set_transform(Vector2.ZERO)
 	draw_line(facing * 5.0, facing * 20.0, color.darkened(0.68), 3.0, true)
 	if elite:
@@ -382,16 +380,12 @@ func _draw_skill_marks() -> void:
 			draw_circle(dot, 2.6, ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]], true, -1.0, true)
 
 
-func _draw_combat_outline(points: PackedVector2Array, default_tint: Color) -> void:
-	var relation := ShooterColor.Relation.NEUTRAL
-	if is_instance_valid(target):
-		relation = ShooterColor.relation(target.combat_color, combat_color)
-	match relation:
+func _draw_combat_backlight() -> void:
+	if not pigment_experiment or not is_instance_valid(target):
+		return
+	match ShooterColor.relation(target.combat_color, combat_color):
 		ShooterColor.Relation.ADVANTAGE:
-			draw_polyline(points, Color.WHITE, 4.0, true)
+			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 64.0, Color(1.0, 1.0, 1.0, 0.60))
 		ShooterColor.Relation.DISADVANTAGE:
-			draw_polyline(points, Color("#a7adbd"), 6.0, true)
-			draw_polyline(points, Color.BLACK, 3.5, true)
-		_:
-			if default_tint.a > 0.0:
-				draw_polyline(points, default_tint, 2.0, true)
+			# 深色房间里用更宽的渐变显示阴影。
+			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 92.0, Color.BLACK)

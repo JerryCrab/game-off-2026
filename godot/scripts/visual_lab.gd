@@ -602,11 +602,13 @@ func _build_status() -> void:
 			enemy.brace_flash = 0.18
 		else:
 			enemy.immune_flash = 0.25
-	var related := _card("白边克制 / 黑边被克制 / 中性")
+	var related := _card("克制背光 · 白光 / 黑光 / 无")
+	_fixture(related, RogueArena.new(), Vector2(-80, -125))
 	var observer := _hidden_target(related)
 	observer.combat_color = RED
-	for index in 4:
-		var foe := _enemy(related, Vector2(60 + index * 64, 79), [GREEN, BLUE, RED, BLACK][index])
+	var foe_colors: Array[ShooterColor.Hue] = [GREEN, BLUE, RED, WHITE, BLACK]
+	for index in foe_colors.size():
+		var foe := _enemy(related, Vector2(43 + index * 56, 72), foe_colors[index], index == 1)
 		foe.target = observer
 	var numbers := _card("伤害跳字 · 克制 / 平级 / 被克制")
 	for index in 3:

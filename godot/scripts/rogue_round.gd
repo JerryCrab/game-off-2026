@@ -20,6 +20,8 @@ const HUES := {
 	"B": ShooterColor.Hue.BLUE, "K": ShooterColor.Hue.BLACK,
 }
 const SHIFT_HINT_RANGE := 420.0
+const BATTLE_SIZE := Vector2i(1024, 720)
+const BATTLE_OFFSET := Vector2(282, 112)
 
 static var room_index := 0
 static var shift_hint_enabled := true
@@ -34,6 +36,7 @@ static var entry_state: Dictionary = {}
 static var run_rooms: Array[int] = []
 static var run_step := 0
 static var in_branch := false
+static var branch_completed := false
 ## 最近的存档点：路线第几步、是否在岔路房间。
 static var checkpoint_step := 0
 static var checkpoint_branch := false
@@ -45,6 +48,7 @@ static var notice := ""
 var _room: Dictionary
 var _rules: Dictionary
 var _wave := 0
+var _active_wave := -1
 var _max_wave := 0
 var _waves: Dictionary = {}
 var _pending: Array = []
@@ -55,6 +59,9 @@ var _rogue_arena: RogueArena
 var _wave_timer: Timer
 var _menu: RogueMenu
 var _settings_menu: RogueSettingsMenu
+var _display_menu: ShooterRogueDisplayMenu
+var _rogue_hud: ShooterRogueHUD
+var _battle_viewport: SubViewport
 var _status: Label
 var _banner: Label
 var _shift_label: Label
@@ -67,6 +74,10 @@ var _leaving := false
 
 
 func _ready() -> void:
+	get_window().content_scale_size = ShooterRogueDisplayMenu.DESIGN_SIZE
+	_build_battle_viewport()
+	_player.external_pointer = true
+	get_window().size_changed.connect(_on_viewport_resize)
 	pigment_experiment = true
 	room_index = clampi(room_index, 0, RogueRooms.ROOMS.size() - 1)
 	if run_rooms.is_empty():
@@ -157,42 +168,28 @@ func _apply_player_state(state: Dictionary) -> void:
 
 
 func _build_hud() -> void:
-	_weapon_text.show()
-	_coin_text.hide()
-	_health_bar.step = 0.0
-	$HUD/Status/Controls.text = "WASD  左键攻击  E 换装  左 Shift 换色  Esc 选房间"
-	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
-		var slot := HBoxContainer.new()
-		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_pigments.add_child(slot)
-		var label := Label.new()
-		label.custom_minimum_size.x = 85.0
-		label.add_theme_color_override("font_color", ShooterColor.PALETTE[hue])
-		slot.add_child(label)
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size.y = 8.0
-		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.show_percentage = false
-		bar.step = 0.0
-		bar.max_value = _player.pigment_limit(hue)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = ShooterColor.PALETTE[hue]
-		bar.add_theme_stylebox_override("fill", fill)
-		slot.add_child(bar)
-		_pigment_labels[hue] = label
-		_pigment_bars[hue] = bar
-		_update_pigment(hue, _player.pigment_amount(hue))
-	_player.pigment_changed.connect(_update_pigment)
-	_pigments.show()
-
+	$HUD/Status.hide()
 	var hud := $HUD
-	_status = _hud_label(hud, Vector2(24.0, 48.0), Vector2(700.0, 22.0), 14, Color("#b0c9d0"))
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_banner = _hud_label(hud, Vector2(44.0, 80.0), Vector2(936.0, 30.0), 21, Color("#f2f5ff"))
-	_shift_label = _hud_label(hud, Vector2(44.0, 600.0), Vector2(936.0, 36.0), 24, Color("#f2c14e"))
+	_rogue_hud = ShooterRogueHUD.new()
+	_rogue_hud.name = "RogueHUD"
+	hud.add_child(_rogue_hud)
+	_status = _rogue_hud.room_label
+	var nodes: Array[Dictionary] = []
+	for index in run_rooms:
+		var data: Dictionary = RogueRooms.ROOMS[index]
+		nodes.append({"id": data["id"], "branch": data.get("branch", false),
+			"branch_id": RogueRooms.BRANCH_ROOM, "type": data.get("type", "tutorial" if data["tier"] == 0 else "combat")})
+	_rogue_hud.set_route(nodes, run_step, in_branch, branch_completed)
+	_rogue_hud.refresh_player(_player)
+	_banner = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 80.0), Vector2(936.0, 30.0), 21, Color("#f2f5ff"))
+	_shift_label = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 600.0), Vector2(936.0, 36.0), 24, Color("#f2c14e"))
 	_shift_label.hide()
-	_notice = _hud_label(hud, Vector2(44.0, 112.0), Vector2(936.0, 26.0), 17, Color("#f2c14e"))
+	_notice = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 112.0), Vector2(936.0, 26.0), 17, Color("#f2c14e"))
+	_weapon_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_weapon_hint.position = BATTLE_OFFSET + Vector2(44, 643)
+	_weapon_hint.size = Vector2(936, 36)
+	hud.move_child(_weapon_hint, -1)
+	hud.move_child($HUD/EndScreen, -1)
 	_menu = RogueMenu.new()
 	_menu.name = "RogueMenu"
 	hud.add_child(_menu)
@@ -203,6 +200,7 @@ func _build_hud() -> void:
 	_menu.god_toggled.connect(func(enabled: bool) -> void: god_mode = enabled)
 	_menu.skip_requested.connect(_kill_all_enemies)
 	_menu.settings_requested.connect(_open_settings)
+	_menu.display_requested.connect(_open_display)
 	_menu.new_run_requested.connect(_start_new_run)
 	_settings_menu = RogueSettingsMenu.new()
 	_settings_menu.name = "RogueSettingsMenu"
@@ -211,6 +209,48 @@ func _build_hud() -> void:
 	_settings_menu.clear_enemies_requested.connect(_kill_all_enemies)
 	_settings_menu.clear_drops_requested.connect(_clear_drops)
 	_settings_menu.refill_requested.connect(_player.refill_pigments)
+	_display_menu = ShooterRogueDisplayMenu.new()
+	_display_menu.name = "RogueDisplayMenu"
+	hud.add_child(_display_menu)
+	_display_menu.back_requested.connect(_close_display)
+
+
+func _build_battle_viewport() -> void:
+	_battle_viewport = SubViewport.new()
+	_battle_viewport.name = "BattleViewport"
+	_battle_viewport.size = BATTLE_SIZE
+	_battle_viewport.world_2d = World2D.new()
+	_battle_viewport.disable_3d = true
+	_battle_viewport.gui_disable_input = true
+	_battle_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_battle_viewport)
+	_world.reparent(_battle_viewport, false)
+	var display := TextureRect.new()
+	display.name = "BattleDisplay"
+	display.texture = _battle_viewport.get_texture()
+	display.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	display.position = BATTLE_OFFSET
+	display.size = Vector2(BATTLE_SIZE)
+	$HUD.add_child(display)
+	$HUD.move_child(display, 0)
+
+
+func playfield_canvas_rect() -> Rect2:
+	return Rect2(BATTLE_OFFSET + RogueArena.ROOM.position, RogueArena.ROOM.size)
+
+
+func battle_pointer_position(canvas_pos: Vector2) -> Vector2:
+	return _battle_viewport.get_canvas_transform().affine_inverse() * (canvas_pos - BATTLE_OFFSET)
+
+
+func _on_viewport_resize() -> void:
+	_player.resume_input()
+	var pointer := get_viewport().get_mouse_position()
+	_player.set_board_pointer(battle_pointer_position(pointer), playfield_canvas_rect().has_point(pointer), null)
+
+
+func _process(_delta: float) -> void:
+	_rogue_hud.refresh_player(_player)
 
 
 func _hud_label(parent: Node, at: Vector2, extent: Vector2, font_size: int, tint: Color) -> Label:
@@ -321,6 +361,8 @@ func _begin_wave(wave: int) -> void:
 
 
 func _spawn_pending_wave() -> void:
+	if not _pending.is_empty():
+		_active_wave = _wave
 	for spec: Dictionary in _pending:
 		_spawn_room_enemy(spec)
 	_pending = []
@@ -331,6 +373,8 @@ func _spawn_pending_wave() -> void:
 
 
 func _spawn_wave_now(wave: int) -> void:
+	if _waves.has(wave):
+		_active_wave = wave
 	for spec: Dictionary in _waves.get(wave, []):
 		_spawn_room_enemy(spec)
 
@@ -506,6 +550,8 @@ func _leave_room(branch: bool) -> void:
 		in_branch = true
 		_load_room(RogueRooms.index_of(RogueRooms.BRANCH_ROOM), "carry")
 		return
+	if in_branch:
+		branch_completed = true
 	in_branch = false
 	if run_step + 1 >= run_rooms.size():
 		_new_run()
@@ -525,6 +571,7 @@ static func _new_run() -> void:
 		run_rooms.append(RogueRooms.index_of(str(options[rng.randi_range(0, options.size() - 1)])))
 	run_step = 0
 	in_branch = false
+	branch_completed = false
 	checkpoint_step = 0
 	checkpoint_branch = false
 	lost_weapons.clear()
@@ -588,18 +635,18 @@ func _track_lost_weapons() -> void:
 func _update_spawn_status() -> void:
 	if _status == null:
 		return
-	var tier: int = _room["tier"]
-	var threshold := int(_rules["next_wave"])
-	var rule := "清完再刷" if threshold == 0 else "剩 %d 只就刷" % threshold
-	var status := "%s  %s · %s    第 %d / %d 波    场上 %d 只    %s    存档 %s" % [
-		_room["id"], _room["group"], _room["name"], _wave, _max_wave, _alive_count(), rule,
-		RogueRooms.ROOMS[_checkpoint_room()]["id"],
-	]
-	if tier > 0:
-		status += "    掉落 ×%s" % String.num(float(_rules["drop"]), 2)
+	var wave_text := "待开战"
+	if _waves.is_empty() and _room.get("type", "") == "boss":
+		wave_text = "Boss 战"
+	elif _active_wave >= 0:
+		var started := 0
+		for wave: int in _waves:
+			if wave <= _active_wave:
+				started += 1
+		wave_text = "%d/%d 波" % [started, _waves.size()]
 	if _cleared:
-		status += "    已清空"
-	_status.text = status
+		wave_text += " · 已清空"
+	_status.text = "%s · %s    %s" % [_room["id"], _room["name"], wave_text]
 
 
 func _show_banner(text: String, stay := false) -> void:
@@ -701,10 +748,18 @@ func _start_new_run() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		var active := not get_tree().paused and not _finished and not _leaving
+		_player.set_board_pointer(battle_pointer_position(event.position),
+			active and playfield_canvas_rect().has_point(event.position), event)
+		return
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
-	if _settings_menu.visible:
+	if _display_menu.visible:
+		if not _display_menu.close_popup():
+			_close_display()
+	elif _settings_menu.visible:
 		if not _settings_menu.close_spawn_choices():
 			_settings_menu.hide()
 			_open_menu()
@@ -723,6 +778,7 @@ func _open_menu() -> void:
 func _close_menu() -> void:
 	_menu.hide()
 	_settings_menu.hide()
+	_display_menu.hide()
 	_player.resume_input()
 	get_tree().paused = false
 
@@ -749,6 +805,16 @@ func _clear_drops() -> void:
 func _open_settings() -> void:
 	_menu.hide()
 	_settings_menu.open_rogue(_experiment_settings, _status.text)
+
+
+func _open_display() -> void:
+	_menu.hide()
+	_display_menu.open()
+
+
+func _close_display() -> void:
+	_display_menu.hide()
+	_open_menu()
 
 
 ## 继续：玩家、武器、倍率、掉落和行为参数立即生效；肉鸽敌人数值和房间规则在重开房间后生效。

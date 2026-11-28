@@ -196,10 +196,13 @@ func _test_sword() -> void:
 	await _ticks(17)
 	_check(_player.combat_color == RED and _player.pigment_amount(RED) == 96.0 and enemy.health == 4.0,
 		"Sword uses the post-switch color and four pigment when its swing actually releases")
+	# The target stays still until impact, then physics advances its knockback.
+	enemy.set_physics_process(true)
+	await _ticks(8)
 	_check(enemy.position.x > 622.0 and enemy.position.x <= 636.1,
 		"Sword knockback moves the enemy without pushing it through a wall")
 	enemy.queue_free()
-	await _ticks(43)
+	await _ticks(35)
 
 
 func _test_shotgun() -> void:

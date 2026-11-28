@@ -46,6 +46,7 @@ var _pigment_bars: Dictionary[ShooterColor.Hue, ProgressBar]
 
 
 func _ready() -> void:
+	get_window().content_scale_size = Vector2i(1024, 720)
 	_spawn_shape.radius = ShooterArena.BODY_RADIUS + 4.0
 	_player.tuning = _tuning
 	_player.arena = _arena

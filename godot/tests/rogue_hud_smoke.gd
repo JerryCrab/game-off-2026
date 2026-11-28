@@ -1,0 +1,156 @@
+extends SceneTree
+
+const AUTOMATIC := preload("res://resources/weapons/automatic.tres")
+const SHOTGUN := preload("res://resources/weapons/shotgun.tres")
+const SWORD := preload("res://resources/weapons/sword.tres")
+const ROOMS := preload("res://scripts/rogue_rooms.gd")
+
+var _round: Node2D
+var _player: ShooterPlayer
+var _hud: ShooterRogueHUD
+var _count := 0
+var _failed := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	create_timer(30).timeout.connect(func() -> void: quit(1))
+	change_scene_to_file("res://scenes/rogue_demo.tscn")
+	await scene_changed
+	_bind()
+	await _inspect_hud()
+	await _inspect_input()
+	await _inspect_route()
+	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
+	quit(1 if _failed != 0 else 0)
+
+
+func _bind() -> void:
+	_round = current_scene as Node2D
+	_player = _round.get_node("BattleViewport/World/Player")
+	_hud = _round.get_node("HUD/RogueHUD")
+
+
+func _inspect_hud() -> void:
+	var viewport := _round.get_node("BattleViewport") as SubViewport
+	var field: Rect2 = _round.call("playfield_canvas_rect")
+	_check(viewport.size == Vector2i(1024, 720) and viewport.world_2d != root.world_2d
+		and field.size == Vector2(936, 624), "Battle viewport isolates the unchanged logical playfield")
+	_check(_round.call("battle_pointer_position", field.position) == RogueArena.ROOM.position
+		and _round.call("battle_pointer_position", field.end) == RogueArena.ROOM.end, "Both board corners map into world coordinates")
+	var stats := _hud.get_node("WeaponStats") as Label
+	_check(stats.text.contains("小刀"), "Initial weapon appears in HUD")
+	_player.weapon = SWORD
+	await process_frame
+	await process_frame
+	_check(stats.text.contains("剑") and stats.text.contains("攻击前摇  0.24"), "Sword shows configured windup")
+	_player.weapon = SHOTGUN
+	await process_frame
+	await process_frame
+	_check(stats.text.contains("6 / 颗 · 6 颗"), "Shotgun shows damage per pellet and count")
+	_player.weapon = AUTOMATIC
+	_player._weakness_left = 1.8
+	_player._splash_left = 1.25
+	await process_frame
+	await process_frame
+	var statuses := _hud.get_node("CombatStatuses") as Label
+	_check(stats.text.contains("攻击时移速  221") and stats.text.contains("攻击力  3")
+		and statuses.text.contains("虚弱") and statuses.text.contains("溅色锁色"), "Live stats show active damage penalty and automatic fire movement limit")
+	_player._weakness_left = 0.0
+	_player._splash_left = 0.0
+	await process_frame
+	await process_frame
+	_check(stats.text.contains("攻击力  4") and statuses.text.is_empty(), "Expired effects clear and restore normal output")
+	_check(not _hud.get_node("BossStatus").visible, "Ordinary rooms keep boss row empty")
+	_hud.set_boss("测试目标", 35.0, 70.0, "阶段 2")
+	_check(_hud.get_node("BossStatus").text.contains("35 / 70") and _hud.get_node("BossStatus").visible,
+		"Independent boss row accepts name, health and phase")
+	_hud.set_boss("", 0.0, 0.0, "")
+
+
+func _inspect_input() -> void:
+	var fired: Array[Vector2] = []
+	_player.weapon_projectile_requested.connect(
+		func(_position: Vector2, direction: Vector2, _damage: float, _hue: int, _speed: float, _reach: float) -> void:
+			fired.append(direction))
+	var field: Rect2 = _round.call("playfield_canvas_rect")
+	var in_board := _player.global_position + Vector2(282 + 120, 112)
+	_press(Vector2(250, 425), true)
+	Input.action_press("shoot")
+	await _ticks(8)
+	_motion(in_board)
+	await _ticks(8)
+	_check(fired.is_empty(), "Left panel press and hold into the board does not fire")
+	_press(in_board, false)
+	Input.action_release("shoot")
+	await _ticks(2)
+	_press(in_board, true)
+	Input.action_press("shoot")
+	await _ticks(8)
+	_check(not fired.is_empty() and fired[0].is_equal_approx(Vector2.RIGHT), "A genuine board press aims from mapped world position")
+	var shot_count := fired.size()
+	_motion(field.end + Vector2(2, -250))
+	await _ticks(12)
+	_motion(in_board)
+	await _ticks(12)
+	_check(fired.size() == shot_count, "Leaving the board cancels automatic fire for the rest of the hold")
+	_press(in_board, false)
+	Input.action_release("shoot")
+	paused = true
+	_round.call("_open_menu")
+	_press(in_board, true)
+	Input.action_press("shoot")
+	_round.call("_close_menu")
+	await _ticks(10)
+	_check(fired.size() == shot_count, "Paused menu clicks never leak into gameplay on continue")
+	_press(in_board, false)
+	Input.action_release("shoot")
+	await _ticks(2)
+
+
+func _inspect_route() -> void:
+	_check(_hud.room_label.text.contains("1/4 波") and not _hud._route_branch,
+		"Initially spawned tutorial wave 0 appears as the first real wave")
+	_round.call("_choose_room", ROOMS.index_of("2B"))
+	await scene_changed
+	_bind()
+	_check(_hud.room_label.text.contains("待开战") and _hud._route[_hud._route_step]["id"] == "2B",
+		"Room jump updates the selected route and waits for its first actual spawn")
+	_round.call("_choose_room", ROOMS.index_of("S"))
+	await scene_changed
+	_bind()
+	_check(_hud._route_branch and _hud.room_label.text.begins_with("S"), "Vault highlights the active route branch")
+	_round.call("_leave_room", false)
+	await scene_changed
+	_bind()
+	_check(not _hud._route_branch and _hud._route_step == 4 and _hud._branch_completed,
+		"Vault exit restores main-route highlight and records the completed branch")
+
+
+func _press(at: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = at
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	root.push_input(event, true)
+
+
+func _motion(at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	root.push_input(event, true)
+
+
+func _ticks(count: int) -> void:
+	for tick in range(count):
+		await physics_frame
+
+
+func _check(passed: bool, description: String) -> void:
+	_count += 1
+	if not passed:
+		_failed += 1
+		push_error("FAILED: " + description)

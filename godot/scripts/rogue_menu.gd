@@ -7,6 +7,7 @@ signal hint_toggled(enabled: bool)
 signal god_toggled(enabled: bool)
 signal skip_requested
 signal settings_requested
+signal display_requested
 signal carry_toggled(enabled: bool)
 signal new_run_requested
 
@@ -101,6 +102,23 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 10)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	content.add_child(row)
+	var help := AcceptDialog.new()
+	help.title = "操作说明"
+	help.dialog_text = "WASD 移动\n鼠标瞄准，左键攻击\nE 换装\n左 Shift 换色\nEsc 暂停或返回\n阵亡后按 R 回到存档点"
+	help.min_size = Vector2i(360, 220)
+	add_child(help)
+	var controls := Button.new()
+	controls.name = "ControlsHelp"
+	controls.text = "操作说明"
+	controls.custom_minimum_size = Vector2(100, 38)
+	controls.pressed.connect(func() -> void: help.popup_centered())
+	row.add_child(controls)
+	var display := Button.new()
+	display.name = "DisplaySettings"
+	display.text = "显示设置"
+	display.custom_minimum_size = Vector2(100, 38)
+	display.pressed.connect(display_requested.emit)
+	row.add_child(display)
 	var settings := Button.new()
 	settings.text = "参数设置"
 	settings.tooltip_text = "玩家、武器、敌人、房间规则等全部参数，可导入导出配置"

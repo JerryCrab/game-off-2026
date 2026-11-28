@@ -37,6 +37,8 @@ var _swing_origin: Vector2
 var _swing_reach := 0.0
 var _swing_half_angle := 0.0
 var _aim_position: Vector2
+var external_pointer := false
+var _board_shoot := false
 var _wait_for_shoot_release := false
 var _wait_for_melee_release := false
 var _pigment: Array[float] = [0.0, 0.0, 0.0]
@@ -66,12 +68,23 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
+	if not external_pointer and event is InputEventMouseMotion:
 		_aim_position = get_canvas_transform().affine_inverse() * event.position
 
 
+func set_board_pointer(position: Vector2, inside: bool, event: InputEventMouse) -> void:
+	if inside:
+		_aim_position = position
+	else:
+		_board_shoot = false
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_board_shoot = inside and event.pressed and not event.canceled
+
+
 func resume_input() -> void:
-	_aim_position = get_global_mouse_position()
+	if not external_pointer:
+		_aim_position = get_global_mouse_position()
+	_board_shoot = false
 	_wait_for_shoot_release = Input.is_action_pressed("shoot")
 	_wait_for_melee_release = Input.is_action_pressed("melee")
 
@@ -101,12 +114,11 @@ func _physics_process(delta: float) -> void:
 			tick_feedback(delta)
 			return
 		_update_color_switch()
-	var shooting := Input.is_action_pressed("shoot")
-	_wait_for_shoot_release = _wait_for_shoot_release and shooting
+	var shoot_held := Input.is_action_pressed("shoot")
+	var shooting := shoot_held and (not external_pointer or _board_shoot)
+	_wait_for_shoot_release = _wait_for_shoot_release and shoot_held
 	_wait_for_melee_release = _wait_for_melee_release and Input.is_action_pressed("melee")
-	var speed := move_speed
-	if pigment_experiment and shooting and not _wait_for_shoot_release:
-		speed *= experiment_settings.weapon_stats[weapon.kind].firing_move_scale
+	var speed := movement_speed_limit(shooting and not _wait_for_shoot_release)
 	var wanted := Input.get_vector("move_left", "move_right", "move_up", "move_down") * speed
 	velocity = _inertial_velocity(wanted, delta)
 	move_and_slide()
@@ -210,7 +222,7 @@ func _update_weapon_attack(delta: float, shooting: bool) -> void:
 			_fire_weapon(_winding_weapon)
 		return
 	if shooting and (automatic or Input.is_action_just_pressed("shoot")) and is_zero_approx(_attack_cooldown):
-		_winding_weapon = experiment_settings.weapon_stats[weapon.kind]
+		_winding_weapon = configured_weapon()
 		_attack_cooldown = _winding_weapon.interval
 		_weapon_windup = _winding_weapon.windup
 		if _weapon_windup == 0.0:
@@ -221,11 +233,9 @@ func _update_weapon_attack(delta: float, shooting: bool) -> void:
 
 func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 	if attack_weapon == null:
-		attack_weapon = experiment_settings.weapon_stats[weapon.kind]
-	var damage := float(attack_weapon.damage)
+		attack_weapon = configured_weapon()
+	var damage := weapon_output(attack_weapon)
 	var attack_color := combat_color
-	if _weakness_left > 0.0:
-		damage *= experiment_settings.weakness_dealt
 	if attack_color in ShooterColor.PIGMENTS:
 		_set_pigment(attack_color, pigment_amount(attack_color) - attack_weapon.pigment_cost)
 	if attack_weapon.projectile_count == 0:
@@ -246,6 +256,22 @@ func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 				attack_weapon.projectile_speed, attack_weapon.reach)
 	if attack_weapon.player_displacement != 0.0:
 		move_and_collide(facing * attack_weapon.player_displacement)
+
+
+func configured_weapon() -> ShooterWeapon:
+	return experiment_settings.weapon_stats[weapon.kind] if experiment_settings != null else weapon
+
+
+func movement_speed_limit(attacking: bool) -> float:
+	return move_speed * configured_weapon().firing_move_scale if pigment_experiment and attacking else move_speed
+
+
+func weapon_output(attack_weapon: ShooterWeapon) -> float:
+	return attack_weapon.damage * experiment_settings.weakness_dealt if _weakness_left > 0.0 else float(attack_weapon.damage)
+
+
+func timed_combat_statuses() -> Dictionary[String, float]:
+	return {"破韧硬直": _stagger_left, "虚弱": _weakness_left, "溅色锁色": _splash_left, "受击位移": _push_left}
 
 
 func _swing(

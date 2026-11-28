@@ -101,10 +101,12 @@ static func _edge(
 		var tip := middle
 		var back := middle + width
 		if sharp:
-			# 斜边从前尖往后走，向前收后锚点，把凸尖投影推到锚点后方。
-			back = middle + 0.025
-			tip += 0.105 * maxf(0.0, wave)
-			wave *= 1.0 if wave >= 0.0 else 0.58
+			# 沿斜边向尾部延展。前一根尖刺保留间距，后一根可以掠过底角。
+			if group == 0:
+				back = middle + 0.025
+			var sweep := 0.18 if group == 0 else 0.66
+			tip = minf(middle + sweep * maxf(0.0, wave), 1.22)
+			wave *= 0.52 if wave >= 0.0 else 0.58
 		points.append(start.lerp(finish, middle - width))
 		points.append(start.lerp(finish, tip) + normal * tangent.length() * 0.10 * wave)
 		points.append(start.lerp(finish, back))

@@ -67,6 +67,12 @@ func _draw() -> void:
 	draw_line(start, end, fill, radius * 2.0, true)
 	draw_circle(start, radius, fill, true, -1.0, true)
 	draw_circle(end, radius, fill, true, -1.0, true)
+	if not blocks_player:
+		var beam := end - start
+		if not beam.is_zero_approx():
+			ShooterVfx.centered(self, ShooterVfx.LASER, (start + end) * 0.5,
+				Vector2(beam.length(), radius * 3.0), Color(tint.lightened(0.25), 0.35 if pending else 0.84),
+				beam.angle())
 	if pending:
 		draw_dashed_line(start, end, tint.lightened(0.45), 2.0, 12.0, true, true)
 	else:

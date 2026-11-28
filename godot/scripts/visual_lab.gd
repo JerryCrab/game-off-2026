@@ -319,7 +319,9 @@ func _build_attacks() -> void:
 	for index in 2:
 		var fighter := _player(swing, Vector2(52 + index * 151, 82), [RED, BLUE][index])
 		var weapon := WEAPONS[index]
-		fighter._swing(0.0, fighter.combat_color, weapon.reach * 0.53, deg_to_rad(weapon.sweep_degrees) * 0.5)
+		fighter._swing(0.0, fighter.combat_color, weapon.reach * 0.53,
+			deg_to_rad(weapon.sweep_degrees) * 0.5, weapon)
+		fighter._swing_left = fighter.SWING_TIME * 0.85
 	var stream := _card("手枪 / 自动枪 / 散弹 · 弹迹")
 	for row in 3:
 		var center := Vector2(35, 30 + row * 40)
@@ -489,9 +491,9 @@ func _build_status() -> void:
 	broken.player_state.stagger_left = 0.3
 	var splash := _player(_card("玩家 · 溅色锁色"), Vector2(155, 88), GREEN)
 	splash.player_state.splash_left = 1.2
-	var switch := _player(_card("玩家 · 换色冷却与颜料弧"), Vector2(155, 76), BLUE)
-	switch._last_switch_interval = 0.5
-	switch.player_state.switch_cooldown = 0.32
+	var switch := _player(_card("玩家 · 换色扩散与冷却"), Vector2(155, 76), WHITE)
+	switch._switch_to(BLUE, true)
+	switch._color_flash_left = switch.COLOR_FLASH_TIME * 0.65
 	var trail := _player(_card("玩家 · 拖尾与吸收光环"), Vector2(190, 76), RED)
 	trail.absorb_flash(GREEN)
 	trail._absorb_left = 0.18

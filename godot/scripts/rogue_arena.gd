@@ -22,6 +22,7 @@ var branch_revealed := false
 var exit_open := false
 var spawn_marks: Array[Vector2] = []
 var spawn_mark_colors: Array[Color] = []
+var _spawn_glow_phase := 0.0
 
 
 static func tile_to_px(x: float, y: float) -> Vector2:
@@ -40,6 +41,7 @@ static func ray_to_room_edge(origin: Vector2, direction: Vector2) -> Vector2:
 func _ready() -> void:
 	_route_probe.radius = BODY_RADIUS - 0.1
 	show_color_zones = false
+	set_process(false)
 
 
 func build_room(cover: Array, labels: Array, branch: bool, hidden := false) -> void:
@@ -72,6 +74,13 @@ func play_area() -> Rect2:
 func set_spawn_marks(points: Array[Vector2], colors: Array[Color]) -> void:
 	spawn_marks = points
 	spawn_mark_colors = colors
+	_spawn_glow_phase = 0.0
+	set_process(not points.is_empty())
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	_spawn_glow_phase = fposmod(_spawn_glow_phase + delta * TAU * 2.0, TAU)
 	queue_redraw()
 
 
@@ -110,7 +119,9 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, Color("#9fb4bd"))
 	for index in range(spawn_marks.size()):
 		var tint := spawn_mark_colors[index]
-		draw_circle(spawn_marks[index], 18.0, Color(tint, 0.22), true, -1.0, true)
+		var pulse := 0.52 + 0.22 * cos(_spawn_glow_phase)
+		ShooterVfx.centered(self, ShooterVfx.SPAWN_GLOW, spawn_marks[index], Vector2(46, 46), Color(tint, pulse))
+		draw_circle(spawn_marks[index], 18.0, Color(tint, 0.16), true, -1.0, true)
 		draw_circle(spawn_marks[index], 18.0, tint, false, 2.0, true)
 	for box in room_boxes:
 		draw_rect(box, Color("#3c515b"))

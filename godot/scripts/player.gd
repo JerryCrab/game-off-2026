@@ -11,6 +11,7 @@ const DEFAULT_WEAPON: ShooterWeapon = preload("res://resources/weapons/knife.tre
 const SWING_TIME := 0.15
 const MELEE_HALF_ANGLE := PI * 0.30
 const GUARD_BREAK_RING_TIME := 0.55
+const COLOR_FLASH_TIME := 0.30
 const WEAKNESS_TINT := Color("#d9befa")
 const TRAIL_SPACING := 7.0
 const BODY_PUSH_SCALE := 2.5
@@ -40,6 +41,7 @@ var _swing_color := ShooterColor.Hue.WHITE
 var _swing_origin: Vector2
 var _swing_reach := 0.0
 var _swing_half_angle := 0.0
+var _swing_heavy := false
 var _aim_position: Vector2
 var external_pointer := false
 var color_wheel_parent: Node
@@ -47,6 +49,8 @@ var _board_shoot := false
 var _wait_for_shoot_release := false
 var _wait_for_melee_release := false
 var _last_switch_interval: float
+var _color_flash_left := 0.0
+var _color_flash_hue := ShooterColor.Hue.WHITE
 var _knockback_velocity := Vector2.ZERO
 var _break_ring_left := 0.0
 var _break_origin := Vector2.ZERO
@@ -175,6 +179,8 @@ func _switch_to(hue: ShooterColor.Hue, force: bool) -> void:
 	if hue == ShooterColor.Hue.BLACK or (hue in ShooterColor.PIGMENTS and pigment_amount(hue) <= 0.0):
 		return
 	combat_color = hue
+	_color_flash_hue = hue
+	_color_flash_left = COLOR_FLASH_TIME
 	_last_switch_interval = experiment_settings.switch_interval
 	player_state.switch_cooldown = _last_switch_interval
 
@@ -208,6 +214,7 @@ func _physics_process(delta: float) -> void:
 		if is_zero_approx(player_state.weakness_left):
 			player_state.weakness_left = 0.0
 		_break_ring_left = maxf(0.0, _break_ring_left - delta)
+		_color_flash_left = maxf(0.0, _color_flash_left - delta)
 		player_state.switch_cooldown = maxf(0.0, player_state.switch_cooldown - delta)
 		if player_state.splash_left > 0.0:
 			player_state.splash_left = maxf(0.0, player_state.splash_left - delta)
@@ -405,6 +412,7 @@ func _swing(
 	_swing_origin = global_position
 	_swing_reach = reach
 	_swing_half_angle = half_angle
+	_swing_heavy = melee_weapon != null and melee_weapon.kind == ShooterWeapon.Kind.SWORD
 	var dealt := 0.0
 	for node in get_tree().get_nodes_in_group(&"shooter_enemies"):
 		var enemy := node as ShooterFighter
@@ -572,10 +580,14 @@ func _draw() -> void:
 		var remaining := _break_ring_left / GUARD_BREAK_RING_TIME
 		var radius := lerpf(92.0, BODY_RADIUS + 5.0, remaining)
 		var origin := to_local(_break_origin)
-		draw_circle(origin, radius, Color(ShooterColor.PALETTE[_break_color], remaining),
-			false, 5.0, true)
-		draw_circle(origin, radius + 4.0, Color(1.0, 0.96, 0.85, remaining),
-			false, 2.0, true)
+		var shade := ShooterColor.PALETTE[_break_color]
+		draw_circle(origin, radius, Color(shade, remaining * 0.72), false, 1.7, true)
+		ShooterVfx.ring(self, origin, radius, Color(shade.lightened(0.15), remaining))
+		ShooterVfx.ring(self, origin, radius * 0.82, Color(shade.lightened(0.35), remaining * 0.48))
+	if _color_flash_left > 0.0:
+		var fade := _color_flash_left / COLOR_FLASH_TIME
+		ShooterVfx.ring(self, Vector2.ZERO, lerpf(58.0, BODY_RADIUS + 12.0, fade),
+			Color(ShooterColor.PALETTE[_color_flash_hue], fade * 0.82))
 	if pigment_experiment and not is_zero_approx(player_state.switch_cooldown):
 		var radius := BODY_RADIUS + 17.0
 		var start_angle := -PI / 2.0
@@ -592,9 +604,12 @@ func _draw() -> void:
 		for step in range(25):
 			var arc_angle := angle + lerpf(-_swing_half_angle, _swing_half_angle, step / 24.0)
 			arc.append(origin + Vector2.from_angle(arc_angle) * _swing_reach)
-		draw_colored_polygon(arc, Color(swing_tint, 0.20 * _swing_left / SWING_TIME))
-		draw_arc(origin, _swing_reach, angle - _swing_half_angle,
-			angle + _swing_half_angle, 24, swing_tint, 2.0, true)
+		var fade := _swing_left / SWING_TIME
+		draw_colored_polygon(arc, Color(swing_tint, 0.09 * fade))
+		draw_arc(origin, _swing_reach, angle - _swing_half_angle, angle + _swing_half_angle,
+			24, Color(swing_tint, 0.37 * fade), 1.2, true)
+		ShooterVfx.slash(self, origin, angle, _swing_reach, _swing_half_angle, _swing_heavy,
+			Color(swing_tint, fade))
 	var tint := ShooterColor.PALETTE[combat_color]
 	if _weapon_windup > 0.0:
 		var half_angle := deg_to_rad(_winding_weapon.sweep_degrees) * 0.5

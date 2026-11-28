@@ -111,14 +111,23 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, core_radius, Color(tint, 0.20 if pending else 0.63), true, -1.0, true)
 		draw_circle(Vector2.ZERO, core_radius, tint.lightened(0.32), false, 2.0, true)
 		if not pending:
-			for index in range(3):
-				var phase := _remaining * 3.0 + TAU * index / 3.0
-				draw_arc(Vector2.ZERO, (radius + core_radius) * 0.5, phase, phase + 1.1, 16, tint, 2.0, true)
+			var size := Vector2.ONE * radius * 1.88
+			ShooterVfx.centered(self, ShooterVfx.SWIRL, Vector2.ZERO, size,
+				Color(tint.lightened(0.22), 0.72), -_remaining * 3.0)
 	elif pending:
 		var progress := 1.0 - _warning_left / warning
 		var ball := to_local(projectile_origin).lerp(Vector2.ZERO, progress) - Vector2(0, sin(progress * PI) * 62.0)
-		draw_circle(ball, 7.0, tint, true, -1.0, true)
-		draw_circle(ball, 3.0, tint.lightened(0.57), true, -1.0, true)
+		var frame := posmod(floori((warning - _warning_left) * 24.0), 30)
+		var texture := ShooterVfx.FIREBALL if hue == ShooterColor.Hue.RED else ShooterVfx.FIREBALL_NEUTRAL
+		ShooterVfx.sheet_frame(self, texture, Vector2i(6, 5), frame, ball, Vector2(23, 26),
+			tint.lightened(0.25))
+		draw_circle(ball, 2.5, tint.lightened(0.58), true, -1.0, true)
+	else:
+		var frame := posmod(floori((lifetime - _remaining) * 23.0), 30)
+		var size := Vector2.ONE * radius * 1.94
+		var texture := ShooterVfx.FIRE_RING if hue == ShooterColor.Hue.RED else ShooterVfx.FIRE_RING_NEUTRAL
+		ShooterVfx.sheet_frame(self, texture, Vector2i(6, 5), frame, Vector2.ZERO, size,
+			Color(tint.lightened(0.16), 0.88))
 
 
 func _draw_water(tint: Color, pending: bool) -> void:

@@ -84,16 +84,18 @@ func _draw() -> void:
 	for trace: DashTrace in _traces:
 		var age := trace.age / TRAIL_LIFETIME
 		var center := trace.center - trace.direction * (3.0 + 13.0 * age)
-		var back_angle := trace.direction.angle() + PI
-		var tint := Color(Color("#ffc58e"), 0.82 * (1.0 - age))
-		draw_arc(center, 11.0 + 8.0 * age, back_angle - 0.83, back_angle + 0.83, 12, tint,
-			2.5 - 1.3 * age, true)
+		var tint := Color(Color("#ffc58e"), 0.86 * (1.0 - age))
+		var side := trace.direction.orthogonal() * (7.0 + 7.0 * age)
+		for sign_value: float in [-1.0, 1.0]:
+			var angle := trace.direction.angle() + PI * 0.5 - sign_value * 0.24
+			ShooterVfx.centered(self, ShooterVfx.DASH_TRACE, center + side * sign_value,
+				Vector2(18, 31 + age * 15.0), tint, angle)
 	for burst: ColorBurst in _bursts:
 		var age := burst.age / BURST_LIFETIME
 		var expansion := 1.0 - (1.0 - age) * (1.0 - age)
 		var radius := 17.0 + 47.0 * expansion
 		var tint := Color(burst.tint, 0.95 * (1.0 - age))
-		draw_circle(burst.center, radius, tint, false, 3.2 - 1.4 * age, true)
+		ShooterVfx.ring(self, burst.center, radius, tint)
 		for index in range(8):
 			var direction := Vector2.from_angle(TAU * float(index) / 8.0 + PI * 0.125)
 			draw_line(burst.center + direction * (radius + 3.0),

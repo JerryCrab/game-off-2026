@@ -358,6 +358,9 @@ func _draw_skill() -> void:
 				draw_arc(Vector2.ZERO, 22.0, -PI * 0.5,
 					-PI * 0.5 + TAU * charge_remaining_ratio(), 32, Color("#ffe3ac"), 3.0, true)
 		ShooterEnemyBehavior.State.RECOLOR_CHARGE:
+			var frame := clampi(floori((1.0 - charge_remaining_ratio()) * 10.0), 0, 9)
+			ShooterVfx.sheet_frame(self, ShooterVfx.CHARGE, Vector2i(7, 6), frame,
+				Vector2.ZERO, Vector2(63, 72), Color(0.9, 0.96, 1.0, 0.75))
 			for index in range(3):
 				var start := TAU * index / 3.0
 				draw_arc(Vector2.ZERO, 24.0, start, start + TAU / 3.0 - 0.15, 16,

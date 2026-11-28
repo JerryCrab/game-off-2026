@@ -21,7 +21,7 @@ const HUES := {
 }
 const SHIFT_HINT_RANGE := 420.0
 const BATTLE_SIZE := Vector2i(1024, 720)
-const BATTLE_OFFSET := Vector2(282, 112)
+const BATTLE_OFFSET := ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position
 
 static var room_index := 0
 static var shift_hint_enabled := true
@@ -74,7 +74,7 @@ var _leaving := false
 
 
 func _ready() -> void:
-	get_window().content_scale_size = ShooterRogueDisplayMenu.DESIGN_SIZE
+	get_window().content_scale_size = ShooterRogueHUD.DESIGN_SIZE
 	_build_battle_viewport()
 	_player.external_pointer = true
 	get_window().size_changed.connect(_on_viewport_resize)

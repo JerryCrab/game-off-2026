@@ -1,4 +1,4 @@
-# 交接说明（2026-11-28，v0.5.8）
+# 交接说明（2026-11-28，v0.5.9）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -43,7 +43,7 @@ GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是�
 - 所有可调参数都在游戏内 Esc →「参数设置」。新增参数要做到：①设置菜单里有控件；②控件 `register` 进配置文件；③更新根目录的 `rogue-config.json`（团队共享的默认配置）。
 - 导入旧配置时，缺少的新参数会用当前值补上并提示缺了几项，所以加参数不会让队友的旧文件失效。
 - 策划自己调过的一份配置在 `godot/test.json`（颜料上限 30、剑和散弹击退 150、冲刺开启等），调手感时可以导入它对比。
-- 显示偏好保存在 `user://rogue-display.cfg`。肉鸽场景的 `BattleViewport/World` 在 1024×720 的独立视口中计算战斗，外层画布为 1344×840。测试肉鸽瞄准时，鼠标先经过外层等比缩放，再由 `rogue_round.gd` 的 `battle_pointer_position()` 映射到战斗坐标。
+- 显示偏好保存在 `user://rogue-display.cfg`。肉鸽场景的 `BattleViewport/World` 在 1024×720 的独立视口中计算战斗，实际 936×624 地图在 1408×840 画布正中。`ShooterRogueHUD` 提供统一画布和地图位置，`rogue_round.gd` 的 `battle_pointer_position()` 按同一偏移映射瞄准坐标。
 
 ## 版本与日志约定
 

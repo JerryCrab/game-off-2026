@@ -3,7 +3,7 @@ extends ColorRect
 
 signal back_requested
 
-const DESIGN_SIZE := Vector2i(1344, 840)
+const DESIGN_SIZE := ShooterRogueHUD.DESIGN_SIZE
 const PREFERENCES := "user://rogue-display.cfg"
 
 static var _remembered_size := Vector2i.ZERO

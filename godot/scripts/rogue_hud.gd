@@ -7,9 +7,14 @@ const GOLD := Color("#f2c14e")
 const TEXT := Color("#d8e8eb")
 const DIM := Color("#839da3")
 const HEALTH := Color("#41d6bf")
-const PANEL_BOUNDS := Rect2(28, 184, 264, 624)
-const ROUTE_BOUNDS := Rect2(326, 20, 936, 72)
-const BOSS_BOUNDS := Rect2(326, 132, 936, 37)
+const DESIGN_SIZE := Vector2i(1408, 840)
+const BOARD_POSITION := (Vector2(DESIGN_SIZE) - RogueArena.ROOM.size) * 0.5
+const PANEL_BOUNDS := Rect2(20, BOARD_POSITION.y, BOARD_POSITION.x - 40, RogueArena.ROOM.size.y)
+const PANEL_PADDING := 14.0
+const PANEL_CONTENT_WIDTH := PANEL_BOUNDS.size.x - 2.0 * PANEL_PADDING
+const ROUTE_BOUNDS := Rect2(BOARD_POSITION.x, 4, RogueArena.ROOM.size.x, 51)
+const ROOM_TITLE_BOUNDS := Rect2(BOARD_POSITION.x, 55, RogueArena.ROOM.size.x, 23)
+const BOSS_BOUNDS := Rect2(BOARD_POSITION.x, 80, RogueArena.ROOM.size.x, 22)
 
 var room_label: Label
 var _health: Label
@@ -30,20 +35,26 @@ var _displayed_color := -1
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label("玩家状态", Vector2(46, 204), Vector2(226, 25), 20, TEXT)
-	_health = _label("", Vector2(46, 242), Vector2(226, 22), 16, HEALTH, "PlayerHealth")
-	_color = _label("", Vector2(46, 291), Vector2(226, 24), 18, TEXT, "PlayerColor")
+	_panel_label("玩家状态", 20, 25, 19, TEXT)
+	_health = _panel_label("", 56, 22, 16, HEALTH, "PlayerHealth")
+	_color = _panel_label("", 104, 24, 17, TEXT, "PlayerColor")
 	for index in range(3):
 		var hue := ShooterColor.PIGMENTS[index]
-		_pigment_labels.append(_label("", Vector2(46, 328 + index * 44), Vector2(226, 20), 16,
+		_pigment_labels.append(_panel_label("", 141 + index * 43, 20, 15,
 			ShooterColor.PALETTE[hue], "PlayerPigment%d" % index))
-	_stats = _label("", Vector2(46, 472), Vector2(226, 133), 16, TEXT, "WeaponStats")
-	_statuses = _label("", Vector2(46, 616), Vector2(226, 96), 15, GOLD, "CombatStatuses")
-	_label("强化与遗物", Vector2(46, 722), Vector2(226, 23), 15, DIM)
-	room_label = _label("", Vector2(326, 98), Vector2(936, 26), 22, TEXT, "RoomStatus")
+	_stats = _panel_label("", 284, 138, 15, TEXT, "WeaponStats")
+	_statuses = _panel_label("", 430, 96, 15, GOLD, "CombatStatuses")
+	_panel_label("强化与遗物", 541, 23, 15, DIM)
+	room_label = _label("", ROOM_TITLE_BOUNDS.position, ROOM_TITLE_BOUNDS.size, 19, TEXT, "RoomStatus")
 	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss_label = _label("", BOSS_BOUNDS.position + Vector2(12, 2), Vector2(912, 22), 15, TEXT, "BossStatus")
+	_boss_label = _label("", BOSS_BOUNDS.position + Vector2(9, 1),
+		Vector2(BOSS_BOUNDS.size.x - 18, 20), 14, TEXT, "BossStatus")
 	_boss_label.hide()
+
+
+func _panel_label(value: String, top: float, height: float, font_size: int, tint: Color, id := "") -> Label:
+	return _label(value, PANEL_BOUNDS.position + Vector2(PANEL_PADDING, top),
+		Vector2(PANEL_CONTENT_WIDTH, height), font_size, tint, id)
 
 
 func _label(value: String, at: Vector2, extent: Vector2, font_size: int, tint: Color, id := "") -> Label:
@@ -122,17 +133,21 @@ static func _number(value: float) -> String:
 func _draw() -> void:
 	draw_rect(PANEL_BOUNDS, PANEL)
 	draw_rect(PANEL_BOUNDS, BORDER, false, 1.0)
-	_bar(Rect2(46, 272, 228, 9), _health_ratio, HEALTH)
+	var content_left := PANEL_BOUNDS.position.x + PANEL_PADDING
+	var panel_top := PANEL_BOUNDS.position.y
+	_bar(Rect2(content_left, panel_top + 84, PANEL_CONTENT_WIDTH, 8), _health_ratio, HEALTH)
 	for index in range(3):
-		_bar(Rect2(46, 354 + index * 44, 228, 6), _ratios[index], ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]])
+		_bar(Rect2(content_left, panel_top + 165 + index * 43, PANEL_CONTENT_WIDTH, 6),
+			_ratios[index], ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]])
 	for index in range(5):
-		var slot := Rect2(46 + index * 46, 754, 37, 35)
+		var slot := Rect2(content_left + index * 34, panel_top + 570, 29, 29)
 		draw_rect(slot, Color("#101c22"))
 		draw_rect(slot, BORDER, false, 1.0)
 	_draw_route()
 	if _boss_progress >= 0.0:
 		draw_rect(BOSS_BOUNDS, PANEL)
-		_bar(Rect2(BOSS_BOUNDS.position + Vector2(12, 27), Vector2(912, 5)), _boss_progress, Color("#ee777b"))
+		_bar(Rect2(BOSS_BOUNDS.position + Vector2(9, 17), Vector2(BOSS_BOUNDS.size.x - 18, 3)),
+			_boss_progress, Color("#ee777b"))
 
 
 func _bar(bounds: Rect2, ratio: float, tint: Color) -> void:
@@ -146,7 +161,7 @@ func _draw_route() -> void:
 	if _route.is_empty():
 		return
 	var spacing := minf(124.0, (ROUTE_BOUNDS.size.x - 110.0) / _route.size())
-	var first := ROUTE_BOUNDS.get_center() - Vector2(spacing * _route.size() * 0.5, 13)
+	var first := ROUTE_BOUNDS.get_center() - Vector2(spacing * _route.size() * 0.5, 9)
 	for index in range(_route.size()):
 		var at := first + Vector2(index * spacing, 0)
 		var entry := _route[index]
@@ -154,12 +169,12 @@ func _draw_route() -> void:
 		var passed := index < _route_step or (index == _route_step and _route_branch)
 		draw_line(at, at + Vector2(spacing, 0), HEALTH.darkened(0.45) if passed else BORDER, 2.0, true)
 		if entry.get("branch", false):
-			var branch_at := at + Vector2(spacing * 0.42, 35.0)
+			var branch_at := at + Vector2(spacing * 0.42, 24.0)
 			var branch_tint := GOLD if _route_branch else (HEALTH.darkened(0.45) if _branch_completed else BORDER)
 			draw_line(at, branch_at, branch_tint, 2.0, true)
-			_route_node(branch_at, str(entry.get("branch_id", "S")), 12.0, _route_branch, _branch_completed, "treasury")
-		_route_node(at, str(entry["id"]), 19.0, current, passed, str(entry.get("type", "combat")))
-	_route_node(first + Vector2(spacing * _route.size(), 0), "终", 19.0, false, false, "combat")
+			_route_node(branch_at, str(entry.get("branch_id", "S")), 10.0, _route_branch, _branch_completed, "treasury")
+		_route_node(at, str(entry["id"]), 14.0, current, passed, str(entry.get("type", "combat")))
+	_route_node(first + Vector2(spacing * _route.size(), 0), "终", 14.0, false, false, "combat")
 
 
 func _route_node(at: Vector2, caption: String, radius: float, current: bool, passed: bool, kind: String) -> void:
@@ -172,4 +187,4 @@ func _route_node(at: Vector2, caption: String, radius: float, current: bool, pas
 	draw_circle(at, radius, fill, true, -1.0, true)
 	draw_circle(at, radius, tint, false, 3.0 if current else 1.4, true)
 	draw_string(ThemeDB.fallback_font, at + Vector2(-radius, 5), caption,
-		HORIZONTAL_ALIGNMENT_CENTER, 2.0 * radius, 15, tint)
+		HORIZONTAL_ALIGNMENT_CENTER, 2.0 * radius, 13, tint)

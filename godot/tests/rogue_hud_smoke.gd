@@ -39,6 +39,12 @@ func _inspect_hud() -> void:
 	var field: Rect2 = _round.call("playfield_canvas_rect")
 	_check(viewport.size == Vector2i(1024, 720) and viewport.world_2d != root.world_2d
 		and field.size == Vector2(936, 624), "Battle viewport isolates the unchanged logical playfield")
+	_check(field.get_center() == Vector2(root.content_scale_size) * 0.5, "The actual battle map is centered on both axes")
+	_check(ShooterRogueHUD.PANEL_BOUNDS.end.x < field.position.x
+		and ShooterRogueHUD.PANEL_BOUNDS.size.x < 220.0, "The left panel fits beside the centered map")
+	_check(ShooterRogueHUD.ROUTE_BOUNDS.end.y <= ShooterRogueHUD.ROOM_TITLE_BOUNDS.position.y
+		and ShooterRogueHUD.ROOM_TITLE_BOUNDS.end.y <= ShooterRogueHUD.BOSS_BOUNDS.position.y
+		and ShooterRogueHUD.BOSS_BOUNDS.end.y < field.position.y, "Compact top HUD rows stay outside the arena")
 	_check(_round.call("battle_pointer_position", field.position) == RogueArena.ROOM.position
 		and _round.call("battle_pointer_position", field.end) == RogueArena.ROOM.end, "Both board corners map into world coordinates")
 	var stats := _hud.get_node("WeaponStats") as Label
@@ -59,6 +65,8 @@ func _inspect_hud() -> void:
 	var statuses := _hud.get_node("CombatStatuses") as Label
 	_check(stats.text.contains("攻击时移速  221") and stats.text.contains("攻击力  3")
 		and statuses.text.contains("虚弱") and statuses.text.contains("溅色锁色"), "Live stats show active damage penalty and automatic fire movement limit")
+	_check(ShooterRogueHUD.PANEL_BOUNDS.encloses(stats.get_rect())
+		and ShooterRogueHUD.PANEL_BOUNDS.encloses(statuses.get_rect()), "Live readouts fit in the narrower panel")
 	_player._weakness_left = 0.0
 	_player._splash_left = 0.0
 	await process_frame
@@ -77,8 +85,8 @@ func _inspect_input() -> void:
 		func(_position: Vector2, direction: Vector2, _damage: float, _hue: int, _speed: float, _reach: float) -> void:
 			fired.append(direction))
 	var field: Rect2 = _round.call("playfield_canvas_rect")
-	var in_board := _player.global_position + Vector2(282 + 120, 112)
-	_press(Vector2(250, 425), true)
+	var in_board := field.position + (_player.global_position - RogueArena.ROOM.position) + Vector2(120, 0)
+	_press(ShooterRogueHUD.PANEL_BOUNDS.get_center(), true)
 	Input.action_press("shoot")
 	await _ticks(8)
 	_motion(in_board)

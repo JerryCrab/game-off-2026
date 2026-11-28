@@ -11,13 +11,13 @@ config_version=5
 [application]
 
 config/name="2D 射击冒险原型实验室"
-config/version="0.5.8"
+config/version="0.5.9"
 run/main_scene="res://scenes/rogue_demo.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]
 
-window/size/viewport_width=1344
+window/size/viewport_width=1408
 window/size/viewport_height=840
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"

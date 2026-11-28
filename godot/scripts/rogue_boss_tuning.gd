@@ -1,7 +1,7 @@
 class_name ShooterRogueBossTuning
 extends RefCounted
 
-const NAMES := {"triangle": "赤焰三角", "tide": "潮汐圆环", "vine": "藤蔓方阵"}
+const NAMES := {"triangle": "赤焰三角", "tide": "潮汐圆环", "vine": "藤蔓方阵", "core": "虚色之核"}
 # ID, menu label, default, minimum, maximum, step.
 const COMMON := [
 	["phase_time", "转阶段无敌（秒）", 1.5, 0.05, 10.0, 0.05],
@@ -92,6 +92,57 @@ const VINE := [
 	["laser_damage", "激光伤害", 22.0, 0.0, 1000.0, 1.0],
 	["laser_cooldown", "激光冷却（秒）", 4.5, 0.0, 30.0, 0.05],
 ]
+const CORE := [
+	["health", "生命", 1000.0, 1.0, 10000.0, 1.0],
+	["walk_speed", "一阶段追击速度（px/s）", 110.0, 20.0, 800.0, 1.0],
+	["phase_two_speed_scale", "二阶段移速倍率", 1.4, 1.05, 3.0, 0.05],
+	["phase_two_cooldown_scale", "二阶段冷却倍率", 1.0, 0.05, 2.0, 0.05],
+	["contact_damage", "本体接触伤害", 12.0, 0.0, 1000.0, 1.0],
+	["contact_interval", "本体接触伤害间隔（秒）", 0.7, 0.05, 10.0, 0.05],
+	["attack_warning", "复合与普通招式预警（秒）", 0.8, 0.05, 10.0, 0.05],
+	["chain_interval", "复合招式第二波预警（秒）", 0.65, 0.1, 10.0, 0.05],
+	["dash_speed", "冲撞速度（px/s）", 730.0, 80.0, 1800.0, 1.0],
+	["dash_damage", "冲撞伤害", 22.0, 0.0, 1000.0, 1.0],
+	["dash_push", "冲撞击退（px）", 44.0, 0.0, 500.0, 1.0],
+	["projectile_speed", "弹幕速度（px/s）", 285.0, 170.0, 1200.0, 1.0],
+	["fan_count", "扇形弹数", 5.0, 3.0, 21.0, 1.0],
+	["fan_angle", "扇形全角（度）", 55.0, 10.0, 150.0, 1.0],
+	["fan_damage", "单颗扇形弹伤害", 9.0, 0.0, 1000.0, 1.0],
+	["ring_count", "普通环形弹位数", 24.0, 12.0, 42.0, 1.0],
+	["ring_gap", "漩涡环形弹幕缺口（度）", 64.0, 30.0, 150.0, 1.0],
+	["ring_damage", "单颗环形弹伤害", 9.0, 0.0, 1000.0, 1.0],
+	["vortex_radius", "漩涡牵引半径（px）", 90.0, 30.0, 220.0, 1.0],
+	["vortex_core", "漩涡伤害半径（px）", 22.0, 4.0, 160.0, 1.0],
+	["vortex_speed", "漩涡牵引速度（px/s）", 130.0, 0.0, 900.0, 1.0],
+	["vortex_time", "漩涡存续（秒）", 6.0, 0.05, 30.0, 0.05],
+	["vortex_damage", "单次漩涡伤害", 5.0, 0.0, 1000.0, 1.0],
+	["vortex_interval", "漩涡伤害间隔（秒）", 0.5, 0.05, 5.0, 0.05],
+	["laser_warning", "瞄准激光预警（秒）", 0.75, 0.05, 10.0, 0.05],
+	["laser_time", "瞄准激光持续（秒）", 0.22, 0.05, 3.0, 0.01],
+	["laser_width", "激光宽度（px）", 9.0, 2.0, 35.0, 1.0],
+	["laser_damage", "单次激光伤害", 16.0, 0.0, 1000.0, 1.0],
+	["bubble_count", "每波追踪泡泡数", 3.0, 1.0, 10.0, 1.0],
+	["bubble_health", "泡泡生命", 8.0, 1.0, 500.0, 1.0],
+	["bubble_speed", "泡泡速度（px/s）", 110.0, 20.0, 800.0, 1.0],
+	["bubble_time", "泡泡存续（秒）", 6.0, 0.05, 30.0, 0.05],
+	["bubble_damage", "泡泡爆裂伤害", 10.0, 0.0, 1000.0, 1.0],
+	["center_speed", "半血回到中央的速度（px/s）", 480.0, 100.0, 1800.0, 1.0],
+	["barrage_warning", "转场弹幕预警（秒）", 1.5, 0.05, 10.0, 0.05],
+	["barrage_time", "转场弹幕持续（秒）", 10.0, 4.0, 30.0, 0.05],
+	["barrage_fan_interval", "转场扇形弹幕间隔（秒）", 0.85, 0.2, 5.0, 0.05],
+	["barrage_beam_interval", "转场激光伤害间隔（秒）", 0.65, 0.05, 10.0, 0.05],
+	["barrage_ring_count", "转场密集环形弹数", 48.0, 36.0, 58.0, 1.0],
+	["summon_cooldown", "二阶段召唤冷却（秒）", 8.0, 0.0, 30.0, 0.05],
+	["splash_time", "二阶段溅色锁色（秒）", 3.0, 0.0, 10.0, 0.05],
+	["fire_cycle", "特殊火焰弹刷新间隔（秒）", 5.0, 0.5, 30.0, 0.05],
+	["fire_warning", "火焰弹飞行与预警（秒）", 0.85, 0.05, 10.0, 0.05],
+	["fire_radius", "火痕半径（px）", 94.0, 20.0, 190.0, 1.0],
+	["fire_time", "火痕存续（秒）", 7.0, 0.05, 30.0, 0.05],
+	["fire_damage", "火焰弹落地伤害", 10.0, 0.0, 1000.0, 1.0],
+	["fire_tick_damage", "单次火痕伤害", 3.0, 0.0, 1000.0, 1.0],
+	["fire_interval", "火痕伤害间隔（秒）", 0.65, 0.05, 10.0, 0.05],
+	["stain_time", "离开火痕后保色（秒）", 2.5, 0.0, 10.0, 0.05],
+]
 
 
 static func fields(id: String) -> Array:
@@ -102,6 +153,8 @@ static func fields(id: String) -> Array:
 			return COMMON + TIDE
 		"vine":
 			return COMMON + VINE
+		"core":
+			return COMMON.slice(1) + CORE
 	return []
 
 

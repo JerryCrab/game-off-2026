@@ -8,6 +8,7 @@ var end: Vector2
 var radius: float
 var damage: float
 var damage_interval: float
+var splash_duration := 0.0
 var warning_left: float
 var active_left: float
 var blocks_player: bool
@@ -54,7 +55,7 @@ func _physics_process(delta: float) -> void:
 		# Leave room for the safe margin used by CharacterBody2D at a solid vine.
 		if contact.distance_to(player_at) <= radius + ShooterFighter.BODY_RADIUS + 1.0:
 			var push_direction := contact.direction_to(player_at) if blocks_player else start.direction_to(end)
-			target.receive_attack(damage, hue, push_direction, to_global(contact))
+			target.receive_splash_attack(damage, hue, push_direction, splash_duration)
 			_hit_left = damage_interval
 	queue_redraw()
 

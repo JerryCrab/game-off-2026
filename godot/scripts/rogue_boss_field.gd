@@ -13,6 +13,7 @@ var radius: float
 var core_radius: float
 var damage: float
 var impact_damage: float
+var splash_duration := 0.0
 var interval: float
 var speed: float
 var projectile_origin: Vector2
@@ -58,8 +59,12 @@ func _within(distance: float) -> bool:
 	return global_position.distance_squared_to(target.global_position) <= distance * distance
 
 
+func covers(point: Vector2) -> bool:
+	return _warning_left == 0.0 and not is_queued_for_deletion() and global_position.distance_squared_to(point) <= radius * radius
+
+
 func _hurt(amount: float) -> void:
-	target.receive_attack(amount, hue, global_position.direction_to(target.global_position))
+	target.receive_splash_attack(amount, hue, global_position.direction_to(target.global_position), splash_duration)
 
 
 func _tick_area(delta: float) -> void:

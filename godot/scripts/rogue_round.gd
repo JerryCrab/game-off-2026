@@ -23,6 +23,7 @@ const BOSS_CONFIG_IDS := {
 	RogueRooms.Encounter.TRIANGLE: "triangle",
 	RogueRooms.Encounter.RING: "tide",
 	RogueRooms.Encounter.VINE: "vine",
+	RogueRooms.Encounter.CORE: "core",
 }
 const SHIFT_HINT_RANGE := 420.0
 const BATTLE_SIZE := Vector2i(1024, 720)
@@ -409,7 +410,16 @@ func _boss_encounter() -> bool:
 
 
 func _spawn_test_boss() -> void:
-	_boss = ShooterRogueVineBoss.new() if test_encounter == RogueRooms.Encounter.VINE else ShooterRogueBoss.new()
+	match test_encounter:
+		RogueRooms.Encounter.VINE:
+			_boss = ShooterRogueVineBoss.new()
+		RogueRooms.Encounter.CORE:
+			var core := ShooterRogueCoreBoss.new()
+			core.interlude_started.connect(_core_interlude_started)
+			core.summons_requested.connect(_warn_core_summons)
+			_boss = core
+		_:
+			_boss = ShooterRogueBoss.new()
 	_boss.name = "Boss"
 	_boss.variant = test_encounter
 	var id: String = BOSS_CONFIG_IDS[test_encounter]
@@ -440,6 +450,7 @@ func _spawn_boss_projectile(origin: Vector2, direction: Vector2, from_player: bo
 	var projectile := _spawn_projectile(origin, direction, from_player, damage, hue)
 	if projectile != null:
 		projectile.launch_speed = _boss.boss_projectile_speed()
+		projectile.splash_duration = _boss.boss_splash_duration()
 		_boss.attack_projectiles = _boss.attack_projectiles.filter(func(shot: Variant) -> bool: return is_instance_valid(shot))
 		_boss.attack_projectiles.append(projectile)
 
@@ -449,7 +460,15 @@ func _update_boss_hud() -> void:
 		_rogue_hud.set_boss("", 0.0, 0.0, "")
 		return
 	var title: String = ShooterRogueBossTuning.NAMES[BOSS_CONFIG_IDS[_boss.variant]]
-	_rogue_hud.set_boss(title, _boss.health, _boss.max_health, "阶段 %d" % _boss.phase)
+	var stage := "阶段 %d" % _boss.phase
+	if _boss.variant == RogueRooms.Encounter.CORE and _boss.state == ShooterRogueBoss.State.TRANSITION:
+		stage = "转场 · 无敌"
+	_rogue_hud.set_boss(title, _boss.health, _boss.max_health, stage)
+
+
+func _core_interlude_started() -> void:
+	_update_boss_hud()
+	_show_banner("虚色之核 · 躲避转场弹幕")
 
 
 func _boss_phase_changed(_phase: int) -> void:
@@ -459,6 +478,9 @@ func _boss_phase_changed(_phase: int) -> void:
 		return
 	if test_encounter == RogueRooms.Encounter.VINE:
 		_show_banner("藤蔓方阵 · 第二阶段 · 双色攻势与双波激光")
+		return
+	if test_encounter == RogueRooms.Encounter.CORE:
+		_show_banner("虚色之核 · 第二阶段 · 用火痕染色")
 		return
 	_show_banner("潮汐圆环 · 第二阶段 · 蓝色防御")
 	_warn_green_summons(int(_boss.settings["summon_count"]))
@@ -479,13 +501,32 @@ func _tick_boss_summons(delta: float) -> void:
 
 
 func _warn_green_summons(desired: int) -> void:
+	var specs: Array[Dictionary] = []
+	for index in desired:
+		specs.append({"type": "M02", "beh": "追击", "hue": ShooterColor.Hue.GREEN})
+	_warn_boss_summons(specs)
+
+
+func _warn_core_summons() -> void:
+	if _summon_pending:
+		return
+	var specs: Array[Dictionary] = []
+	for index in range(2):
+		var type := "M%02d" % _rng.randi_range(2, 6)
+		var hue := ShooterColor.PIGMENTS[_rng.randi_range(0, ShooterColor.PIGMENTS.size() - 1)]
+		specs.append({"type": type, "beh": "风筝" if RogueRooms.TYPES[type]["ranged"] else "追击",
+			"hue": hue, "splash": _boss.boss_splash_duration()})
+	_warn_boss_summons(specs)
+
+
+func _warn_boss_summons(specs: Array[Dictionary]) -> void:
 	var points: Array[Vector2] = []
 	var colors: Array[Color] = []
 	var tiles := [Vector2(6, 4), Vector2(6, 12), Vector2(12, 4), Vector2(12, 12), Vector2(18, 4), Vector2(18, 12),
 		Vector2(21, 4), Vector2(21, 12), Vector2(5, 8), Vector2(9, 8), Vector2(22, 8), Vector2(14, 8)]
 	tiles.shuffle()
 	for tile: Vector2 in tiles:
-		if points.size() >= desired:
+		if points.size() >= specs.size():
 			break
 		var at := RogueArena.tile_to_px(tile.x, tile.y)
 		if at.distance_to(_player.global_position) < 42.0:
@@ -494,9 +535,11 @@ func _warn_green_summons(desired: int) -> void:
 			return not enemy.is_queued_for_deletion() and enemy.global_position.distance_to(at) < (
 				ShooterRogueBoss.TIDE_RADIUS + ShooterFighter.BODY_RADIUS if enemy == _boss else 32.0)):
 			continue
+		var spec := specs[points.size()]
+		spec["pos"] = at
 		points.append(at)
-		colors.append(ShooterColor.PALETTE[ShooterColor.Hue.GREEN])
-		_pending.append({"type": "M02", "beh": "追击", "pos": at, "hue": ShooterColor.Hue.GREEN})
+		colors.append(ShooterColor.PALETTE[spec["hue"]])
+		_pending.append(spec)
 	if not _pending.is_empty():
 		_summon_pending = true
 		_rogue_arena.set_spawn_marks(points, colors)
@@ -523,7 +566,7 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 	enemy.attack_range = float(stats["range"])
 	enemy.spread_shots = maxi(1, roundi(float(stats["shots"])))
 	enemy.spread_degrees = float(stats["spread"])
-	enemy.splash_duration = float(stats["splash"])
+	enemy.splash_duration = float(spec.get("splash", stats["splash"]))
 	enemy.elite = RogueRooms.TYPES[spec["type"]].get("elite", false)
 	enemy.attack_knockback = float(stats.get("push", 0.0))
 	enemy.knockback_scale = float(stats.get("kb", 1.0))
@@ -532,7 +575,7 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 	enemy.attack_received.connect(_show_damage_number.bind(enemy))
 	enemy.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
 	enemy.recolor_completed.connect(_enemy_skill_effects.add_recolor)
-	enemy.projectile_requested.connect(_spawn_enemy_projectile.bind(enemy))
+	enemy.projectile_requested.connect(_spawn_enemy_projectile.bind(enemy, float(spec.get("splash", 0.0))))
 	enemy.died.connect(_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
 
@@ -540,11 +583,12 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 ## 敌人子弹带上该类型的「击退玩家」。
 func _spawn_enemy_projectile(
 	origin: Vector2, direction: Vector2, from_player: bool, damage: float, hue: ShooterColor.Hue,
-	enemy: ShooterEnemy
+	enemy: ShooterEnemy, splash_seconds := 0.0
 ) -> void:
 	var projectile := _spawn_projectile(origin, direction, from_player, damage, hue)
 	if projectile != null and is_instance_valid(enemy):
 		projectile.knockback = enemy.attack_knockback
+		projectile.splash_duration = splash_seconds
 
 
 func _make_behavior(spec: Dictionary, ranged: bool, at: Vector2) -> ShooterEnemyBehavior:

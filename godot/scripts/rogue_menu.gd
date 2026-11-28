@@ -98,6 +98,7 @@ func _ready() -> void:
 	_encounter.add_item("赤焰三角", RogueRooms.Encounter.TRIANGLE)
 	_encounter.add_item("潮汐圆环", RogueRooms.Encounter.RING)
 	_encounter.add_item("藤蔓方阵", RogueRooms.Encounter.VINE)
+	_encounter.add_item("虚色之核", RogueRooms.Encounter.CORE)
 	encounter_row.add_child(_encounter)
 	var start_test := Button.new()
 	start_test.name = "StartTestEncounter"

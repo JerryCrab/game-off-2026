@@ -8,13 +8,15 @@ const BURST_DURATION := 0.17
 var target: ShooterPlayer
 var duration: float
 var damage: float
+var hue := HUE
+var splash_duration := 0.0
 var _burst_left := 0.0
 
 
 func _ready() -> void:
 	collision_layer = ShooterArena.ENEMY
 	collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
-	combat_color = HUE
+	combat_color = hue
 	pigment_experiment = true
 	add_to_group(&"shooter_enemies")
 	died.connect(queue_free)
@@ -40,12 +42,12 @@ func _physics_process(delta: float) -> void:
 		collision_layer = 0
 		remove_from_group(&"shooter_enemies")
 		if global_position.distance_to(target.global_position) <= BURST_RADIUS + BODY_RADIUS:
-			target.receive_attack(damage, HUE, direction)
+			target.receive_splash_attack(damage, hue, direction, splash_duration)
 	tick_feedback(delta)
 
 
 func _draw() -> void:
-	var tint := ShooterColor.PALETTE[HUE]
+	var tint := ShooterColor.PALETTE[hue]
 	if _burst_left > 0.0:
 		var progress := 1.0 - _burst_left / BURST_DURATION
 		draw_circle(Vector2.ZERO, lerpf(RADIUS, BURST_RADIUS, progress), Color(tint, 1.0 - progress), false, 2, true)

@@ -5,7 +5,7 @@ signal phase_changed(phase_number: int)
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 
-enum Move { DASH, FIRE_RING, FIREBALLS, WATER_WALL, BUBBLES, VORTEX, VINES, SEEDS, SWEEP, LASER }
+enum Move { DASH, FIRE_RING, FIREBALLS, WATER_WALL, BUBBLES, VORTEX, VINES, SEEDS, SWEEP, LASER, SUMMON }
 enum State { REST, WARNING, DASH, TRANSITION, WALL_RECOVERY, WATER_SWEEP, LASER_FIRE }
 
 const RED := ShooterColor.Hue.RED
@@ -363,6 +363,10 @@ func boss_projectile_speed() -> float:
 	return _seconds("ring_speed")
 
 
+func boss_splash_duration() -> float:
+	return 0.0
+
+
 func _aim_charge(aim: Vector2) -> void:
 	if not aim.is_zero_approx():
 		facing = aim
@@ -460,7 +464,7 @@ func _prepare_water_wall() -> void:
 	attack_root.add_child(hazard)
 
 
-func _prepare_vortex() -> void:
+func _prepare_vortex() -> ShooterRogueBossField:
 	var radius := _seconds("vortex_radius")
 	var bounds := RogueArena.ROOM.grow(-radius)
 	var landing := Vector2(_rng.randf_range(bounds.position.x, bounds.end.x),
@@ -473,6 +477,7 @@ func _prepare_vortex() -> void:
 	hazard.interval = _seconds("vortex_interval")
 	hazard.lifetime = _seconds("vortex_time")
 	attack_root.add_child(hazard)
+	return hazard
 
 
 func _field(kind: ShooterRogueBossField.Kind, origin: Vector2) -> ShooterRogueBossField:
@@ -488,15 +493,21 @@ func _field(kind: ShooterRogueBossField.Kind, origin: Vector2) -> ShooterRogueBo
 func _release_bubbles() -> void:
 	var count := int(settings["bubble_count"])
 	for index in range(count):
-		var bubble := ShooterRogueBossBubble.new()
-		bubble.target = target
-		bubble.experiment_settings = experiment_settings
-		bubble.max_health = int(settings["bubble_health"])
-		bubble.move_speed = _seconds("bubble_speed")
-		bubble.duration = _seconds("bubble_time")
-		bubble.damage = _seconds("bubble_damage")
-		bubble.position = attack_root.to_local(_bubble_spawn_point(index, count))
-		attack_root.add_child(bubble)
+		_spawn_bubble(_bubble_spawn_point(index, count), BLUE)
+
+
+func _spawn_bubble(at: Vector2, hue: ShooterColor.Hue) -> void:
+	var bubble := ShooterRogueBossBubble.new()
+	bubble.target = target
+	bubble.experiment_settings = experiment_settings
+	bubble.max_health = int(settings["bubble_health"])
+	bubble.move_speed = _seconds("bubble_speed")
+	bubble.duration = _seconds("bubble_time")
+	bubble.damage = _seconds("bubble_damage")
+	bubble.hue = hue
+	bubble.splash_duration = boss_splash_duration()
+	bubble.position = attack_root.to_local(at)
+	attack_root.add_child(bubble)
 
 
 func _bubble_spawn_point(index: int, count: int) -> Vector2:

@@ -180,7 +180,7 @@ func _build_boss_page(tabs: TabContainer) -> void:
 	for id: String in ShooterRogueBossTuning.NAMES:
 		var column := VBoxContainer.new()
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var container: BoxContainer = page if id == "vine" else sections
+		var container: BoxContainer = sections if id in ["triangle", "tide"] else page
 		container.add_child(column)
 		var grid := _section(column, ShooterRogueBossTuning.NAMES[id], 2)
 		var inputs := {}

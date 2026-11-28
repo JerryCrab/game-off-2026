@@ -432,6 +432,13 @@ func splash_time_left() -> float:
 	return _splash_left
 
 
+func receive_splash_attack(damage: float, hue: ShooterColor.Hue, direction: Vector2, duration: float,
+		splash_override := ShooterColor.Hue.WHITE) -> void:
+	receive_attack(damage, hue, direction)
+	if duration > 0.0:
+		apply_splash(hue if splash_override == ShooterColor.Hue.WHITE else splash_override, duration)
+
+
 func _update_color_switch() -> void:
 	if _splash_left > 0.0 or not is_zero_approx(_switch_cooldown) or not Input.is_action_just_pressed("shift_color"):
 		return

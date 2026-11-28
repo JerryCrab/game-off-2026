@@ -25,6 +25,15 @@ static func tile_to_px(x: float, y: float) -> Vector2:
 	return ORIGIN + Vector2(x, y) * TILE
 
 
+static func ray_to_room_edge(origin: Vector2, direction: Vector2) -> Vector2:
+	var distance := INF
+	for axis in range(2):
+		if absf(direction[axis]) > 0.0001:
+			var edge := ROOM.end[axis] if direction[axis] > 0.0 else ROOM.position[axis]
+			distance = minf(distance, (edge - origin[axis]) / direction[axis])
+	return (origin + direction * distance).clamp(ROOM.position, ROOM.end)
+
+
 func _ready() -> void:
 	_route_probe.radius = BODY_RADIUS - 0.1
 	show_color_zones = false

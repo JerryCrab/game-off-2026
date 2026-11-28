@@ -262,6 +262,7 @@ func _release_move() -> void:
 		Move.FIREBALLS:
 			if phase == 2 and not _second_wave:
 				_second_wave = true
+				warning_hue = BLUE if warning_hue == RED else RED
 				time_left = _seconds("double_fire_interval")
 				_warning_duration = time_left
 				_prepare_fireballs(global_position.direction_to(target.global_position))
@@ -337,10 +338,13 @@ func _shoot_ring() -> void:
 
 
 func _prepare_fireballs(aim: Vector2) -> void:
-	var spread := aim.orthogonal() * 69.0
+	var heading := facing if aim.is_zero_approx() else aim
+	var spread := heading.orthogonal() * 69.0
 	var bounds := RogueArena.ROOM.grow(-14.0)
-	for raw: Vector2 in [target.global_position, target.global_position + spread, target.global_position - spread]:
-		var hazard := _field(ShooterRogueBossField.Kind.FIRE, raw.clamp(bounds.position, bounds.end))
+	var margin := spread.abs() * 2.0
+	var center := target.global_position.clamp(bounds.position + margin, bounds.end - margin)
+	for offset in [0, 1, -1, 2, -2]:
+		var hazard := _field(ShooterRogueBossField.Kind.FIRE, center + spread * offset)
 		hazard.projectile_origin = global_position
 		hazard.radius = _seconds("fire_radius")
 		hazard.lifetime = _seconds("fire_time")

@@ -125,7 +125,8 @@ func _test_triangle() -> void:
 	_boss.force_move(Move.FIREBALLS)
 	var first_tint := _boss.warning_hue
 	var fire := _boss.attack_root.get_child(0) as ShooterRogueBossField
-	_check(_boss.attack_root.get_child_count() == 3 and fire.hue == first_tint, "Fireball warning snapshots its ground color")
+	_check(_boss.attack_root.get_child_count() == 5 and fire.hue == first_tint,
+		"Phase one launches five fireballs and snapshots their warning color")
 	_boss.take_damage(_boss.health - _boss.max_health * 0.5)
 	before = _boss.health
 	_boss.receive_attack(100, WHITE)
@@ -152,18 +153,25 @@ func _test_triangle() -> void:
 	_boss.force_move(Move.FIREBALLS)
 	var fire_hue := _boss.warning_hue
 	var first_landing := (_boss.attack_root.get_child(0) as Node2D).global_position
-	_player.global_position = Vector2(350, 550)
+	_player.global_position = RogueArena.ROOM.end - Vector2(20.0, 20.0)
 	await _ticks(54)
 	var fireballs := _boss.attack_root.get_children()
-	_check(_boss.state == State.WARNING and fireballs.size() == 6,
-		"Phase two starts a second three-fireball volley before completing the cast")
-	if fireballs.size() == 6:
-		var second_landing := fireballs[3] as ShooterRogueBossField
-		_check(second_landing.hue == fire_hue and second_landing.global_position.distance_to(first_landing) > 60.0,
-			"Second wave re-aims while retaining the cast color")
+	_check(_boss.state == State.WARNING and fireballs.size() == 10,
+		"Phase two starts a second five-fireball volley before completing the cast")
+	if fireballs.size() == 10:
+		var positions: Array[Vector2] = []
+		var correct_hues := _boss.warning_hue != fire_hue
+		for index in range(fireballs.size()):
+			var field := fireballs[index] as ShooterRogueBossField
+			correct_hues = correct_hues and field.hue == (fire_hue if index < 5 else _boss.warning_hue)
+			if index >= 5 and RogueArena.ROOM.has_point(field.global_position) and not positions.has(field.global_position):
+				positions.append(field.global_position)
+		_check(correct_hues, "Each wave snapshots a different color for all five hazards")
+		_check(positions.size() == 5 and positions[0].distance_to(first_landing) > 60.0,
+			"Second wave re-aims and keeps five distinct landing points inside the room near a corner")
 	_player.global_position = Vector2(180, 230)
 	await _until_state(State.REST, 90)
-	_check(_boss.attack_root.get_child_count() == 6
+	_check(_boss.attack_root.get_child_count() == 10
 		and is_equal_approx(_boss._move_cooldowns[Move.FIREBALLS] - _boss.time_left, second_cooldown),
 		"Phase-two fireball cast stops at two waves and uses the shorter cooldown")
 	_boss.global_position = Vector2(355, 360)

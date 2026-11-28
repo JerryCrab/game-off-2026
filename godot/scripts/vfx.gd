@@ -93,12 +93,12 @@ static func vine_strip(canvas: CanvasItem, start: Vector2, end: Vector2, width: 
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
-## 去掉浅色底，保留枝叶的两档明暗。纵向拼接原片和镜像，首尾接缝使用同一行像素。
+## 只取纵向植被条的中间方块，去掉浅色底，保留枝叶的两档明暗。
 static func _build_vine_pattern() -> ImageTexture:
-	var strip := VINE_TILES.get_image().get_region(Rect2i(96, 0, 32, 96))
+	var strip := VINE_TILES.get_image().get_region(Rect2i(96, 32, 32, 32))
 	var width := strip.get_width()
 	var height := strip.get_height()
-	var pattern := Image.create_empty(width, height * 2, false, Image.FORMAT_RGBA8)
+	var pattern := Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
 	for y in height:
 		for x in width:
 			var leaf := strip.get_pixel(x, y)
@@ -107,7 +107,6 @@ static func _build_vine_pattern() -> ImageTexture:
 			var edge := smoothstep(0.0, 3.0, float(mini(x, width - 1 - x)))
 			var color := Color(shade, shade, shade, leaf.a * coverage * edge)
 			pattern.set_pixel(x, y, color)
-			pattern.set_pixel(x, pattern.get_height() - 1 - y, color)
 	return ImageTexture.create_from_image(pattern)
 
 

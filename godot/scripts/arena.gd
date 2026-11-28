@@ -4,6 +4,7 @@ extends Node2D
 const WORLD := 1
 const PLAYER := 2
 const ENEMY := 4
+const PLAYER_BARRIER := 8
 const BODY_RADIUS := 14.0
 const FIELD := Rect2(24, 72, 976, 624)
 const OBSTACLES: Array[Rect2] = [

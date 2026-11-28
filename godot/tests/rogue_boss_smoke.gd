@@ -22,13 +22,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	create_timer(60).timeout.connect(func() -> void: quit(1))
+	create_timer(90).timeout.connect(func() -> void: quit(1))
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
 	_bind()
 	await _test_route()
 	await _test_triangle()
 	await _test_tide()
+	await _test_vine()
 	_test_config()
 	print("Rogue boss smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures else 0)
@@ -114,14 +115,14 @@ func _test_triangle() -> void:
 	await _ticks(12)
 	var walked := _boss.global_position.distance_to(wall_position)
 	_check(_boss.state == State.WALL_RECOVERY and _boss.attack_root.get_child_count() == 0
-		and _boss.ring_projectiles.is_empty(), "Wall recovery blocks both fire techniques")
+		and _boss.attack_projectiles.is_empty(), "Wall recovery blocks both fire techniques")
 	_check(walked > 1.0 and walked < 8.0, "Boss moves away from the wall at the reduced walk speed")
 	await _until_state(State.REST, 100)
 	_boss.global_position = RogueArena.tile_to_px(15, 8)
 	_player.global_position = RogueArena.tile_to_px(4, 8)
 	_boss.force_move(Move.FIRE_RING)
 	await _until_state(State.REST, 100)
-	_check(_boss.ring_projectiles.size() > 0, "Triangle fires a projectile ring")
+	_check(_boss.attack_projectiles.size() > 0, "Triangle fires a projectile ring")
 	_boss.force_move(Move.FIREBALLS)
 	var first_tint := _boss.warning_hue
 	var fire := _boss.attack_root.get_child(0) as ShooterRogueBossField
@@ -131,7 +132,7 @@ func _test_triangle() -> void:
 	before = _boss.health
 	_boss.receive_attack(100, WHITE)
 	_check(_boss.phase == 2 and _boss.state == State.TRANSITION and _boss.health == before
-		and _boss.ring_projectiles.is_empty(), "Half HP interrupts attacks and adds transition immunity synchronously")
+		and _boss.attack_projectiles.is_empty(), "Half HP interrupts attacks and adds transition immunity synchronously")
 	await _ticks(4)
 	_check(_boss.attack_root.get_child_count() == 0, "Phase change clears pending fireballs")
 	await _until_state(State.REST, 110)
@@ -146,7 +147,7 @@ func _test_triangle() -> void:
 	_check(is_equal_approx(_boss._move_cooldowns[Move.FIRE_RING] - _boss.time_left, second_cooldown),
 		"Phase-two ring uses the shortened cooldown")
 	var matching_shot := false
-	for shot in _boss.ring_projectiles:
+	for shot in _boss.attack_projectiles:
 		if is_instance_valid(shot) and shot.combat_color == _boss.warning_hue:
 			matching_shot = true
 	_check(matching_shot, "Second ring fires its preview hue")
@@ -379,6 +380,153 @@ func _test_tide_double_casts() -> void:
 	_check(attacks.get_child_count() == 0 and not is_instance_valid(second)
 		and is_equal_approx(_boss._move_cooldowns[Move.WATER_WALL] - _boss.time_left, cooldown),
 		"Water wall starts recovery and cooldown after the second sweep ends")
+
+
+func _test_vine() -> void:
+	await _visit(ROOMS.Encounter.VINE)
+	var boss := _boss as ShooterRogueVineBoss
+	var center := RogueArena.ROOM.get_center()
+	var attacks := boss.attack_root
+	var colors_are_correct := true
+	for index in ShooterRogueVineBoss.CELLS.size():
+		var cell: Vector2 = ShooterRogueVineBoss.CELLS[index]
+		colors_are_correct = colors_are_correct and boss.defense_hue_at(center + cell) == (GREEN if index % 2 == 0 else RED)
+	_check(boss.global_position == center and colors_are_correct and boss.get_child_count() == 9,
+		"Vine starts in the middle with nine independently colored, solid cells")
+	_round.set("god_mode", false)
+	_player.health = 100.0
+	_player.combat_color = WHITE
+	var damage_table := _player.experiment_settings.damage_multipliers
+	for row in [0.0, -44.0]:
+		var at := center + Vector2(-160, row)
+		var expected_color := RED if row == 0.0 else GREEN
+		var melee := boss.melee_hit_position(at, Vector2.RIGHT, 150.0)
+		var before := boss.health
+		_round.call("_spawn_projectile", at, Vector2.RIGHT, true, 10.0, RED)
+		await _ticks(14)
+		_check(boss.defense_hue_at(melee) == expected_color
+			and is_equal_approx(before - boss.health, 10.0 * float(damage_table[RED][expected_color])),
+			"Player projectile and melee ray use the actual cell color")
+	await _test_vine_barriers(boss)
+	await _test_vine_seeds(boss, 1)
+	boss._move_cooldowns[Move.VINES] = 10.0
+	boss._move_cooldowns[Move.SEEDS] = 10.0
+	_player.global_position = center + Vector2(-300, 0)
+	boss._choose_move()
+	_check(boss.state == State.REST, "Vine cannot select the sweep outside its trigger distance")
+	_player.global_position = center + Vector2(-125, 0)
+	_player.health = 100.0
+	boss._choose_move()
+	_check(boss.state == State.WARNING and boss.active_move == Move.SWEEP, "Vine can select the sweep at close range")
+	await _until_state(State.REST, 55)
+	_check(_player.health == 82.0 and _player._push_left > 0.0 and _player._stagger_left == 0.0
+		and boss.time_left == 0.0 and boss._move_cooldowns[Move.SWEEP] == 7.0,
+		"Sweep knocks the player back and starts a long cooldown with zero Boss recovery")
+	boss.take_damage(boss.health - boss.max_health * 0.5)
+	_check(boss.phase == 2 and boss.global_position == center
+		and is_equal_approx(boss._move_cooldowns[Move.SWEEP], 7.0 * 0.65),
+		"Phase two leaves Vine centered and shortens its sweep cooldown")
+	await _until_state(State.REST, 110)
+	_round.set("god_mode", true)
+	_player.global_position = center + Vector2(-265, 0)
+	boss.force_move(Move.VINES)
+	var first_hue := boss.warning_hue
+	await _until_state(State.REST, 110)
+	var four_vines := attacks.get_children()
+	var opposite := RED if first_hue == GREEN else GREEN
+	var correct_waves := four_vines.size() == 4
+	for index in four_vines.size():
+		var vine := four_vines[index] as ShooterRogueVineField
+		correct_waves = correct_waves and vine.hue == (first_hue if index < 2 else opposite)
+	_check(correct_waves and is_equal_approx(boss._move_cooldowns[Move.VINES] - boss.time_left, 2.5 * 0.65),
+		"Vine casts two pairs of barriers with opposite colors and a shorter cooldown")
+	boss.clear_attacks()
+	await _ticks(2)
+	await _test_vine_seeds(boss, 2)
+	_player.global_position = center + Vector2(35, -220)
+	boss.force_move(Move.LASER)
+	var laser := attacks.get_child(-1) as ShooterRogueVineField
+	var expected_origin := center + Vector2(0, -44)
+	_check(laser.start == expected_origin and laser.hue == RED and laser.radius == 4.0
+		and not laser.blocks_player and laser.warning_left > 0.0 and attacks.get_child_count() == 1,
+		"The closest red cell alone telegraphs one thin red laser")
+	var end_point := laser.end
+	_player.global_position = center + Vector2(200, 140)
+	await _ticks(25)
+	_check(laser.end == end_point and laser.warning_left > 0.0, "Laser keeps its warned path when the player moves")
+	_round.set("god_mode", false)
+	_player.global_position = expected_origin.lerp(end_point, 0.5)
+	_player.health = 100.0
+	await _until_state(State.REST, 55)
+	await _ticks(3)
+	_check(_player.health == 78.0 and is_equal_approx(boss._move_cooldowns[Move.LASER] - boss.time_left, 4.5 * 0.65),
+		"Laser lands its red hit and uses the phase-two cooldown")
+	boss.take_damage(boss.health)
+	await _ticks(4)
+	_check(attacks.get_child_count() == 0 and (_world.get_node("Arena") as RogueArena).exit_open,
+		"Vine defeat clears hazards and opens the exit")
+
+
+func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
+	boss.force_move(Move.VINES)
+	var attacks := boss.attack_root
+	var vine := attacks.get_child(0) as ShooterRogueVineField
+	var other := attacks.get_child(1) as ShooterRogueVineField
+	_check(vine.hue == GREEN and other.hue == GREEN and vine.active_left == 8.0
+		and vine.start != other.start and vine._barrier.collision_layer == 0,
+		"Phase-one vines warn two distinct green lines with an eight-second lifetime")
+	other.queue_free()
+	var midpoint := RogueArena.ROOM.position + Vector2(250, 155)
+	vine.global_position += midpoint - (vine.start + vine.end) * 0.5
+	var normal := vine.start.direction_to(vine.end).orthogonal()
+	_player.global_position = midpoint + normal * 45.0
+	await _until_state(State.REST, 80)
+	var collision := _player.move_and_collide(-normal * 90.0)
+	_check(collision != null and collision.get_collider() == vine._barrier, "Active vine blocks the player")
+	await _ticks(6)
+	_check(_player.health == 82.0, "Touching a solid vine deals one tick of color damage")
+	var shot := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
+		true, 10.0, WHITE) as ShooterProjectile
+	shot.set_physics_process(false)
+	shot._physics_process(0.14)
+	_check(not shot.is_queued_for_deletion() and (shot.global_position - midpoint).dot(normal) < 0.0,
+		"Player bullets pass through the same solid vine")
+	shot.queue_free()
+
+
+func _test_vine_seeds(boss: ShooterRogueVineBoss, sets: int) -> void:
+	var shots: Array[Vector2] = []
+	var player_directions: Array[Vector2] = []
+	var hues: Array[ShooterColor.Hue] = []
+	var observe := func(_origin: Vector2, heading: Vector2, _player_shot: bool, _damage: float, hue: ShooterColor.Hue) -> void:
+		shots.append(heading)
+		player_directions.append(boss.global_position.direction_to(_player.global_position))
+		hues.append(hue)
+	boss.projectile_requested.connect(observe)
+	var center := boss.global_position
+	_player.global_position = center + Vector2(-300, 0)
+	boss.force_move(Move.SEEDS)
+	var first_hue := boss.warning_hue
+	await _ticks(39)
+	_check(shots.size() == 5 and shots[2].is_equal_approx(Vector2.LEFT) and shots[0] != shots[4],
+		"First seed wave is a five-shot fan aimed at the player")
+	_player.global_position = center + Vector2(0, 250)
+	_player.health = 100.0
+	await _until_state(State.REST, 200)
+	var expected_shots := sets * 15
+	var expected_hues := shots.size() == expected_shots
+	var other_hue := RED if first_hue == GREEN else GREEN
+	for index in hues.size():
+		expected_hues = expected_hues and hues[index] == (first_hue if index < 15 else other_hue)
+	_check(expected_hues and shots.size() >= 8 and shots[7].dot(Vector2.DOWN) > 0.98
+		and shots[7].is_equal_approx(player_directions[7]),
+		"Seeds re-aim on each wave and use one or two color sets by phase")
+	if sets == 1:
+		var vine := boss.attack_root.get_child(0) as ShooterRogueVineField
+		_check(vine != null and vine.active_left > 5.0, "Vine remains solid through a later attack")
+	boss.projectile_requested.disconnect(observe)
+	boss.clear_attacks()
+	await _ticks(2)
 
 
 func _test_config() -> void:

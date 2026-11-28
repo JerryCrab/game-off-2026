@@ -1,6 +1,7 @@
 class_name ShooterRogueBossTuning
 extends RefCounted
 
+const NAMES := {"triangle": "赤焰三角", "tide": "潮汐圆环", "vine": "藤蔓方阵"}
 # ID, menu label, default, minimum, maximum, step.
 const COMMON := [
 	["phase_time", "转阶段无敌（秒）", 1.5, 0.05, 10.0, 0.05],
@@ -62,15 +63,51 @@ const TIDE := [
 	["summon_count", "二阶段绿色近战目标数量", 4.0, 0.0, 8.0, 1.0],
 	["summon_interval", "补员等待基准（秒，随机 ±25%）", 2.0, 0.2, 30.0, 0.05],
 ]
+const VINE := [
+	["health", "生命", 540.0, 1.0, 10000.0, 1.0],
+	["phase_two_cooldown_scale", "二阶段技能冷却倍率", 0.65, 0.05, 0.95, 0.05],
+	["double_cast_interval", "二阶段两色间隔（秒）", 0.65, 0.15, 10.0, 0.05],
+	["vine_warning", "藤蔓预警（秒）", 1.0, 0.05, 10.0, 0.05],
+	["vine_length", "藤蔓直线长度（px）", 260.0, 40.0, 510.0, 1.0],
+	["vine_width", "藤蔓宽度（px）", 18.0, 4.0, 60.0, 1.0],
+	["vine_time", "藤蔓存续（秒）", 8.0, 0.05, 30.0, 0.05],
+	["vine_damage", "单次藤蔓接触伤害", 18.0, 0.0, 1000.0, 1.0],
+	["vine_interval", "单条藤蔓接触伤害间隔（秒）", 0.75, 0.05, 10.0, 0.05],
+	["seed_warning", "种子弹预警（秒）", 0.6, 0.05, 10.0, 0.05],
+	["seed_count", "种子弹每波弹数", 5.0, 1.0, 18.0, 1.0],
+	["seed_waves", "每种颜色的种子弹波数", 3.0, 2.0, 8.0, 1.0],
+	["seed_interval", "同色种子弹波间隔（秒）", 0.3, 0.05, 5.0, 0.05],
+	["seed_spread", "种子弹扇形全角（度）", 58.0, 8.0, 180.0, 1.0],
+	["seed_speed", "种子弹速度（px/s）", 375.0, 20.0, 3000.0, 1.0],
+	["seed_damage", "单颗种子弹伤害", 10.0, 0.0, 1000.0, 1.0],
+	["sweep_warning", "横扫预警（秒）", 0.6, 0.05, 10.0, 0.05],
+	["sweep_range", "横扫触发距离（px）", 150.0, 85.0, 280.0, 1.0],
+	["sweep_angle", "横扫扇形全角（度）", 95.0, 25.0, 180.0, 1.0],
+	["sweep_cooldown", "横扫冷却（秒）", 7.0, 0.0, 30.0, 0.05],
+	["sweep_damage", "横扫伤害", 18.0, 0.0, 1000.0, 1.0],
+	["sweep_push", "横扫击退（px）", 86.0, 0.0, 500.0, 1.0],
+	["laser_warning", "激光预警（秒）", 0.75, 0.05, 10.0, 0.05],
+	["laser_time", "激光持续（秒）", 0.22, 0.05, 3.0, 0.01],
+	["laser_width", "激光宽度（px）", 8.0, 2.0, 30.0, 1.0],
+	["laser_damage", "激光伤害", 22.0, 0.0, 1000.0, 1.0],
+	["laser_cooldown", "激光冷却（秒）", 4.5, 0.0, 30.0, 0.05],
+]
 
 
 static func fields(id: String) -> Array:
-	return COMMON + (TRIANGLE if id == "triangle" else TIDE)
+	match id:
+		"triangle":
+			return COMMON + TRIANGLE
+		"tide":
+			return COMMON + TIDE
+		"vine":
+			return COMMON + VINE
+	return []
 
 
 static func defaults() -> Dictionary:
 	var result := {}
-	for id in ["triangle", "tide"]:
+	for id in NAMES:
 		var values := {}
 		for field: Array in fields(id):
 			values[field[0]] = field[2]

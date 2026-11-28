@@ -177,11 +177,12 @@ func _build_boss_page(tabs: TabContainer) -> void:
 	var sections := HBoxContainer.new()
 	sections.add_theme_constant_override("separation", 26)
 	page.add_child(sections)
-	for id: String in ["triangle", "tide"]:
+	for id: String in ShooterRogueBossTuning.NAMES:
 		var column := VBoxContainer.new()
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sections.add_child(column)
-		var grid := _section(column, "赤焰三角" if id == "triangle" else "潮汐圆环", 2)
+		var container: BoxContainer = page if id == "vine" else sections
+		container.add_child(column)
+		var grid := _section(column, ShooterRogueBossTuning.NAMES[id], 2)
 		var inputs := {}
 		for field: Array in ShooterRogueBossTuning.fields(id):
 			_label(grid, field[1]).size_flags_horizontal = Control.SIZE_EXPAND_FILL

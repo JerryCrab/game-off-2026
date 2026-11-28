@@ -5,7 +5,7 @@ signal phase_changed(phase_number: int)
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 
-enum Move { DASH, FIRE_RING, FIREBALLS, WATER_WALL, BUBBLES, VORTEX }
+enum Move { DASH, FIRE_RING, FIREBALLS, WATER_WALL, BUBBLES, VORTEX, VINES, SEEDS, SWEEP, LASER }
 enum State { REST, WARNING, DASH, TRANSITION, WALL_RECOVERY, WATER_SWEEP }
 
 const RED := ShooterColor.Hue.RED
@@ -26,7 +26,7 @@ var state := State.REST
 var active_move := Move.DASH
 var attack_root: Node2D
 var settings: Dictionary
-var ring_projectiles: Array[ShooterProjectile]
+var attack_projectiles: Array[ShooterProjectile]
 var warning_hue := RED
 var gap_angle := 0.0
 var time_left := 0.85
@@ -59,7 +59,7 @@ func _ready() -> void:
 		var triangle := ConvexPolygonShape2D.new()
 		triangle.points = PackedVector2Array([TIP, LEFT, RIGHT])
 		collider.shape = triangle
-	else:
+	elif _tide():
 		(collider.shape as CircleShape2D).radius = TIDE_RADIUS
 		collision_mask = ShooterArena.WORLD
 		target.add_collision_exception_with(self)
@@ -69,6 +69,10 @@ func _ready() -> void:
 
 func _triangle() -> bool:
 	return variant == RogueRooms.Encounter.TRIANGLE
+
+
+func _tide() -> bool:
+	return variant == RogueRooms.Encounter.RING
 
 
 func _seconds(field: String) -> float:
@@ -130,10 +134,10 @@ func _on_health_changed(current: float, maximum: int) -> void:
 	_dash_hit = false
 	_second_wave = false
 	for move: Move in _move_cooldowns:
-		_move_cooldowns[move] = minf(_move_cooldowns[move], _move_cooldown())
+		_move_cooldowns[move] = minf(_move_cooldowns[move], _move_cooldown(move))
 	if _triangle():
 		collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
-	else:
+	elif _tide():
 		combat_color = BLUE
 		_last_defense_hue = BLUE
 	phase_changed.emit(phase)
@@ -147,19 +151,19 @@ func clear_attacks() -> void:
 			node.collision_layer = 0
 			node.remove_from_group(&"shooter_enemies")
 		node.queue_free()
-	for projectile in ring_projectiles:
+	for projectile in attack_projectiles:
 		if is_instance_valid(projectile):
 			projectile.hide()
 			projectile.set_physics_process(false)
 			projectile.remove_from_group(&"shooter_projectiles")
 			projectile.queue_free()
-	ring_projectiles.clear()
+	attack_projectiles.clear()
 
 
 func _physics_process(delta: float) -> void:
 	if target.health <= 0.0:
 		return
-	if not _triangle():
+	if _tide():
 		_tick_tide_motion(delta)
 	time_left = maxf(0.0, time_left - delta)
 	for move: Move in _move_cooldowns:
@@ -238,6 +242,10 @@ func _choose_move() -> void:
 		allowed = [Move.WATER_WALL, Move.BUBBLES]
 		if distance >= 125.0:
 			allowed.append(Move.VORTEX)
+	_select_move(allowed)
+
+
+func _select_move(allowed: Array[Move]) -> void:
 	var available: Array[Move] = []
 	for move in allowed:
 		if _move_cooldowns.get(move, 0.0) <= 0.0:
@@ -339,12 +347,20 @@ func _rest_after_move(seconds: float, recovery_state := State.REST) -> void:
 	state = recovery_state
 	time_left = seconds
 	_last_move = active_move
-	_move_cooldowns[active_move] = _move_cooldown() + seconds
+	_move_cooldowns[active_move] = _move_cooldown(active_move) + seconds
 
 
-func _move_cooldown() -> float:
-	var base := _seconds("cooldown")
+func _move_cooldown(move: Move) -> float:
+	var base := _base_move_cooldown(move)
 	return base * _seconds("phase_two_cooldown_scale") if phase == 2 else base
+
+
+func _base_move_cooldown(_move: Move) -> float:
+	return _seconds("cooldown")
+
+
+func boss_projectile_speed() -> float:
+	return _seconds("ring_speed")
 
 
 func _aim_charge(aim: Vector2) -> void:

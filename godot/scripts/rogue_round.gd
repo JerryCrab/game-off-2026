@@ -19,6 +19,11 @@ const HUES := {
 	"W": ShooterColor.Hue.WHITE, "R": ShooterColor.Hue.RED, "G": ShooterColor.Hue.GREEN,
 	"B": ShooterColor.Hue.BLUE, "K": ShooterColor.Hue.BLACK,
 }
+const BOSS_CONFIG_IDS := {
+	RogueRooms.Encounter.TRIANGLE: "triangle",
+	RogueRooms.Encounter.RING: "tide",
+	RogueRooms.Encounter.VINE: "vine",
+}
 const SHIFT_HINT_RANGE := 420.0
 const BATTLE_SIZE := Vector2i(1024, 720)
 const BATTLE_OFFSET := ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position
@@ -404,12 +409,12 @@ func _boss_encounter() -> bool:
 
 
 func _spawn_test_boss() -> void:
-	_boss = ShooterRogueBoss.new()
+	_boss = ShooterRogueVineBoss.new() if test_encounter == RogueRooms.Encounter.VINE else ShooterRogueBoss.new()
 	_boss.name = "Boss"
 	_boss.variant = test_encounter
-	var id := "triangle" if test_encounter == RogueRooms.Encounter.TRIANGLE else "tide"
+	var id: String = BOSS_CONFIG_IDS[test_encounter]
 	_boss.settings = RogueSettings.boss_stats(id).duplicate()
-	_boss.position = RogueArena.tile_to_px(17.0, 8.0)
+	_boss.position = RogueArena.ROOM.get_center() if test_encounter == RogueRooms.Encounter.VINE else RogueArena.tile_to_px(17.0, 8.0)
 	_boss.facing = Vector2.LEFT
 	if test_encounter == RogueRooms.Encounter.TRIANGLE:
 		_boss.rotation = PI
@@ -434,16 +439,16 @@ func _spawn_boss_projectile(origin: Vector2, direction: Vector2, from_player: bo
 		hue: ShooterColor.Hue) -> void:
 	var projectile := _spawn_projectile(origin, direction, from_player, damage, hue)
 	if projectile != null:
-		projectile.launch_speed = float(_boss.settings["ring_speed"])
-		_boss.ring_projectiles = _boss.ring_projectiles.filter(func(shot: Variant) -> bool: return is_instance_valid(shot))
-		_boss.ring_projectiles.append(projectile)
+		projectile.launch_speed = _boss.boss_projectile_speed()
+		_boss.attack_projectiles = _boss.attack_projectiles.filter(func(shot: Variant) -> bool: return is_instance_valid(shot))
+		_boss.attack_projectiles.append(projectile)
 
 
 func _update_boss_hud() -> void:
 	if not is_instance_valid(_boss) or _boss.health <= 0.0:
 		_rogue_hud.set_boss("", 0.0, 0.0, "")
 		return
-	var title := "赤焰三角" if _boss.variant == RogueRooms.Encounter.TRIANGLE else "潮汐圆环"
+	var title: String = ShooterRogueBossTuning.NAMES[BOSS_CONFIG_IDS[_boss.variant]]
 	_rogue_hud.set_boss(title, _boss.health, _boss.max_health, "阶段 %d" % _boss.phase)
 
 
@@ -451,6 +456,9 @@ func _boss_phase_changed(_phase: int) -> void:
 	_update_boss_hud()
 	if test_encounter == RogueRooms.Encounter.TRIANGLE:
 		_show_banner("赤焰三角 · 第二阶段 · 双重火焰环与双波火球")
+		return
+	if test_encounter == RogueRooms.Encounter.VINE:
+		_show_banner("藤蔓方阵 · 第二阶段 · 双色攻势与红色激光")
 		return
 	_show_banner("潮汐圆环 · 第二阶段 · 蓝色防御")
 	_warn_green_summons(int(_boss.settings["summon_count"]))

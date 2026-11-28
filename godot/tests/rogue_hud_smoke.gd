@@ -64,8 +64,8 @@ func _inspect_hud() -> void:
 	_check(stats.text.contains("%s / 颗 · %d 颗" % [ShooterRogueHUD._number(shotgun.damage), shotgun.projectile_count]),
 		"Shotgun shows damage per pellet and count")
 	_player.weapon = AUTOMATIC
-	_player._weakness_left = 1.8
-	_player._splash_left = 1.25
+	_player.player_state.weakness_left = 1.8
+	_player.player_state.splash_left = 1.25
 	await process_frame
 	await process_frame
 	var statuses := _hud.get_node("CombatStatuses") as Label
@@ -77,8 +77,8 @@ func _inspect_hud() -> void:
 		and statuses.text.contains("虚弱") and statuses.text.contains("溅色锁色"), "Live stats show active damage penalty and automatic fire movement limit")
 	_check(ShooterRogueHUD.PANEL_BOUNDS.encloses(stats.get_rect())
 		and ShooterRogueHUD.PANEL_BOUNDS.encloses(statuses.get_rect()), "Live readouts fit in the narrower panel")
-	_player._weakness_left = 0.0
-	_player._splash_left = 0.0
+	_player.player_state.weakness_left = 0.0
+	_player.player_state.splash_left = 0.0
 	await process_frame
 	await process_frame
 	_check(stats.text.contains("攻击力  %s" % ShooterRogueHUD._number(automatic.damage))

@@ -462,7 +462,7 @@ func _test_vine() -> void:
 	boss._choose_move()
 	_check(boss.state == State.WARNING and boss.active_move == Move.SWEEP, "Vine can select the sweep at close range")
 	await _until_state(State.REST, 55)
-	_check(_player.health == 82.0 and _player._push_left > 0.0 and _player._stagger_left == 0.0
+	_check(_player.health == 82.0 and _player.player_state.push_left > 0.0 and _player.player_state.stagger_left == 0.0
 		and boss.time_left == 0.0 and boss._move_cooldowns[Move.SWEEP] == 7.0,
 		"Sweep knocks the player back and starts a long cooldown with zero Boss recovery")
 	boss.take_damage(boss.health - boss.max_health * 0.5)

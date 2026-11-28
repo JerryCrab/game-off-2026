@@ -11,9 +11,11 @@ signal settings_requested
 signal display_requested
 signal carry_toggled(enabled: bool)
 signal new_run_requested
+signal upgrade_grant_requested(id: StringName)
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 
+var upgrade_pool: Array[ShooterUpgrade]
 var _buttons: Array[Button] = []
 var _description: Label
 var _route: Label
@@ -118,13 +120,30 @@ func _ready() -> void:
 	_god.toggled.connect(god_toggled.emit)
 	content.add_child(_god)
 
+	var upgrades := HBoxContainer.new()
+	upgrades.add_theme_constant_override("separation", 12)
+	content.add_child(upgrades)
+	var upgrade_label := Label.new()
+	upgrade_label.text = "直接添加强化（测试）"
+	upgrades.add_child(upgrade_label)
+	for upgrade in upgrade_pool:
+		if upgrade == null:
+			continue
+		var button := Button.new()
+		button.name = "Grant_" + String(upgrade.id)
+		button.text = upgrade.title
+		button.icon = upgrade.icon
+		button.tooltip_text = upgrade.description
+		button.pressed.connect(upgrade_grant_requested.emit.bind(upgrade.id))
+		upgrades.add_child(button)
+
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	content.add_child(row)
 	var help := AcceptDialog.new()
 	help.title = "操作说明"
-	help.dialog_text = "WASD 移动\n鼠标瞄准，左键攻击\nE 换装\n左 Shift 单击换色、双击回白、长按打开轮盘\nEsc 暂停或返回\n阵亡后按 R 回到存档点"
+	help.dialog_text = "WASD 移动\n鼠标瞄准，左键攻击\nE 换装，F 选择清房强化\n左 Shift 单击换色、双击回白、长按打开轮盘\nEsc 暂停或返回\n阵亡后按 R 回到存档点"
 	help.min_size = Vector2i(360, 220)
 	add_child(help)
 	var controls := Button.new()
@@ -147,7 +166,7 @@ func _ready() -> void:
 	row.add_child(settings)
 	var new_run := Button.new()
 	new_run.text = "新的一局"
-	new_run.tooltip_text = "重新抽取路线，从教学房开始，清空存档点和遗落的武器"
+	new_run.tooltip_text = "重新抽取路线，从教学房开始，清空强化、存档点和遗落的武器"
 	new_run.custom_minimum_size = Vector2(100.0, 38.0)
 	new_run.pressed.connect(new_run_requested.emit)
 	row.add_child(new_run)

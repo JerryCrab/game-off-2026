@@ -23,7 +23,10 @@ const ABSORB_FLASH_TIME := 0.3
 
 var tuning := ShooterTuning.new()
 var arena: ShooterArena
-var weapon := DEFAULT_WEAPON
+var player_state := ShooterPlayerState.new()
+var weapon: ShooterWeapon:
+	get: return player_state.weapon
+	set(value): player_state.weapon = value
 var nearby_weapon: ShooterWeaponPickup
 var _shot_cooldown := 0.0
 var _attack_cooldown := 0.0
@@ -42,18 +45,12 @@ var color_wheel_parent: Node
 var _board_shoot := false
 var _wait_for_shoot_release := false
 var _wait_for_melee_release := false
-var _pigment: Array[float] = [0.0, 0.0, 0.0]
-var _switch_cooldown := 0.0
 var _last_switch_interval: float
-var _weakness_left := 0.0
-var _stagger_left := 0.0
 var _knockback_velocity := Vector2.ZERO
 var _break_ring_left := 0.0
 var _break_origin := Vector2.ZERO
 var _break_color := ShooterColor.Hue.WHITE
-var _splash_left := 0.0
 var _push_velocity := Vector2.ZERO
-var _push_left := 0.0
 ## 拖尾点：全局坐标、出现后的秒数、当时的颜色。被击退、攻击位移时同样留下。
 var _trail_points := PackedVector2Array()
 var _trail_ages := PackedFloat32Array()
@@ -65,6 +62,11 @@ var _absorb_hue := ShooterColor.Hue.WHITE
 var _shift_down_at := -1.0
 var _last_tap_at := -100.0
 var _wheel: ShooterColorWheel
+
+
+func _init() -> void:
+	_fighter_state = player_state
+	weapon = DEFAULT_WEAPON
 
 
 func _ready() -> void:
@@ -101,7 +103,7 @@ func _notification(what: int) -> void:
 ## 长按：呼出轮盘并进入子弹时间，松开时切到指向的颜色。
 func _update_shift_input() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	var locked := health <= 0.0 or _splash_left > 0.0 or _stagger_left > 0.0 or _push_left > 0.0
+	var locked := health <= 0.0 or player_state.splash_left > 0.0 or player_state.stagger_left > 0.0 or player_state.push_left > 0.0
 	if Input.is_action_just_pressed("shift_color"):
 		_shift_down_at = now
 	if _shift_down_at < 0.0:
@@ -152,7 +154,7 @@ func _close_wheel(keep_choice: bool) -> int:
 
 
 func _cycle_pigment_color() -> void:
-	if not is_zero_approx(_switch_cooldown):
+	if not is_zero_approx(player_state.switch_cooldown):
 		return
 	var colors := ShooterColor.PIGMENTS
 	var current := colors.find(combat_color)
@@ -165,15 +167,15 @@ func _cycle_pigment_color() -> void:
 
 ## 切到指定颜色。force 时无视换色冷却（双击切白、轮盘选择）；切完都会重新开始冷却。
 func _switch_to(hue: ShooterColor.Hue, force: bool) -> void:
-	if hue == combat_color or _splash_left > 0.0:
+	if hue == combat_color or player_state.splash_left > 0.0:
 		return
-	if not force and not is_zero_approx(_switch_cooldown):
+	if not force and not is_zero_approx(player_state.switch_cooldown):
 		return
 	if hue == ShooterColor.Hue.BLACK or (hue in ShooterColor.PIGMENTS and pigment_amount(hue) <= 0.0):
 		return
 	combat_color = hue
 	_last_switch_interval = experiment_settings.switch_interval
-	_switch_cooldown = _last_switch_interval
+	player_state.switch_cooldown = _last_switch_interval
 
 
 ## 按造成的伤害扣颜料（pigment_per_damage 大于 0 时）。白色不扣。
@@ -201,20 +203,20 @@ func _physics_process(delta: float) -> void:
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_swing_left = maxf(0.0, _swing_left - delta)
 	if pigment_experiment:
-		_weakness_left = maxf(0.0, _weakness_left - delta)
-		if is_zero_approx(_weakness_left):
-			_weakness_left = 0.0
+		player_state.weakness_left = maxf(0.0, player_state.weakness_left - delta)
+		if is_zero_approx(player_state.weakness_left):
+			player_state.weakness_left = 0.0
 		_break_ring_left = maxf(0.0, _break_ring_left - delta)
-		_switch_cooldown = maxf(0.0, _switch_cooldown - delta)
-		if _splash_left > 0.0:
-			_splash_left = maxf(0.0, _splash_left - delta)
-			if _splash_left == 0.0 and combat_color in ShooterColor.PIGMENTS and pigment_amount(combat_color) <= 0.0:
+		player_state.switch_cooldown = maxf(0.0, player_state.switch_cooldown - delta)
+		if player_state.splash_left > 0.0:
+			player_state.splash_left = maxf(0.0, player_state.splash_left - delta)
+			if player_state.splash_left == 0.0 and combat_color in ShooterColor.PIGMENTS and pigment_amount(combat_color) <= 0.0:
 				combat_color = ShooterColor.Hue.WHITE
-		if _stagger_left > 0.0:
+		if player_state.stagger_left > 0.0:
 			_update_stagger(delta)
 			tick_feedback(delta)
 			return
-		if _push_left > 0.0:
+		if player_state.push_left > 0.0:
 			_update_push(delta)
 			tick_feedback(delta)
 			return
@@ -232,7 +234,7 @@ func _physics_process(delta: float) -> void:
 	if not aim.is_zero_approx():
 		facing = aim
 	if pigment_experiment:
-		if not is_instance_valid(color_wheel_parent) and _splash_left == 0.0 and Input.is_action_just_pressed("shift_color"):
+		if not is_instance_valid(color_wheel_parent) and player_state.splash_left == 0.0 and Input.is_action_just_pressed("shift_color"):
 			_cycle_pigment_color()
 		_update_weapon_pickup()
 		_update_weapon_attack(delta, shooting and not _wait_for_shoot_release)
@@ -329,8 +331,8 @@ func _update_weapon_attack(delta: float, shooting: bool) -> void:
 		return
 	if shooting and (automatic or Input.is_action_just_pressed("shoot")) and is_zero_approx(_attack_cooldown):
 		_winding_weapon = configured_weapon()
-		_attack_cooldown = _winding_weapon.interval
-		_weapon_windup = _winding_weapon.windup
+		_attack_cooldown = player_state.attack_interval(_winding_weapon)
+		_weapon_windup = player_state.attack_windup(_winding_weapon)
 		if _weapon_windup == 0.0:
 			_fire_weapon(_winding_weapon)
 	if automatic and shooting:
@@ -366,19 +368,19 @@ func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 
 
 func configured_weapon() -> ShooterWeapon:
-	return experiment_settings.weapon_stats[weapon.kind] if experiment_settings != null else weapon
+	return player_state.configured_weapon()
 
 
 func movement_speed_limit(attacking: bool) -> float:
-	return move_speed * configured_weapon().firing_move_scale if pigment_experiment and attacking else move_speed
+	return player_state.movement_speed(pigment_experiment and attacking)
 
 
 func weapon_output(attack_weapon: ShooterWeapon) -> float:
-	return attack_weapon.damage * experiment_settings.weakness_dealt if _weakness_left > 0.0 else float(attack_weapon.damage)
+	return player_state.weapon_output(attack_weapon)
 
 
 func timed_combat_statuses() -> Dictionary[String, float]:
-	return {"破韧硬直": _stagger_left, "虚弱": _weakness_left, "溅色锁色": _splash_left, "受击位移": _push_left}
+	return player_state.timed_combat_statuses()
 
 
 func _swing(
@@ -420,11 +422,11 @@ func _in_swing(at: Vector2, reach: float, half_angle: float) -> bool:
 func pigment_amount(hue: ShooterColor.Hue) -> float:
 	if hue not in ShooterColor.PIGMENTS:
 		return 0.0
-	return _pigment[hue - ShooterColor.Hue.RED]
+	return player_state.pigments[hue - ShooterColor.Hue.RED]
 
 
 func pigment_limit(hue: ShooterColor.Hue) -> float:
-	return experiment_settings.pigment_limits[hue - ShooterColor.Hue.RED]
+	return player_state.pigment_limit(hue)
 
 
 func apply_experiment_settings(settings: ShooterExperimentSettings, opening: bool) -> void:
@@ -456,7 +458,7 @@ func refill_pigments() -> void:
 
 func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, impact_direction: Vector2) -> float:
 	var damage := super.resolve_attack_damage(base_damage, attack_color, impact_direction)
-	var was_weak := _weakness_left > 0.0
+	var was_weak := player_state.weakness_left > 0.0
 	if pigment_experiment and attack_color == combat_color and attack_color in ShooterColor.PIGMENTS:
 		var current := pigment_amount(attack_color)
 		var absorbed := minf(current, maxf(0.0, base_damage - damage))
@@ -468,13 +470,13 @@ func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, i
 
 
 func _break_guard(hue: ShooterColor.Hue, impact_direction: Vector2) -> void:
-	_weakness_left = experiment_settings.weakness_duration
-	_stagger_left = experiment_settings.stagger_duration
+	player_state.weakness_left = experiment_settings.weakness_duration
+	player_state.stagger_left = experiment_settings.stagger_duration
 	var direction := -facing if impact_direction.is_zero_approx() else impact_direction.normalized()
 	_break_origin = global_position
 	var knockback := direction * experiment_settings.guard_break_distance
-	if _stagger_left > 0.0:
-		_knockback_velocity = knockback / _stagger_left
+	if player_state.stagger_left > 0.0:
+		_knockback_velocity = knockback / player_state.stagger_left
 	else:
 		_knockback_velocity = Vector2.ZERO
 		move_and_collide(knockback)
@@ -485,10 +487,10 @@ func _break_guard(hue: ShooterColor.Hue, impact_direction: Vector2) -> void:
 
 
 func _update_stagger(delta: float) -> void:
-	var step := minf(delta, _stagger_left)
-	_stagger_left = maxf(0.0, _stagger_left - delta)
-	if is_zero_approx(_stagger_left):
-		_stagger_left = 0.0
+	var step := minf(delta, player_state.stagger_left)
+	player_state.stagger_left = maxf(0.0, player_state.stagger_left - delta)
+	if is_zero_approx(player_state.stagger_left):
+		player_state.stagger_left = 0.0
 	velocity = Vector2.ZERO
 	if not _knockback_velocity.is_zero_approx() and move_and_collide(_knockback_velocity * step):
 		_knockback_velocity = Vector2.ZERO
@@ -497,24 +499,24 @@ func _update_stagger(delta: float) -> void:
 ## 被敌人冲刺或带击退的攻击打中：在 knockback_time 内被推开，期间不能移动和攻击。
 ## 破韧硬直里已经有破韧击退，不再叠加。
 func apply_knockback(offset: Vector2, _stun := 0.0, _volley := 0, _stack := 1) -> void:
-	if health <= 0.0 or _stagger_left > 0.0 or offset.length() <= 0.5:
+	if health <= 0.0 or player_state.stagger_left > 0.0 or offset.length() <= 0.5:
 		return
-	if offset.length() < _push_velocity.length() * _push_left:
+	if offset.length() < _push_velocity.length() * player_state.push_left:
 		return
 	var duration := knockback_time()
 	if duration <= 0.0:
 		move_and_collide(offset)
 		return
 	_push_velocity = offset / duration
-	_push_left = duration
+	player_state.push_left = duration
 
 
 func _update_push(delta: float) -> void:
 	velocity = Vector2.ZERO
-	var step := minf(delta, _push_left)
-	_push_left = maxf(0.0, _push_left - delta)
+	var step := minf(delta, player_state.push_left)
+	player_state.push_left = maxf(0.0, player_state.push_left - delta)
 	if move_and_collide(_push_velocity * step) != null:
-		_push_left = 0.0
+		player_state.push_left = 0.0
 
 
 ## 吸收掉落物时在身上闪一圈该颜色的光环。
@@ -526,7 +528,7 @@ func absorb_flash(hue: ShooterColor.Hue) -> void:
 
 func _set_pigment(hue: ShooterColor.Hue, amount: float) -> void:
 	var remaining := clampf(amount, 0.0, pigment_limit(hue))
-	_pigment[hue - ShooterColor.Hue.RED] = remaining
+	player_state.pigments[hue - ShooterColor.Hue.RED] = remaining
 	pigment_changed.emit(hue, remaining)
 	if remaining == 0.0 and combat_color == hue:
 		combat_color = ShooterColor.Hue.WHITE
@@ -536,12 +538,12 @@ func _set_pigment(hue: ShooterColor.Hue, amount: float) -> void:
 func apply_splash(hue: ShooterColor.Hue, duration: float) -> void:
 	if not pigment_experiment or hue not in ShooterColor.PIGMENTS or health <= 0.0:
 		return
-	_splash_left = duration
+	player_state.splash_left = duration
 	combat_color = hue
 
 
 func splash_time_left() -> float:
-	return _splash_left
+	return player_state.splash_left
 
 
 func receive_splash_attack(damage: float, hue: ShooterColor.Hue, direction: Vector2, duration: float,
@@ -561,10 +563,10 @@ func _draw() -> void:
 			false, 5.0, true)
 		draw_circle(origin, radius + 4.0, Color(1.0, 0.96, 0.85, remaining),
 			false, 2.0, true)
-	if pigment_experiment and not is_zero_approx(_switch_cooldown):
+	if pigment_experiment and not is_zero_approx(player_state.switch_cooldown):
 		var radius := BODY_RADIUS + 17.0
 		var start_angle := -PI / 2.0
-		var remaining := _switch_cooldown / _last_switch_interval
+		var remaining := player_state.switch_cooldown / _last_switch_interval
 		draw_arc(Vector2.ZERO, radius, start_angle, start_angle + TAU, 32,
 			Color("#456270"), 3.0, true)
 		draw_arc(Vector2.ZERO, radius, start_angle, start_angle + TAU * remaining, 32,
@@ -598,17 +600,17 @@ func _draw() -> void:
 			Color(ShooterColor.PALETTE[_absorb_hue], 0.8 * (1.0 - progress)), false, 3.0, true)
 	draw_immunity_feedback()
 	draw_brace_feedback()
-	if _splash_left > 0.0:
+	if player_state.splash_left > 0.0:
 		var splash_tint := ShooterColor.PALETTE[combat_color]
-		var splash_text := "溅色 · 不能换色 %.1fs" % (ceilf(_splash_left * 10.0) / 10.0)
+		var splash_text := "溅色 · 不能换色 %.1fs" % (ceilf(player_state.splash_left * 10.0) / 10.0)
 		draw_circle(Vector2.ZERO, BODY_RADIUS + 7.0, splash_tint, false, 3.0, true)
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-90, -46), splash_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 180, 15, 4, Color("#121820"))
 		draw_string(ThemeDB.fallback_font, Vector2(-90, -46), splash_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 180, 15, splash_tint)
-	if _weakness_left > 0.0:
-		var marker := "硬直 · 虚弱 %.1fs" if _stagger_left > 0.0 else "虚弱 %.1fs"
-		var seconds := ceilf(_weakness_left * 10.0) / 10.0
+	if player_state.weakness_left > 0.0:
+		var marker := "硬直 · 虚弱 %.1fs" if player_state.stagger_left > 0.0 else "虚弱 %.1fs"
+		var seconds := ceilf(player_state.weakness_left * 10.0) / 10.0
 		draw_circle(Vector2.ZERO, BODY_RADIUS + 4.0, WEAKNESS_TINT, false, 2.0, true)
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-72, -28), marker % seconds,
 			HORIZONTAL_ALIGNMENT_CENTER, 144, 15, 4, Color("#121820"))

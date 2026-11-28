@@ -34,7 +34,7 @@ func _run() -> void:
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		_set_pigment(hue, 0.0)
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
-	_check(_player.combat_color == WHITE and is_zero_approx(_player.get("_switch_cooldown")),
+	_check(_player.combat_color == WHITE and is_zero_approx(_player.player_state.switch_cooldown),
 		"With all pigment empty, Shift leaves the white fallback active")
 	_player.take_damage(_player.health)
 	await _key(KEY_R)
@@ -94,15 +94,15 @@ func _check_switch_and_knife() -> void:
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
 	_check(_player.combat_color == RED and _player.pigment_amount(RED) == 100.0,
 		"Left Shift switches immediately without spending pigment")
-	var started_cooldown: float = _player.get("_switch_cooldown")
+	var started_cooldown: float = _player.player_state.switch_cooldown
 	_check(started_cooldown > 0.45 and started_cooldown <= 0.5,
 		"A successful switch starts the half-second cooldown")
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
 	_check(_player.combat_color == RED, "The cooldown rejects an early second switch")
 	await _key(KEY_ESCAPE)
-	var paused_cooldown: float = _player.get("_switch_cooldown")
+	var paused_cooldown: float = _player.player_state.switch_cooldown
 	await _ticks(8)
-	_check(paused and _player.get("_switch_cooldown") == paused_cooldown,
+	_check(paused and _player.player_state.switch_cooldown == paused_cooldown,
 		"The visible cooldown is driven by the paused gameplay timer")
 	await _key(KEY_ESCAPE)
 
@@ -136,7 +136,7 @@ func _check_switch_and_knife() -> void:
 	_check(_player.pigment_amount(BLUE) == 98.0, "A missed knife attack still spends two pigment")
 	await _ticks(31)
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
-	_check(_player.combat_color == BLUE and is_zero_approx(_player.get("_switch_cooldown")),
+	_check(_player.combat_color == BLUE and is_zero_approx(_player.player_state.switch_cooldown),
 		"When blue is the only available color, Shift keeps it without starting cooldown")
 	_set_pigment(RED, 1.0)
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)

@@ -14,23 +14,34 @@ const HIT_FLASH_TIME := 0.12
 const IMMUNE_FLASH_TIME := 0.32
 const BRACE_FLASH_TIME := 0.45
 
-@export_range(1, 1000, 1) var max_health := 100
-@export_range(1.0, 1000.0) var move_speed := 200.0
+var _fighter_state := ShooterFighterState.new()
 
-var health: float
+@export_range(1, 1000, 1) var max_health: int:
+	get: return _fighter_state.max_health
+	set(value): _fighter_state.max_health = value
+@export_range(1.0, 1000.0) var move_speed: float:
+	get: return _fighter_state.move_speed
+	set(value): _fighter_state.move_speed = value
+
+var health: float:
+	get: return _fighter_state.health
+	set(value): _fighter_state.health = value
 var pigment_experiment := false
-var experiment_settings: ShooterExperimentSettings
+var experiment_settings: ShooterExperimentSettings:
+	get: return _fighter_state.experiment_settings
+	set(value): _fighter_state.experiment_settings = value
 var hit_flash := 0.0
 var immune_flash := 0.0
 var brace_flash := 0.0
 ## 最后一次打中自己的颜色，用来判断是不是克制击杀。
 var last_attack_color := ShooterColor.Hue.WHITE
 var facing := Vector2.RIGHT
-var combat_color := ShooterColor.Hue.WHITE:
+var combat_color: ShooterColor.Hue:
+	get: return _fighter_state.combat_color
 	set(value):
 		if combat_color == value:
 			return
-		combat_color = value
+		_fighter_state.combat_color = value
 		color_changed.emit(value)
 		queue_redraw()
 

@@ -21,6 +21,8 @@ var _health: Label
 var _color: Label
 var _stats: Label
 var _statuses: Label
+var _upgrade_icons: GridContainer
+var _empty_upgrades: Label
 var _boss_label: Label
 var _boss_progress := -1.0
 var _health_ratio := 0.0
@@ -45,6 +47,16 @@ func _ready() -> void:
 	_stats = _panel_label("", 284, 138, 15, TEXT, "WeaponStats")
 	_statuses = _panel_label("", 430, 96, 15, GOLD, "CombatStatuses")
 	_panel_label("强化与遗物", 541, 23, 15, DIM)
+	_empty_upgrades = _panel_label("暂无强化", 573, 26, 14, DIM)
+	var scroll := ScrollContainer.new()
+	scroll.name = "UpgradeInventory"
+	scroll.position = PANEL_BOUNDS.position + Vector2(PANEL_PADDING, 570)
+	scroll.size = Vector2(PANEL_CONTENT_WIDTH, PANEL_BOUNDS.size.y - 584)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	_upgrade_icons = GridContainer.new()
+	_upgrade_icons.columns = 4
+	scroll.add_child(_upgrade_icons)
 	room_label = _label("", ROOM_TITLE_BOUNDS.position, ROOM_TITLE_BOUNDS.size, 19, TEXT, "RoomStatus")
 	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_label = _label("", BOSS_BOUNDS.position + Vector2(9, 1),
@@ -114,9 +126,9 @@ func refresh_player(player: ShooterPlayer) -> void:
 	var damage := "攻击力  %s" % _number(player.weapon_output(weapon))
 	if weapon.projectile_count > 1:
 		damage += " / 颗 · %d 颗" % weapon.projectile_count
-	var interval := "攻击间隔  %s 秒" % _number(weapon.interval)
+	var interval := "攻击间隔  %s 秒" % _number(player.player_state.attack_interval(weapon))
 	if weapon.windup > 0.0:
-		interval += "\n攻击前摇  %s 秒" % _number(weapon.windup)
+		interval += "\n攻击前摇  %s 秒" % _number(player.player_state.attack_windup(weapon))
 	_stats.text = "武器  %s\n%s\n%s\n%s" % [weapon.title, speed, damage, interval]
 	var statuses := player.timed_combat_statuses()
 	var lines: PackedStringArray = []
@@ -124,6 +136,37 @@ func refresh_player(player: ShooterPlayer) -> void:
 		if statuses[status] > 0.0:
 			lines.append("%s  %.1f 秒" % [status, ceilf(statuses[status] * 10.0) / 10.0])
 	_statuses.text = "\n".join(lines)
+
+
+func refresh_upgrades(inventory: ShooterUpgradeInventory) -> void:
+	for child in _upgrade_icons.get_children():
+		_upgrade_icons.remove_child(child)
+		child.queue_free()
+	var stacks := inventory.snapshot()
+	_empty_upgrades.visible = stacks.is_empty()
+	for id in stacks:
+		var upgrade := inventory.definition(id)
+		var badge := Panel.new()
+		badge.name = String(id)
+		badge.custom_minimum_size = Vector2(30, 37)
+		badge.tooltip_text = "%s（%d 层）\n%s" % [upgrade.title, stacks[id], upgrade.description]
+		_upgrade_icons.add_child(badge)
+		var icon := TextureRect.new()
+		icon.texture = upgrade.icon
+		icon.position = Vector2(4, 0)
+		icon.size = Vector2(22, 22)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(icon)
+		var count := Label.new()
+		count.text = "×%d" % stacks[id]
+		count.position = Vector2(0, 20)
+		count.size.x = 30
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		count.add_theme_font_size_override("font_size", 12)
+		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(count)
 
 
 static func _number(value: float) -> String:
@@ -139,10 +182,6 @@ func _draw() -> void:
 	for index in range(3):
 		_bar(Rect2(content_left, panel_top + 165 + index * 43, PANEL_CONTENT_WIDTH, 6),
 			_ratios[index], ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]])
-	for index in range(5):
-		var slot := Rect2(content_left + index * 34, panel_top + 570, 29, 29)
-		draw_rect(slot, Color("#101c22"))
-		draw_rect(slot, BORDER, false, 1.0)
 	_draw_route()
 	if _boss_progress >= 0.0:
 		draw_rect(BOSS_BOUNDS, PANEL)

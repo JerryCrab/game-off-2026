@@ -64,9 +64,19 @@ static var mid_boss_override := RogueRooms.Encounter.NORMAL
 static var lost_weapons: Dictionary = {}
 ## 下一个房间开场时显示的提示。
 static var notice := ""
+static var run_upgrades: Dictionary = {}
+static var claimed_upgrade_rooms: Dictionary = {}
+static var checkpoint_upgrades: Dictionary = {}
 ## 第一次进入时加载团队默认配置（godot/config/rogue_default.json）。
 static var defaults_loaded := false
 
+@export var upgrade_pool: Array[ShooterUpgrade] = [
+	preload("res://resources/upgrades/attack.tres"),
+	preload("res://resources/upgrades/attack_rate.tres"),
+]
+
+var _entry_upgrades: Dictionary
+var _upgrade_pickups: Array[ShooterUpgradePickup] = []
 var _room: Dictionary
 var _rules: Dictionary
 var _wave := 0
@@ -113,7 +123,8 @@ func _ready() -> void:
 	_room = RogueRooms.ROOMS[room_index]
 	_rules = RogueSettings.room_rules(_room["id"])
 	var new_checkpoint := false
-	if bool(_rules.get("checkpoint", false)):
+	var is_checkpoint := bool(_rules.get("checkpoint", false))
+	if is_checkpoint:
 		new_checkpoint = checkpoint_step != run_step or checkpoint_branch != in_branch
 		checkpoint_step = run_step
 		checkpoint_branch = in_branch
@@ -149,6 +160,11 @@ func _ready() -> void:
 	next_load = "restart"
 	var floored := _apply_pigment_floor()
 	entry_state = _capture_player_state()
+	_player.player_state.upgrades.restore(run_upgrades, upgrade_pool)
+	_entry_upgrades = _capture_upgrade_progress()
+	if is_checkpoint:
+		checkpoint_upgrades = _entry_upgrades
+	_player.player_state.upgrades.changed.connect(_on_upgrades_changed)
 	_player.health_changed.connect(_update_health)
 	_player.color_changed.connect(_update_color)
 	_player.died.connect(_finish)
@@ -259,6 +275,7 @@ func _build_hud() -> void:
 			"branch_id": RogueRooms.BRANCH_ROOM, "type": kind})
 	_rogue_hud.set_route(nodes, run_step, in_branch, branch_completed)
 	_rogue_hud.refresh_player(_player)
+	_rogue_hud.refresh_upgrades(_player.player_state.upgrades)
 	_banner = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 80.0), Vector2(936.0, 30.0), 21, Color("#f2f5ff"))
 	_shift_label = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 600.0), Vector2(936.0, 36.0), 24, Color("#f2c14e"))
 	_shift_label.hide()
@@ -270,6 +287,7 @@ func _build_hud() -> void:
 	hud.move_child($HUD/EndScreen, -1)
 	_menu = RogueMenu.new()
 	_menu.name = "RogueMenu"
+	_menu.upgrade_pool = upgrade_pool
 	hud.add_child(_menu)
 	_menu.room_chosen.connect(_choose_room)
 	_menu.encounter_chosen.connect(_choose_encounter)
@@ -281,6 +299,7 @@ func _build_hud() -> void:
 	_menu.settings_requested.connect(_open_settings)
 	_menu.display_requested.connect(_open_display)
 	_menu.new_run_requested.connect(_start_new_run)
+	_menu.upgrade_grant_requested.connect(_grant_test_upgrade)
 	_settings_menu = RogueSettingsMenu.new()
 	_settings_menu.name = "RogueSettingsMenu"
 	hud.add_child(_settings_menu)
@@ -402,6 +421,7 @@ func _physics_process(delta: float) -> void:
 	_update_shift_hint(delta)
 	_track_lost_weapons()
 	if _cleared:
+		_update_upgrade_pickups()
 		_reveal_branch()
 		_check_doors()
 		return
@@ -872,8 +892,99 @@ func _room_cleared() -> void:
 		text += "，上方黄色岔路通往%s" % branch["name"]
 	if _drop_reward_weapon():
 		text = "黑色精英倒下了，掉出%s！走过去按 E 拿起，再走右边出口" % ROOM_WEAPONS[_room["reward_weapon"]].title
+	_spawn_upgrade_choices()
+	if not _upgrade_pickups.is_empty():
+		text += "\n靠近强化按 F 二选一"
 	_show_banner(text, true)
 	_update_spawn_status()
+
+
+func _spawn_upgrade_choices() -> void:
+	if claimed_upgrade_rooms.has(_room["id"]):
+		return
+	var pair := _player.player_state.upgrades.draw_pair(upgrade_pool)
+	if pair.is_empty():
+		return
+	var positions := _upgrade_positions()
+	for index in range(positions.size()):
+		var pickup := ShooterUpgradePickup.new()
+		pickup.upgrade = pair[index]
+		pickup.position = positions[index]
+		_world.add_child(pickup)
+		_upgrade_pickups.append(pickup)
+
+
+## 优先把两件强化放在玩家附近可直达的位置，避开墙体和门。
+func _upgrade_positions() -> Array[Vector2]:
+	var area := RogueArena.ROOM.grow(-55.0)
+	var candidates: Array[Vector2] = []
+	for x in range(ceili(area.position.x), floori(area.end.x), 24):
+		for y in range(ceili(area.position.y), floori(area.end.y), 24):
+			var at := Vector2(x, y)
+			if _rogue_arena.cover_boxes().any(func(box: Rect2) -> bool: return box.grow(24.0).has_point(at)):
+				continue
+			candidates.append(at)
+	var player_at := _player.global_position
+	var target := player_at.lerp(RogueArena.ROOM.get_center(), 0.24)
+	candidates.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		return a.distance_squared_to(target) < b.distance_squared_to(target))
+	for require_sight in [true, false]:
+		var positions: Array[Vector2] = []
+		for at in candidates:
+			if at.distance_to(player_at) < 48.0 or (require_sight and not _player.has_clear_shot(at)):
+				continue
+			if not positions.is_empty() and at.distance_to(positions[0]) < 108.0:
+				continue
+			positions.append(at)
+			if positions.size() == 2:
+				return positions
+	return []
+
+
+func _update_upgrade_pickups() -> void:
+	var reached: ShooterUpgradePickup
+	for pickup in _upgrade_pickups:
+		pickup.in_reach = (_player.global_position.distance_to(pickup.global_position) <= pickup.REACH
+			and _player.has_clear_shot(pickup.global_position))
+		if pickup.in_reach:
+			reached = pickup
+	if reached == null or not Input.is_action_just_pressed("collect_upgrade"):
+		return
+	if not _player.player_state.upgrades.grant(reached.upgrade):
+		_show_notice("这项强化已达到叠加上限")
+		return
+	claimed_upgrade_rooms[_room["id"]] = true
+	_show_notice("获得强化 · " + reached.upgrade.title)
+	for pickup in _upgrade_pickups:
+		pickup.queue_free()
+	_upgrade_pickups.clear()
+	_banner.text = _banner.text.get_slice("\n", 0)
+
+
+func _on_upgrades_changed() -> void:
+	var inventory := _player.player_state.upgrades
+	run_upgrades = inventory.snapshot()
+	_rogue_hud.refresh_upgrades(inventory)
+	_rogue_hud.refresh_player(_player)
+
+
+func _grant_test_upgrade(id: StringName) -> void:
+	if _finished:
+		return
+	for upgrade in upgrade_pool:
+		if upgrade != null and upgrade.id == id:
+			if _player.player_state.upgrades.grant(upgrade):
+				_show_notice("已添加测试强化 · " + upgrade.title)
+			return
+
+
+static func _capture_upgrade_progress() -> Dictionary:
+	return {"upgrades": run_upgrades.duplicate(), "claimed": claimed_upgrade_rooms.duplicate()}
+
+
+static func _restore_upgrade_progress(progress: Dictionary) -> void:
+	run_upgrades = (progress.get("upgrades", {}) as Dictionary).duplicate()
+	claimed_upgrade_rooms = (progress.get("claimed", {}) as Dictionary).duplicate()
 
 
 ## 清房后掉落房间的奖励武器（彩虹枪），放在最后一个敌人倒下的地方。没有奖励时返回 false。
@@ -992,6 +1103,8 @@ static func _new_run() -> void:
 	rolled_mid_boss = RogueRooms.MID_BOSS_CHOICES[rng.randi_range(0, RogueRooms.MID_BOSS_CHOICES.size() - 1)]
 	mid_boss_override = RogueRooms.Encounter.NORMAL
 	lost_weapons.clear()
+	_restore_upgrade_progress({})
+	checkpoint_upgrades = {}
 
 
 ## 菜单跳到某个房间时，把它放进路线里对应的一步（同一档的另一个房间会被替换）。
@@ -1149,7 +1262,7 @@ func _finish() -> void:
 	super._finish()
 	var save: Dictionary = RogueRooms.ROOMS[_checkpoint_room()]
 	($HUD/EndScreen/Message/Title as Label).text = "你倒下了"
-	var line := "按 R 回到存档点 %s %s · %s\n满血、默认武器、按该房间设定的颜料重来" % [
+	var line := "按 R 回到存档点 %s %s · %s\n满血、默认武器、按该房间设定的颜料重来，强化回到存档点状态" % [
 		save["id"], save["group"], save["name"]]
 	if not dropped.is_empty():
 		line += "\n%s留在了倒下的地方，再走到这个房间还能捡回来" % dropped
@@ -1163,6 +1276,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _respawn_at_checkpoint() -> void:
+	_restore_upgrade_progress(checkpoint_upgrades)
 	run_step = checkpoint_step
 	in_branch = checkpoint_branch
 	notice = "回到存档点，按默认状态重来"
@@ -1294,6 +1408,8 @@ func _choose_encounter(encounter: int) -> void:
 
 
 func _load_room(index: int, mode := "restart") -> void:
+	if mode == "restart":
+		_restore_upgrade_progress(_entry_upgrades)
 	next_load = mode
 	room_index = index
 	get_tree().paused = false

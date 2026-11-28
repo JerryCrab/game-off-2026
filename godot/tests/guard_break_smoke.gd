@@ -32,7 +32,7 @@ func _run() -> void:
 	_player.take_damage(_player.health)
 	await _key(KEY_R)
 	_bind()
-	_check(_remaining("_weakness_left") == 0.0 and _remaining("_stagger_left") == 0.0
+	_check(_player.player_state.weakness_left == 0.0 and _player.player_state.stagger_left == 0.0
 		and _player.combat_color == WHITE, "A new round begins without guard break effects")
 	print("Guard break smoke checks: %d total, %d failed" % [_checks, _failures])
 	quit(1 if _failures else 0)
@@ -52,7 +52,7 @@ func _test_offensive_depletion() -> void:
 	await _shoot()
 	_check(_player.combat_color == WHITE and _player.pigment_amount(RED) == 0.0,
 		"The last colored attack still returns to white")
-	_check(_remaining("_weakness_left") == 0.0 and _remaining("_stagger_left") == 0.0
+	_check(_player.player_state.weakness_left == 0.0 and _player.player_state.stagger_left == 0.0
 		and _remaining("_break_ring_left") == 0.0, "Offensive depletion causes no guard break")
 
 
@@ -69,19 +69,19 @@ func _test_melee_break_and_weakness() -> void:
 	red_melee.call("_attack")
 	_check(_player.combat_color == WHITE and _player.pigment_amount(RED) == 0.0
 		and _player.health == 97.5, "The breaking hit uses the pre-break damage rules")
-	_check(_remaining("_weakness_left") == 3.0 and _remaining("_stagger_left") == 0.5
+	_check(_player.player_state.weakness_left == 3.0 and _player.player_state.stagger_left == 0.5
 		and _remaining("_break_ring_left") > 0.0, "A guard break starts weakness, stagger and burst")
 	_check(_remaining("_weapon_windup") == 0.0, "Guard break interrupts the unfinished sword swing")
 	_player.receive_attack(10, RED)
 	_check(_player.health == 82.5, "Stagger grants no immunity and weakness increases incoming damage")
 
 	await _key(KEY_ESCAPE)
-	var paused_weakness := _remaining("_weakness_left")
-	var paused_stagger := _remaining("_stagger_left")
+	var paused_weakness := _player.player_state.weakness_left
+	var paused_stagger := _player.player_state.stagger_left
 	var paused_position := _player.position
 	await _ticks(8)
-	_check(paused and paused_weakness == _remaining("_weakness_left")
-		and paused_stagger == _remaining("_stagger_left") and _player.position == paused_position,
+	_check(paused and paused_weakness == _player.player_state.weakness_left
+		and paused_stagger == _player.player_state.stagger_left and _player.position == paused_position,
 		"Pause freezes weakness and knockback")
 	await _key(KEY_ESCAPE)
 
@@ -97,8 +97,8 @@ func _test_melee_break_and_weakness() -> void:
 		"Melee guard break pushes the player 96 pixels away from the attacker")
 
 	await _key(KEY_SHIFT, KEY_LOCATION_LEFT)
-	_check(_player.combat_color == GREEN and _remaining("_weakness_left") > 0.0
-		and _remaining("_stagger_left") == 0.0,
+	_check(_player.combat_color == GREEN and _player.player_state.weakness_left > 0.0
+		and _player.player_state.stagger_left == 0.0,
 		"After stagger the player can switch colors while weakness continues")
 	var blue_enemy := _enemy_at(Vector2(730, 365), BLUE)
 	_aim(blue_enemy.position)
@@ -109,7 +109,7 @@ func _test_melee_break_and_weakness() -> void:
 	await _ticks(16)
 	_check(blue_enemy.health == 25.0, "The weakened shot still gets the favorable color multiplier")
 	await _ticks(181)
-	_check(_remaining("_weakness_left") == 0.0 and _remaining("_break_ring_left") == 0.0,
+	_check(_player.player_state.weakness_left == 0.0 and _remaining("_break_ring_left") == 0.0,
 		"The burst fades and weakness expires")
 	await _shoot()
 	await _ticks(16)
@@ -126,14 +126,14 @@ func _test_projectile_break_at_wall() -> void:
 	await _ticks(20)
 	_check(_player.position.x < 45.0 and _player.position.x >= 37.9,
 		"Projectile knockback uses bullet direction and stops at the wall")
-	_check(_player.combat_color == WHITE and _remaining("_weakness_left") > 0.0,
+	_check(_player.combat_color == WHITE and _player.player_state.weakness_left > 0.0,
 		"A projectile can cause a guard break")
 	_player.combat_color = GREEN
 	_player.call("_set_pigment", GREEN, 4.0)
 	var previous_health := _player.health
 	_player.receive_attack(10, GREEN, Vector2.LEFT)
 	_check(_player.health == previous_health - 9.0 and _player.combat_color == WHITE
-		and _remaining("_weakness_left") == 3.0,
+		and _player.player_state.weakness_left == 3.0,
 		"A repeat break magnifies unabsorbed damage and refreshes weakness")
 
 

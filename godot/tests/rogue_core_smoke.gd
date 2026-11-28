@@ -250,7 +250,7 @@ func _test_fire_and_summons() -> void:
 	_round.set("god_mode", false)
 	_player.health = 100.0
 	_player.combat_color = Hue.WHITE
-	_player._splash_left = 0.0
+	_player.player_state.splash_left = 0.0
 	await _until(func() -> bool: return field.covers(field.global_position), 65)
 	_check(_player.combat_color == field.hue and _player.splash_time_left() > 0.0 and _player.health < 100.0,
 		"Fireball impact damages and splashes the player with its pigment")
@@ -265,7 +265,7 @@ func _test_fire_and_summons() -> void:
 	_check(_core.combat_color == Hue.BLACK, "Core returns to black when the stain expires")
 	_player.health = 100.0
 	_player.combat_color = Hue.WHITE
-	_player._splash_left = 0.0
+	_player.player_state.splash_left = 0.0
 	_player.global_position = CENTER + Vector2(46.0, 0.0)
 	_core._contact_left = 0.0
 	await _ticks(3)

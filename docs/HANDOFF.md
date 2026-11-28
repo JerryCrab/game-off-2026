@@ -1,4 +1,4 @@
-# 交接说明（2026-11-28，v0.5.22）
+# 交接说明（2026-11-28，v0.5.23）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -19,14 +19,15 @@ GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是�
 |---|---|
 | `combat_color.gd` | 颜色枚举、克制关系、伤害倍率表、击退倍率表 |
 | `fighter.gd` | 玩家和敌人的基类：受伤、`colored_knockback`（按颜色表结算击退）、「顶住」/免疫提示 |
+| `fighter_state.gd` / `player_state.gd` | 玩家当前状态、基础数值和叠加强化后的有效数值 |
 | `player.gd` | 移动（惯性）、拖尾、换色、武器攻击、破韧、溅色、被击退、吸收光环 |
 | `enemy.gd` | 敌人：攻击、被击退与停顿、精英外圈 |
 | `enemy_behavior.gd` | 敌人状态机：追击、冲刺、变色、受击反应（近战反扑 / 远程找掩体） |
 | `rogue_enemy_behavior.gd` | 肉鸽房间的出场行为：巡逻、警戒、风筝、包抄、据守、静止 |
 | `arena.gd` / `rogue_arena.gd` | 场地、寻路、掩体查找；肉鸽房间 24×16 格、出口和岔路门 |
 | `round.gd` | 颜料实验的回合逻辑，肉鸽回合的父类 |
-| `rogue_round.gd` | 肉鸽测试：路线推进、存档点、遗落武器、波次、清房吸收、Esc 菜单 |
-| `rogue_hud.gd` | 路线与房间波次、玩家状态及武器实时读数、Boss 血条和强化／遗物预留区 |
+| `rogue_round.gd` | 肉鸽测试：路线推进、存档点、遗落武器、波次、清房吸收、强化二选一及进房／存档快照、Esc 菜单 |
+| `rogue_hud.gd` | 路线与房间波次、玩家状态及武器实时读数、Boss 血条和强化图标、层数、悬浮说明 |
 | `rogue_display_menu.gd` | 窗口尺寸和全屏预览、显示器可用区域限制、本机显示偏好 |
 | `rogue_rooms.gd` | 敌人类型数值、房间数据、路线 `RUN` |
 | `rogue_boss.gd` | 赤焰三角与潮汐圆环的招式，Boss 共用阶段、冷却和攻击清理逻辑 |
@@ -39,9 +40,10 @@ GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是�
 | `experiment_menu.gd` / `rogue_settings_menu.gd` | 设置菜单（肉鸽 7 页）及配置导入导出 |
 | `experiment_config_file.gd` / `rogue_config_file.gd` | 配置文件读写、校验、缺项补全 |
 | `pickup.gd` / `weapon_pickup.gd` | 颜料掉落、颜料桶、武器拾取（含「遗落」） |
+| `upgrade.gd` / `upgrade_inventory.gd` / `upgrade_pickup.gd` | 强化资源契约、按 ID 记层数与加总修正、场内二选一掉落 |
 | `projectile.gd` | 子弹，带击退、叠加编号 |
 
-武器默认值在 `godot/resources/weapons/*.tres`。
+武器默认值在 `godot/resources/weapons/*.tres`。强化定义位于 `godot/resources/upgrades/`，添加到 `rogue_round.gd`的 `upgrade_pool` 即可进入掉落池和 Esc 测试入口。池内要有至少两项不同且可授予的强化。层数及房间领取记录随本局快照，参数导入导出只包含配置。
 
 ## 参数与配置
 

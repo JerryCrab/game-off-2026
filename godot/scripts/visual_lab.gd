@@ -247,7 +247,7 @@ func _build_icons() -> void:
 
 
 func _build_actors() -> void:
-	var players := _card("玩家 · 白 / 红 / 绿 / 蓝")
+	var players := _card("玩家光晕 · 白 / 红 / 绿 / 蓝")
 	var melee := _card("颜料实验与肉鸽 · 近战")
 	var ranged := _card("颜料实验与肉鸽 · 远程")
 	_enemy(_card("基础对照 · 近战菱形"), Vector2(155, 73), RED, false, false)
@@ -256,7 +256,11 @@ func _build_actors() -> void:
 		var hue := hues[index]
 		var at := Vector2(45 + index * 55, 75)
 		if hue != BLACK:
-			_player(players, Vector2(53 + index * 68, 75), hue)
+			var player := _player(players, Vector2(53 + index * 68, 75), hue)
+			var glow := func(elapsed: float) -> void:
+				player._body_glow_time = elapsed
+				player.queue_redraw()
+			player.create_tween().set_loops().tween_method(glow, 0.0, player.BODY_GLOW_CYCLE, player.BODY_GLOW_CYCLE)
 		_enemy(melee, at, hue)
 		_enemy(ranged, at, hue, true)
 	for id in ROOMS.TYPES:
@@ -427,6 +431,11 @@ func _build_fields() -> void:
 		field.gap_center = RogueArena.ROOM.get_center()[1 - axis]
 		field.radius = 105.0
 		field._wall_position = 330.0
+		var flow_time := field.WATER_FRAME_COUNT * field.WATER_FRAME_TIME
+		var flow := func(elapsed: float) -> void:
+			field._remaining = field.lifetime - elapsed
+			field.queue_redraw()
+		field.create_tween().set_loops().tween_method(flow, 0.0, flow_time, flow_time)
 	var vines := _card("藤蔓穿刺 · 双色全长线")
 	_beam(vines, Vector2(6, 44), Vector2(304, 65), RED, true, true)
 	_beam(vines, Vector2(6, 111), Vector2(304, 100), GREEN, false, true)

@@ -12,6 +12,9 @@ const SWING_TIME := 0.15
 const MELEE_HALF_ANGLE := PI * 0.30
 const GUARD_BREAK_RING_TIME := 0.55
 const COLOR_FLASH_TIME := 0.30
+const BODY_GLOW_FRAMES: Array[int] = [0, 1, 2, 3, 2, 1]
+const BODY_GLOW_FRAME_TIME := 0.10
+const BODY_GLOW_CYCLE := BODY_GLOW_FRAME_TIME * 6.0
 const WEAKNESS_TINT := Color("#d9befa")
 const TRAIL_SPACING := 7.0
 const BODY_PUSH_SCALE := 2.5
@@ -49,6 +52,7 @@ var _board_shoot := false
 var _wait_for_shoot_release := false
 var _wait_for_melee_release := false
 var _last_switch_interval: float
+var _body_glow_time := BODY_GLOW_FRAME_TIME * 2.0
 var _color_flash_left := 0.0
 var _color_flash_hue := ShooterColor.Hue.WHITE
 var _knockback_velocity := Vector2.ZERO
@@ -204,6 +208,7 @@ func resume_input() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_body_glow_time = fposmod(_body_glow_time + delta, BODY_GLOW_CYCLE)
 	_update_trail(delta)
 	_absorb_left = maxf(0.0, _absorb_left - delta)
 	_shot_cooldown = maxf(0.0, _shot_cooldown - delta)
@@ -617,7 +622,9 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, _winding_weapon.reach, facing.angle() - half_angle,
 				facing.angle() + half_angle, 24, Color(tint, 0.45), 2.0, true)
 	var color := Color("#ffcc8e") if hit_flash > 0.0 else tint
-	draw_circle(Vector2.ZERO, BODY_RADIUS, color, true, -1.0, true)
+	var glow_frame := BODY_GLOW_FRAMES[mini(floori(_body_glow_time / BODY_GLOW_FRAME_TIME), BODY_GLOW_FRAMES.size() - 1)]
+	ShooterVfx.sheet_frame(self, ShooterVfx.PLAYER_GLOW, Vector2i(4, 1), glow_frame,
+		Vector2.ZERO, Vector2(48.0, 48.0), color)
 	draw_circle(Vector2.ZERO, BODY_RADIUS, tint.lightened(0.4), false, 2.0, true)
 	draw_line(facing * 8.0, facing * 23.0, tint, 4.0, true)
 	if pigment_experiment:

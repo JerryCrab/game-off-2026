@@ -4,6 +4,11 @@ extends Node2D
 enum Kind { FIRE, WATER, VORTEX }
 
 const WALL_HALF_WIDTH := 19.0
+const WATER_FRAME_COUNT := 18
+const WATER_FRAME_TIME := 0.06
+const WATER_FRAME_WIDTH := 96.0
+## 图集每格两侧的透明留白固定，裁出真正的水流后按命中宽度等比平铺。
+const WATER_STREAM := Rect2(25, 0, 46, 180)
 var kind: Kind
 var target: ShooterPlayer
 var hue: ShooterColor.Hue
@@ -140,13 +145,34 @@ func _draw_water(tint: Color, pending: bool) -> void:
 	if end <= start:
 		return
 	var gap_axis := 1 - wall_axis
-	var before := Rect2(to_local(_water_vector(start, room.position[gap_axis])),
-		_water_vector(end - start, gap_center - radius - room.position[gap_axis]))
-	var after := Rect2(to_local(_water_vector(start, gap_center + radius)),
-		_water_vector(end - start, room.end[gap_axis] - gap_center - radius))
-	for segment in [before, after]:
-		draw_rect(segment, Color(tint, 0.28 if pending else 0.53))
-		draw_rect(segment, tint, false, 2)
+	var gap_start := clampf(gap_center - radius, room.position[gap_axis], room.end[gap_axis])
+	var gap_end := clampf(gap_center + radius, room.position[gap_axis], room.end[gap_axis])
+	var elapsed := warning - _warning_left + lifetime - _remaining
+	var frame := posmod(floori(elapsed / WATER_FRAME_TIME), WATER_FRAME_COUNT)
+	var horizontal := wall_axis == Vector2.AXIS_Y
+	var wall_width := end - start
+	var clip := _wall_position + WALL_HALF_WIDTH - end if horizontal else start - (_wall_position - WALL_HALF_WIDTH)
+	var source_scale := WATER_STREAM.size.x / (WALL_HALF_WIDTH * 2.0)
+	var source_x := frame * WATER_FRAME_WIDTH + WATER_STREAM.position.x + clip * source_scale
+	var source_width := wall_width * source_scale
+	var tile_length := WATER_STREAM.size.y / source_scale
+	for segment in [Vector2(room.position[gap_axis], gap_start), Vector2(gap_end, room.end[gap_axis])]:
+		var span: float = segment.y - segment.x
+		if span <= 0.0:
+			continue
+		var origin := to_local(_water_vector(end if horizontal else start, segment.x))
+		draw_set_transform(origin, -PI * 0.5 if horizontal else 0.0)
+		var bounds := Rect2(0.0, 0.0, wall_width, span)
+		draw_rect(bounds, Color(tint, 0.12 if pending else 0.20))
+		for index in ceili(span / tile_length):
+			var offset := index * tile_length
+			var length := minf(tile_length, span - offset)
+			var source := Rect2(source_x, 0.0, source_width, length * source_scale)
+			draw_texture_rect_region(ShooterVfx.WATERFALL, Rect2(0.0, offset, wall_width, length),
+				source, Color(tint, 0.35 if pending else 0.90))
+		if pending:
+			draw_rect(bounds, Color(tint, 0.65), false, 1.5)
+		draw_set_transform(Vector2.ZERO)
 	if pending:
 		var guide := to_local(_water_vector(_water_edge() + wall_direction * 52, gap_center))
 		draw_line(guide - Vector2(12, 0), guide + Vector2(12, 0), tint.lightened(0.6), 3, true)

@@ -19,6 +19,8 @@ const CHARGE := preload("res://resources/vfx/brackeys/predrawn/charge_7x6.png")
 const IMPACT_SPARK := preload("res://resources/vfx/light-particle-pack-v1/spark_streak_256.png")
 const STATE_BACKLIGHT := preload("res://resources/vfx/light-particle-pack-v1/radial_soft_256.png")
 const STATE_STAR := preload("res://resources/vfx/light-particle-pack-v1/flare_star4_256.png")
+const PLAYER_GLOW := preload("res://resources/vfx/free-textures-of-light/player-glow.png")
+const WATERFALL := preload("res://resources/vfx/waterfall/waterfall.png")
 const RING_REGION := Rect2(6, 0, 482, 449)
 
 

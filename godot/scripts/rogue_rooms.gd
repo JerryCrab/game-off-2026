@@ -42,8 +42,16 @@ const WALL_RING := [[6, 5], [18, 5], [18, 11], [6, 11]]
 ## checkpoint：进入这个房间时存档，阵亡后回到这里，按默认状态重来。
 ## 一局的路线：每一步从列表里随机选一个房间，一局之内不变。梯度 2 的房间开岔路通向 S，
 ## 从 S 的出口出来接着走梯度 3。两个 Boss 还没做：第一个 Boss 在教学 2 和梯度 1 之间，最终 Boss 在梯度 3 之后。
-const RUN := [["1"], ["2"], ["1A", "1B"], ["2B", "2C"], ["3A", "3C"]]
+enum Encounter { NORMAL, TRIANGLE, RING }
+
+const TEST_ROOM := "TEST"
+const RUN := [["1"], ["2"], ["1A", "1B"], ["2B", "2C"], ["3A", "3C"], [TEST_ROOM]]
 const BRANCH_ROOM := "S"
+const TEST_BUCKETS := {
+	Encounter.NORMAL: [[5, 3, "R", 40, 0], [5, 13, "G", 40, 0], [18, 13, "B", 40, 0]],
+	Encounter.TRIANGLE: [[4, 3, "R", 40, 0], [4, 13, "B", 40, 0], [20, 3, "B", 40, 0], [20, 13, "R", 40, 0]],
+	Encounter.RING: [[5, 3, "G", 40, 0], [5, 13, "G", 40, 0], [20, 13, "R", 40, 0]],
+}
 
 const ROOMS := [
 	{
@@ -199,6 +207,16 @@ const ROOMS := [
 		"groups": [
 			{"type": "E02", "color": "K", "beh": "警戒", "members": [[18, 6]], "wave": 1, "f": 180},
 			{"type": "M03", "color": "B", "beh": "据守", "members": [[16, 2], [21, 10]], "wave": 1, "f": 180},
+		],
+	},
+	{
+		"id": TEST_ROOM, "name": "敌人测试房", "group": "末尾测试", "tier": 4, "checkpoint": true,
+		"desc": "无障碍房间。用菜单下方的遭遇选择复测普通敌人、赤焰三角或潮汐圆环。",
+		"cover": [], "pigments": [75, 75, 75], "next_wave": 0, "drop": 1.0,
+		"weapons": [[4, 5, "sword"], [4, 11, "automatic"]],
+		"groups": [
+			{"type": "M02", "color": "G", "beh": "追击", "members": [[16, 6], [16, 10]], "wave": 1},
+			{"type": "M03", "color": "B", "beh": "据守", "members": [[20, 8]], "wave": 1, "f": 180},
 		],
 	},
 ]

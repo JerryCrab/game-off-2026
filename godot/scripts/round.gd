@@ -464,7 +464,7 @@ func _show_damage_number(amount: float, hue: ShooterColor.Hue, enemy: ShooterEne
 	label.add_theme_color_override("font_outline_color", Color("#0b1116"))
 	label.add_theme_constant_override("outline_size", 4)
 	var font_size := 19
-	match ShooterColor.relation(hue, enemy.combat_color):
+	match ShooterColor.relation(hue, enemy.damage_feedback_hue()):
 		ShooterColor.Relation.ADVANTAGE:
 			font_size = 27
 		ShooterColor.Relation.DISADVANTAGE:

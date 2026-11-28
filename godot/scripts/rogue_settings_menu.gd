@@ -1,5 +1,5 @@
 extends ShooterExperimentMenu
-## 肉鸽测试的参数菜单：沿用颜料实验的四页设置，再加「肉鸽敌人」「肉鸽房间」两页。
+## 肉鸽测试的参数菜单：保留实验四页，加入肉鸽敌人、房间和 Boss 参数。
 ## 导出的文件同时包含两部分；也能导入颜料实验导出的配置，此时只替换实验部分。
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
@@ -30,6 +30,7 @@ var _rogue_file := RogueConfigFile.new()
 var _type_inputs: Dictionary = {}
 var _room_inputs: Dictionary = {}
 var _global_inputs: Dictionary = {}
+var _boss_inputs: Dictionary = {}
 
 
 func _init() -> void:
@@ -45,6 +46,7 @@ func _ready() -> void:
 	_add_notes(tabs)
 	_build_type_page(tabs)
 	_build_room_page(tabs)
+	_build_boss_page(tabs)
 	for node in find_children("*", "Label", true, false):
 		var label := node as Label
 		if label.text == "实验设置":
@@ -162,6 +164,33 @@ func _rogue_number(parent: Control, id: String, low: float, high: float, step: f
 	return spin
 
 
+func _build_boss_page(tabs: TabContainer) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Boss 参数"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(scroll)
+	var page := VBoxContainer.new()
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation", 10)
+	scroll.add_child(page)
+	_label(page, "Boss 参数在重开测试房后生效。")
+	var sections := HBoxContainer.new()
+	sections.add_theme_constant_override("separation", 26)
+	page.add_child(sections)
+	for id: String in ["triangle", "tide"]:
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sections.add_child(column)
+		var grid := _section(column, "赤焰三角" if id == "triangle" else "潮汐圆环", 2)
+		var inputs := {}
+		for field: Array in ShooterRogueBossTuning.fields(id):
+			_label(grid, field[1]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var spin := _rogue_number(grid, "Rogue_boss_%s_%s" % [id, field[0]], field[3], field[4], field[5])
+			spin.get_line_edit().accessibility_name = field[1]
+			inputs[field[0]] = spin
+		_boss_inputs[id] = inputs
+
+
 func open_rogue(settings: ShooterExperimentSettings, status: String) -> void:
 	_load_rogue(RogueSettings.current())
 	open(settings, status)
@@ -183,9 +212,12 @@ func _load_rogue(source: Dictionary) -> void:
 	var globals: Dictionary = source["globals"]
 	for key: String in _global_inputs:
 		(_global_inputs[key] as SpinBox).value = float(globals[key])
+	for id: String in _boss_inputs:
+		for field: String in _boss_inputs[id]:
+			(_boss_inputs[id][field] as SpinBox).value = float(source["bosses"][id][field])
 
 
-## 把两页肉鸽参数写回 RogueSettings。
+## 把肉鸽参数写回 RogueSettings。
 func read_rogue() -> Dictionary:
 	var result := RogueSettings.defaults()
 	for id: String in _type_inputs:
@@ -200,13 +232,16 @@ func read_rogue() -> Dictionary:
 				result["rooms"][id][field] = _read_number(control as SpinBox)
 	for key: String in _global_inputs:
 		result["globals"][key] = _read_number(_global_inputs[key])
+	for id: String in _boss_inputs:
+		for field: String in _boss_inputs[id]:
+			result["bosses"][id][field] = _read_number(_boss_inputs[id][field])
 	return result
 
 
 func _reset() -> void:
 	super._reset()
 	_load_rogue(RogueSettings.defaults())
-	show_message("默认值已填入（含肉鸽两页），继续或重开时应用。")
+	show_message("默认值已填入（含肉鸽参数），继续或重开时应用。")
 
 
 func _open_config_dialog(exporting: bool) -> void:
@@ -240,7 +275,7 @@ func _save_rogue(path: String) -> String:
 	if not file.store_string(JSON.stringify(data, "\t", true, true) + "\n"):
 		return "写入文件失败。"
 	file.flush()
-	return "已导出肉鸽测试配置（含实验参数和肉鸽两页）。" if file.get_error() == OK else "保存文件失败。"
+	return "已导出肉鸽测试配置（含实验和肉鸽参数）。" if file.get_error() == OK else "保存文件失败。"
 
 
 func _load_rogue_file(path: String) -> String:
@@ -290,4 +325,4 @@ func _load_rogue_file(path: String) -> String:
 	if with_rogue:
 		_rogue_file.apply(rogue_values)
 		return "肉鸽测试配置已导入，选择「继续」或「重开」应用。" + note
-	return "颜料实验配置已导入（肉鸽两页保持不变），选择「继续」或「重开」应用。" + note
+	return "颜料实验配置已导入，肉鸽参数保留，选择「继续」或「重开」应用。" + note

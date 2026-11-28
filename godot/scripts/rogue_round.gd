@@ -40,6 +40,8 @@ static var branch_completed := false
 ## 最近的存档点：路线第几步、是否在岔路房间。
 static var checkpoint_step := 0
 static var checkpoint_branch := false
+static var test_encounter := RogueRooms.Encounter.TRIANGLE
+static var checkpoint_encounter := RogueRooms.Encounter.TRIANGLE
 ## 阵亡时留在房间里的武器：房间 id → [{kind, pos}]。一局之内保留，捡走后移除。
 static var lost_weapons: Dictionary = {}
 ## 下一个房间开场时显示的提示。
@@ -71,6 +73,8 @@ var _notice: Label
 var _notice_tween: Tween
 var _lost_pickups: Array = []
 var _leaving := false
+var _boss: ShooterRogueBoss
+var _summon_pending := false
 
 
 func _ready() -> void:
@@ -90,6 +94,8 @@ func _ready() -> void:
 		new_checkpoint = checkpoint_step != run_step or checkpoint_branch != in_branch
 		checkpoint_step = run_step
 		checkpoint_branch = in_branch
+		if _room["id"] == RogueRooms.TEST_ROOM:
+			checkpoint_encounter = test_encounter
 
 	_rogue_arena = _arena as RogueArena
 	_rogue_arena.build_room(_room["cover"], _room.get("labels", []), _room.get("branch", false))
@@ -128,6 +134,9 @@ func _ready() -> void:
 
 	_build_hud()
 	_place_items()
+	if _boss_encounter():
+		_release_buckets(0)
+		_spawn_test_boss()
 	_build_waves()
 	_update_health(_player.health, _player.max_health)
 	_update_color(_player.combat_color)
@@ -177,8 +186,12 @@ func _build_hud() -> void:
 	var nodes: Array[Dictionary] = []
 	for index in run_rooms:
 		var data: Dictionary = RogueRooms.ROOMS[index]
-		nodes.append({"id": data["id"], "branch": data.get("branch", false),
-			"branch_id": RogueRooms.BRANCH_ROOM, "type": data.get("type", "tutorial" if data["tier"] == 0 else "combat")})
+		var test_room: bool = data["id"] == RogueRooms.TEST_ROOM
+		var kind := "tutorial" if data["tier"] == 0 else "combat"
+		if test_room and test_encounter != RogueRooms.Encounter.NORMAL:
+			kind = "boss"
+		nodes.append({"id": "测" if test_room else data["id"], "branch": data.get("branch", false),
+			"branch_id": RogueRooms.BRANCH_ROOM, "type": kind})
 	_rogue_hud.set_route(nodes, run_step, in_branch, branch_completed)
 	_rogue_hud.refresh_player(_player)
 	_banner = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 80.0), Vector2(936.0, 30.0), 21, Color("#f2f5ff"))
@@ -194,6 +207,7 @@ func _build_hud() -> void:
 	_menu.name = "RogueMenu"
 	hud.add_child(_menu)
 	_menu.room_chosen.connect(_choose_room)
+	_menu.encounter_chosen.connect(_choose_encounter)
 	_menu.carry_toggled.connect(func(enabled: bool) -> void: carry_enabled = enabled)
 	_menu.resume_requested.connect(_close_menu)
 	_menu.hint_toggled.connect(_set_shift_hint)
@@ -288,7 +302,8 @@ func _release_buckets(after_wave: int) -> void:
 	if _buckets_released.has(after_wave):
 		return
 	_buckets_released[after_wave] = true
-	for entry in _room.get("buckets", []):
+	var buckets: Array = RogueRooms.TEST_BUCKETS[test_encounter] if _room["id"] == RogueRooms.TEST_ROOM else _room.get("buckets", [])
+	for entry in buckets:
 		if int(entry[4]) != after_wave:
 			continue
 		var hue: ShooterColor.Hue = HUES[entry[2]]
@@ -299,6 +314,8 @@ func _release_buckets(after_wave: int) -> void:
 
 
 func _build_waves() -> void:
+	if _boss_encounter():
+		return
 	for entry in _room["groups"]:
 		var group: Dictionary = entry
 		var wave: int = group.get("wave", 0)
@@ -322,7 +339,7 @@ func _physics_process(delta: float) -> void:
 	if _cleared:
 		_check_doors()
 		return
-	if not _wave_timer.is_stopped():
+	if _summon_pending or not _wave_timer.is_stopped():
 		return
 	var alive := _alive_count()
 	if alive == 0:
@@ -361,11 +378,12 @@ func _begin_wave(wave: int) -> void:
 
 
 func _spawn_pending_wave() -> void:
-	if not _pending.is_empty():
+	if not _summon_pending and not _pending.is_empty():
 		_active_wave = _wave
 	for spec: Dictionary in _pending:
 		_spawn_room_enemy(spec)
 	_pending = []
+	_summon_pending = false
 	var no_points: Array[Vector2] = []
 	var no_colors: Array[Color] = []
 	_rogue_arena.set_spawn_marks(no_points, no_colors)
@@ -377,6 +395,79 @@ func _spawn_wave_now(wave: int) -> void:
 		_active_wave = wave
 	for spec: Dictionary in _waves.get(wave, []):
 		_spawn_room_enemy(spec)
+
+
+func _boss_encounter() -> bool:
+	return _room["id"] == RogueRooms.TEST_ROOM and test_encounter != RogueRooms.Encounter.NORMAL
+
+
+func _spawn_test_boss() -> void:
+	_boss = ShooterRogueBoss.new()
+	_boss.name = "Boss"
+	_boss.variant = test_encounter
+	var id := "triangle" if test_encounter == RogueRooms.Encounter.TRIANGLE else "tide"
+	_boss.settings = RogueSettings.boss_stats(id).duplicate()
+	_boss.position = RogueArena.tile_to_px(17.0, 8.0)
+	_boss.facing = Vector2.LEFT
+	if test_encounter == RogueRooms.Encounter.TRIANGLE:
+		_boss.rotation = PI
+	_boss.target = _player
+	_boss.arena = _arena
+	_boss.motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	_boss.experiment_settings = _experiment_settings
+	_boss.attack_root = Node2D.new()
+	_boss.attack_root.name = "BossAttacks"
+	_world.add_child(_boss.attack_root)
+	_boss.projectile_requested.connect(_spawn_boss_projectile)
+	_boss.attack_received.connect(_show_damage_number.bind(_boss))
+	_boss.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
+	_boss.health_changed.connect(func(_current: float, _maximum: int) -> void: _update_boss_hud())
+	_boss.phase_changed.connect(_boss_phase_changed)
+	_boss.died.connect(_enemy_died.bind(_boss))
+	_enemies.add_child(_boss)
+	_update_boss_hud()
+
+
+func _spawn_boss_projectile(origin: Vector2, direction: Vector2, from_player: bool, damage: float,
+		hue: ShooterColor.Hue) -> void:
+	var projectile := _spawn_projectile(origin, direction, from_player, damage, hue)
+	if projectile != null:
+		projectile.launch_speed = float(_boss.settings["ring_speed"])
+		_boss.ring_projectiles = _boss.ring_projectiles.filter(func(shot: Variant) -> bool: return is_instance_valid(shot))
+		_boss.ring_projectiles.append(projectile)
+
+
+func _update_boss_hud() -> void:
+	if not is_instance_valid(_boss) or _boss.health <= 0.0:
+		_rogue_hud.set_boss("", 0.0, 0.0, "")
+		return
+	var title := "赤焰三角" if _boss.variant == RogueRooms.Encounter.TRIANGLE else "潮汐圆环"
+	_rogue_hud.set_boss(title, _boss.health, _boss.max_health, "阶段 %d" % _boss.phase)
+
+
+func _boss_phase_changed(_phase: int) -> void:
+	_update_boss_hud()
+	if test_encounter == RogueRooms.Encounter.TRIANGLE:
+		_show_banner("赤焰三角 · 第二阶段 · 双重火焰环")
+		return
+	_show_banner("潮汐圆环 · 第二阶段 · 蓝色防御")
+	var desired: int = int(_boss.settings["summon_count"])
+	var points: Array[Vector2] = []
+	var colors: Array[Color] = []
+	for tile in [Vector2(6, 4), Vector2(6, 12), Vector2(12, 4), Vector2(12, 12), Vector2(18, 4), Vector2(18, 12),
+			Vector2(21, 4), Vector2(21, 12), Vector2(5, 8), Vector2(9, 8), Vector2(22, 8), Vector2(14, 8)]:
+		if points.size() >= desired:
+			break
+		var at := RogueArena.tile_to_px(tile.x, tile.y)
+		if at.distance_to(_player.global_position) < 42.0 or at.distance_to(_boss.global_position) < 54.0:
+			continue
+		points.append(at)
+		colors.append(ShooterColor.PALETTE[ShooterColor.Hue.GREEN])
+		_pending.append({"type": "M02", "beh": "追击", "pos": at, "hue": ShooterColor.Hue.GREEN})
+	if not _pending.is_empty():
+		_summon_pending = true
+		_rogue_arena.set_spawn_marks(points, colors)
+		_wave_timer.start(maxf(0.01, RogueSettings.value("spawn_warning")))
 
 
 func _spawn_room_enemy(spec: Dictionary) -> void:
@@ -480,6 +571,13 @@ func _behavior_parameters(wander_radius: float) -> ShooterEnemyBehavior.Paramete
 
 
 func _enemy_died(enemy: ShooterEnemy) -> void:
+	if enemy == _boss:
+		_boss.clear_attacks()
+		_update_boss_hud()
+		enemy.queue_free()
+		_boss = null
+		_update_spawn_status.call_deferred()
+		return
 	if _finished:
 		enemy.queue_free()
 		return
@@ -555,7 +653,7 @@ func _leave_room(branch: bool) -> void:
 	in_branch = false
 	if run_step + 1 >= run_rooms.size():
 		_new_run()
-		notice = "一局完成！两个 Boss 还没做，已从头开始新的一局（路线重新抽取）"
+		notice = "一局完成！已从头开始新的一局（路线重新抽取）"
 		_load_room(run_rooms[0], "fresh")
 		return
 	run_step += 1
@@ -574,6 +672,8 @@ static func _new_run() -> void:
 	branch_completed = false
 	checkpoint_step = 0
 	checkpoint_branch = false
+	test_encounter = RogueRooms.Encounter.TRIANGLE
+	checkpoint_encounter = test_encounter
 	lost_weapons.clear()
 
 
@@ -636,7 +736,7 @@ func _update_spawn_status() -> void:
 	if _status == null:
 		return
 	var wave_text := "待开战"
-	if _waves.is_empty() and _room.get("type", "") == "boss":
+	if _boss_encounter():
 		wave_text = "Boss 战"
 	elif _active_wave >= 0:
 		var started := 0
@@ -689,9 +789,13 @@ func _update_shift_hint(delta: float) -> void:
 			nearest = enemy
 			nearest_distance = distance
 	var wanted := -1
+	var foe_color := ShooterColor.Hue.WHITE
 	if nearest != null:
+		foe_color = nearest.combat_color
+		if nearest is ShooterRogueBoss:
+			foe_color = (nearest as ShooterRogueBoss).defense_hue_at(nearest.melee_hit_position(_player.global_position))
 		for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
-			if (ShooterColor.relation(hue, nearest.combat_color) == ShooterColor.Relation.ADVANTAGE
+			if (ShooterColor.relation(hue, foe_color) == ShooterColor.Relation.ADVANTAGE
 					and _player.pigment_amount(hue) > 0.0):
 				wanted = hue
 	if wanted >= 0 and _player.combat_color != wanted:
@@ -702,7 +806,7 @@ func _update_shift_hint(delta: float) -> void:
 		_shift_label.hide()
 		return
 	_shift_label.text = "按 左Shift 换成%s色 · %s克%s" % [
-		ShooterColor.LABELS[wanted], ShooterColor.LABELS[wanted], ShooterColor.LABELS[nearest.combat_color],
+		ShooterColor.LABELS[wanted], ShooterColor.LABELS[wanted], ShooterColor.LABELS[foe_color],
 	]
 	_shift_label.modulate.a = 0.55 + 0.45 * absf(sin(_wrong_color_time * 5.0))
 	_shift_label.show()
@@ -738,7 +842,10 @@ func _respawn_at_checkpoint() -> void:
 	run_step = checkpoint_step
 	in_branch = checkpoint_branch
 	notice = "回到存档点，按默认状态重来"
-	_load_room(_checkpoint_room(), "fresh")
+	var index := _checkpoint_room()
+	if RogueRooms.ROOMS[index]["id"] == RogueRooms.TEST_ROOM:
+		test_encounter = checkpoint_encounter
+	_load_room(index, "fresh")
 
 
 func _start_new_run() -> void:
@@ -764,7 +871,8 @@ func _input(event: InputEvent) -> void:
 			_settings_menu.hide()
 			_open_menu()
 	elif _menu.visible:
-		_close_menu()
+		if not _menu.close_encounter_choices():
+			_close_menu()
 	else:
 		get_tree().paused = true
 		_open_menu()
@@ -772,7 +880,7 @@ func _input(event: InputEvent) -> void:
 
 func _open_menu() -> void:
 	_menu.set_route(_route_text())
-	_menu.open(room_index, shift_hint_enabled, god_mode, carry_enabled)
+	_menu.open(room_index, shift_hint_enabled, god_mode, carry_enabled, test_encounter)
 
 
 func _close_menu() -> void:
@@ -854,6 +962,13 @@ func _choose_room(index: int) -> void:
 		_load_room(index, "carry")
 	else:
 		_load_room(index, "fresh")
+
+
+func _choose_encounter(encounter: int) -> void:
+	if encounter not in RogueRooms.Encounter.values():
+		return
+	test_encounter = encounter as RogueRooms.Encounter
+	_choose_room(RogueRooms.index_of(RogueRooms.TEST_ROOM))
 
 
 func _load_room(index: int, mode := "restart") -> void:

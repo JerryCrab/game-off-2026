@@ -1,0 +1,66 @@
+class_name ShooterRogueBossTuning
+extends RefCounted
+
+# ID, menu label, default, minimum, maximum, step.
+const COMMON := [
+	["phase_time", "转阶段无敌（秒）", 1.5, 0.05, 10.0, 0.05],
+	["recovery", "招式后摇（秒）", 0.8, 0.15, 10.0, 0.05],
+	["cooldown", "招式冷却（秒）", 2.5, 0.0, 30.0, 0.05],
+]
+const TRIANGLE := [
+	["health", "生命", 480.0, 1.0, 10000.0, 1.0],
+	["dash_warning", "冲撞预警（秒）", 0.8, 0.05, 10.0, 0.05],
+	["dash_speed", "冲撞速度（px/s）", 760.0, 40.0, 5000.0, 1.0],
+	["dash_damage", "冲撞伤害", 24.0, 0.0, 1000.0, 1.0],
+	["dash_push", "冲撞击退（px）", 44.0, 0.0, 500.0, 1.0],
+	["wall_stun", "撞墙硬直（秒）", 1.5, 0.05, 10.0, 0.05],
+	["ring_warning", "火焰环各层预警（秒）", 0.75, 0.05, 10.0, 0.05],
+	["ring_damage", "火焰弹伤害", 14.0, 0.0, 1000.0, 1.0],
+	["ring_speed", "火焰弹速度（px/s）", 295.0, 20.0, 3000.0, 1.0],
+	["ring_gap", "火焰环缺口（度）", 64.0, 30.0, 150.0, 1.0],
+	["ring_count", "火焰环弹位数", 28.0, 8.0, 60.0, 1.0],
+	["double_ring_interval", "双环间隔／第二环预警（秒）", 1.05, 0.15, 10.0, 0.05],
+	["double_ring_offset", "双环缺口错开角度", 73.0, 10.0, 180.0, 1.0],
+	["fire_warning", "火球飞行与落点预警（秒）", 0.85, 0.05, 10.0, 0.05],
+	["fire_damage", "火球落地伤害", 10.0, 0.0, 1000.0, 1.0],
+	["fire_radius", "火球和地火半径（px）", 34.0, 8.0, 140.0, 1.0],
+	["fire_time", "地火存续（秒）", 3.0, 0.05, 15.0, 0.05],
+	["fire_tick_damage", "单次地火伤害", 3.0, 0.0, 1000.0, 1.0],
+	["fire_interval", "地火伤害间隔（秒）", 0.5, 0.05, 5.0, 0.05],
+]
+const TIDE := [
+	["health", "生命", 440.0, 1.0, 10000.0, 1.0],
+	["water_warning", "水墙预警（秒）", 1.0, 0.05, 10.0, 0.05],
+	["water_speed", "水墙速度（px/s）", 345.0, 40.0, 3000.0, 1.0],
+	["water_damage", "水墙伤害", 20.0, 0.0, 1000.0, 1.0],
+	["water_gap", "水墙缺口宽度（px）", 120.0, 52.0, 300.0, 1.0],
+	["water_recovery", "水墙结束后摇（秒）", 1.5, 0.05, 10.0, 0.05],
+	["bubble_warning", "泡泡预警（秒）", 0.65, 0.05, 10.0, 0.05],
+	["bubble_count", "泡泡数量", 4.0, 1.0, 8.0, 1.0],
+	["bubble_health", "泡泡生命", 8.0, 1.0, 500.0, 1.0],
+	["bubble_speed", "泡泡速度（px/s）", 112.0, 20.0, 800.0, 1.0],
+	["bubble_time", "泡泡存续（秒）", 2.0, 0.05, 10.0, 0.05],
+	["bubble_damage", "泡泡爆裂伤害", 12.0, 0.0, 1000.0, 1.0],
+	["vortex_warning", "漩涡预警（秒）", 0.8, 0.05, 10.0, 0.05],
+	["vortex_radius", "漩涡牵引半径（px）", 132.0, 26.0, 300.0, 1.0],
+	["vortex_core", "漩涡中心伤害半径（px，受外半径限制）", 30.0, 5.0, 180.0, 1.0],
+	["vortex_speed", "漩涡牵引速度（px/s）", 145.0, 0.0, 900.0, 1.0],
+	["vortex_time", "漩涡存续（秒）", 4.0, 0.05, 15.0, 0.05],
+	["vortex_damage", "单次漩涡伤害", 5.0, 0.0, 1000.0, 1.0],
+	["vortex_interval", "漩涡伤害间隔（秒）", 0.5, 0.05, 5.0, 0.05],
+	["summon_count", "转阶段绿色近战数量", 4.0, 0.0, 8.0, 1.0],
+]
+
+
+static func fields(id: String) -> Array:
+	return COMMON + (TRIANGLE if id == "triangle" else TIDE)
+
+
+static func defaults() -> Dictionary:
+	var result := {}
+	for id in ["triangle", "tide"]:
+		var values := {}
+		for field: Array in fields(id):
+			values[field[0]] = field[2]
+		result[id] = values
+	return result

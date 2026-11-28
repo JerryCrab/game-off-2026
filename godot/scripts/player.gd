@@ -285,8 +285,9 @@ func _swing(
 	_swing_half_angle = half_angle
 	for node in get_tree().get_nodes_in_group(&"shooter_enemies"):
 		var enemy := node as ShooterFighter
-		if _in_swing(enemy.global_position, reach, half_angle):
-			enemy.receive_attack(damage, hue)
+		var hit := enemy.melee_hit_position(global_position, facing, reach)
+		if _in_swing(hit, reach, half_angle):
+			enemy.receive_attack(damage, hue, Vector2.ZERO, hit)
 			if melee_weapon != null and (melee_weapon.knockback > 0.0 or melee_weapon.hit_stun > 0.0):
 				var direction := global_position.direction_to(enemy.global_position)
 				enemy.colored_knockback(direction * melee_weapon.knockback, melee_weapon.hit_stun, hue)

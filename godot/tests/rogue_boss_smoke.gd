@@ -1,0 +1,241 @@
+extends SceneTree
+
+const ROOMS := preload("res://scripts/rogue_rooms.gd")
+const CFG := preload("res://scripts/rogue_settings.gd")
+const RED := ShooterColor.Hue.RED
+const GREEN := ShooterColor.Hue.GREEN
+const BLUE := ShooterColor.Hue.BLUE
+const WHITE := ShooterColor.Hue.WHITE
+const Move := ShooterRogueBoss.Move
+const State := ShooterRogueBoss.State
+
+var _round: Node2D
+var _player: ShooterPlayer
+var _boss: ShooterRogueBoss
+var _world: Node2D
+var _checks := 0
+var _failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	create_timer(35).timeout.connect(func() -> void: quit(1))
+	change_scene_to_file("res://scenes/rogue_demo.tscn")
+	await scene_changed
+	_bind()
+	await _test_route()
+	await _test_triangle()
+	await _test_tide()
+	_test_config()
+	print("Rogue boss smoke checks: %d total, %d failed" % [_checks, _failures])
+	quit(1 if _failures else 0)
+
+
+func _bind() -> void:
+	_round = current_scene as Node2D
+	_world = _round.get_node("BattleViewport/World")
+	_player = _world.get_node("Player")
+	_boss = _round.get("_boss")
+
+
+func _visit(choice: ROOMS.Encounter) -> void:
+	_round.call("_choose_encounter", choice)
+	await scene_changed
+	_bind()
+
+
+func _test_route() -> void:
+	for id in ["3A", "3C"]:
+		_round.call("_choose_room", ROOMS.index_of(id))
+		await scene_changed
+		_bind()
+		_player.health = 73.0
+		_round.call("_leave_room", false)
+		await scene_changed
+		_bind()
+		var arena := _world.get_node("Arena") as RogueArena
+		_check(_boss.variant == ROOMS.Encounter.TRIANGLE and arena.cover_boxes().is_empty()
+			and _player.health == 73.0, "Both tier-3 exits reach open test room, preserve HP, default to triangle")
+	await _visit(ROOMS.Encounter.NORMAL)
+	await _ticks(66)
+	_check(_boss == null and _round.call("_alive_count") == 3, "Normal encounter launches deterministic wave")
+	_round.call("_kill_all_enemies")
+	await _ticks(4)
+	_check((_world.get_node("Arena") as RogueArena).exit_open, "Normal test room clears through standard path")
+	_round.call("_leave_room", false)
+	await scene_changed
+	_bind()
+	_check(_round.get("room_index") == ROOMS.index_of("1"), "Leaving test room finishes and restarts the run")
+
+
+func _test_triangle() -> void:
+	await _visit(ROOMS.Encounter.TRIANGLE)
+	_player.health = 100.0
+	_boss.facing = Vector2.RIGHT
+	_boss.rotation = 0.0
+	var origin := _boss.global_position
+	_check(_boss.defense_hue_at(origin + Vector2(0, -10)) == RED
+		and _boss.defense_hue_at(origin + Vector2(0, 10)) == BLUE
+		and _boss.defense_hue_at(origin + Vector2(15, 0)) == RED, "Split triangle uses deterministic red centerline")
+	var before := _boss.health
+	_boss.receive_attack(12, GREEN, Vector2.DOWN, origin + Vector2(0, -10))
+	var red_hit := before - _boss.health
+	before = _boss.health
+	_boss.receive_attack(12, GREEN, Vector2.UP, origin + Vector2(0, 10))
+	_check(red_hit < before - _boss.health, "Damage uses the contacted defensive half")
+	_player.global_position = origin + Vector2(-100, 0)
+	_player.facing = _player.global_position.direction_to(origin + Vector2(-28, -20))
+	before = _boss.health
+	_player._swing(12, GREEN, 144.0, 0.7)
+	var red_swing := before - _boss.health
+	before = _boss.health
+	_player.facing = _player.global_position.direction_to(origin + Vector2(-28, 20))
+	_player._swing(12, GREEN, 144.0, 0.7)
+	_check(red_swing == red_hit and red_swing < before - _boss.health,
+		"Aiming a swing at opposite sides from one position chooses the actual hit point")
+	var start := Vector2(355, 360)
+	_boss.global_position = start
+	_player.global_position = Vector2(540, 360)
+	_boss.force_move(Move.DASH)
+	_player.global_position.y += 20.0
+	await _until_state(State.REST, 160)
+	_check(_boss._dash_hit and _player.health == 100.0 - float(_boss.settings["dash_damage"])
+		and _boss.global_position.x > 900.0 and _boss.time_left > 1.3, "Swept charge hits once, then recovers at wall")
+	_boss.global_position = RogueArena.tile_to_px(15, 8)
+	_player.global_position = RogueArena.tile_to_px(4, 8)
+	_boss.force_move(Move.FIRE_RING)
+	await _until_state(State.REST, 100)
+	_check(_boss.ring_projectiles.size() > 0, "Triangle fires a projectile ring")
+	_boss.force_move(Move.FIREBALLS)
+	var first_tint := _boss.warning_hue
+	var fire := _boss.attack_root.get_child(0) as ShooterRogueBossField
+	_check(_boss.attack_root.get_child_count() == 3 and fire.hue == first_tint, "Fireball warning snapshots its ground color")
+	_boss.take_damage(_boss.health - _boss.max_health * 0.5)
+	before = _boss.health
+	_boss.receive_attack(100, WHITE)
+	_check(_boss.phase == 2 and _boss.state == State.TRANSITION and _boss.health == before
+		and _boss.ring_projectiles.is_empty(), "Half HP interrupts attacks and adds transition immunity synchronously")
+	await _ticks(4)
+	_check(_boss.attack_root.get_child_count() == 0, "Phase change clears pending fireballs")
+	await _until_state(State.REST, 110)
+	_boss.force_move(Move.FIRE_RING)
+	first_tint = _boss.warning_hue
+	var first_gap := _boss.gap_angle
+	await _ticks(52)
+	_check(_boss.state == State.WARNING and _boss.warning_hue != first_tint and _boss.gap_angle != first_gap,
+		"Second ring previews the alternate hue and shifted gap")
+	await _until_state(State.REST, 130)
+	for shot in _boss.ring_projectiles:
+		if is_instance_valid(shot) and shot.combat_color == _boss.warning_hue:
+			_check(true, "Second ring fires its preview hue")
+			return
+	_check(false, "Second ring fires its preview hue")
+
+
+func _test_tide() -> void:
+	await _visit(ROOMS.Encounter.RING)
+	_player.health = 100.0
+	_player.combat_color = WHITE
+	_check(_boss.defense_hue_at(_boss.global_position) == GREEN
+		and _boss.defense_hue_at(_boss.global_position + Vector2(25, 0)) == GREEN, "Tide is green at both rings in phase one")
+	_boss.force_move(Move.WATER_WALL)
+	var wall := _boss.attack_root.get_child(0) as ShooterRogueBossField
+	_player.global_position.y = wall.gap_center
+	await _ticks(250)
+	_check(_player.health == 100.0 and not is_instance_valid(wall), "Blue water wall can be dodged through its gap")
+	_boss.force_move(Move.BUBBLES)
+	await _until_state(State.REST, 90)
+	var bubble := _boss.attack_root.get_child(0) as ShooterRogueBossBubble
+	_check(bubble != null and _boss.attack_root.get_child_count() == 4, "Tide releases four targetable bubbles")
+	if bubble != null:
+		bubble.receive_attack(99, WHITE)
+		await _ticks(2)
+		_check(not is_instance_valid(bubble), "Damage breaks a bubble")
+	_boss.force_move(Move.VORTEX)
+	var vortex := _boss.attack_root.get_child(-1) as ShooterRogueBossField
+	var initial_health := _player.health
+	_player.global_position += Vector2(94, 0)
+	var outer_position := _player.global_position
+	await _ticks(60)
+	_check(vortex.hue == BLUE and _player.global_position.x < outer_position.x and _player.health == initial_health,
+		"Blue vortex pulls at its outer edge without doing damage")
+	_boss.take_damage(_boss.health - _boss.max_health * 0.5)
+	_check(_boss.phase == 2 and _boss.combat_color == BLUE and _round.get("_summon_pending"),
+		"Tide phase changes to blue defense and starts one green summon warning")
+	var attacks := _boss.attack_root
+	_boss.take_damage(_boss.health)
+	await _ticks(3)
+	var arena := _world.get_node("Arena") as RogueArena
+	_check(not arena.exit_open and attacks.get_child_count() == 0,
+		"Boss defeat cleans its attacks but pending reinforcements block exit")
+	await _ticks(62)
+	var green := true
+	for enemy: ShooterEnemy in _world.get_node("Enemies").get_children():
+		green = green and enemy.combat_color == GREEN
+	_check(not arena.exit_open and _round.call("_alive_count") == 4 and green, "Four green reinforcements spawn and count")
+	_round.call("_kill_all_enemies")
+	await _ticks(3)
+	_check(arena.exit_open, "Defeating summons unlocks the exit")
+	_round.call("_respawn_at_checkpoint")
+	await scene_changed
+	_bind()
+	_check(_boss.phase == 1 and _boss.variant == ROOMS.Encounter.RING and _boss.attack_root.get_child_count() == 0,
+		"Checkpoint restores the original encounter and removes stale attacks")
+
+
+func _test_config() -> void:
+	var menu := _round.get_node("HUD/RogueSettingsMenu")
+	menu.call("open_rogue", _player.experiment_settings, "Boss test")
+	var field := menu.find_child("Rogue_boss_triangle_dash_damage", true, false) as SpinBox
+	_check(field != null and field.value == float(CFG.boss_stats("triangle")["dash_damage"]), "Boss controls load default values")
+	field.value = 38.0
+	var settings: Dictionary = menu.call("read_rogue")
+	_check(settings["bosses"]["triangle"]["dash_damage"] == 38.0, "Boss controls populate live settings")
+	var repo := ProjectSettings.globalize_path("res://../")
+	var temp_dir := repo.path_join("tmp")
+	DirAccess.make_dir_recursive_absolute(temp_dir)
+	var export_path := temp_dir.path_join("boss-smoke-%d.json" % OS.get_process_id())
+	var saved: String = menu.call("_save_rogue", export_path)
+	field.value = 27.0
+	var loaded: String = menu.call("_load_rogue_file", export_path)
+	_check(saved.begins_with("已导出") and loaded.begins_with("肉鸽测试配置已导入") and field.value == 38.0,
+		"Boss tuning round-trips through exported JSON")
+	var default_path := repo.path_join("rogue-config.json")
+	loaded = menu.call("_load_rogue_file", default_path)
+	_check(loaded.begins_with("肉鸽测试配置已导入") and not loaded.contains("缺") and field.value == 24.0,
+		"Checked-in team config provides every default")
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(default_path))
+	var old_rogue: Dictionary = old["rogue"]
+	for key: String in old_rogue.keys():
+		if key.begins_with("Rogue_boss_") or key.begins_with("Rogue_room_TEST_"):
+			old_rogue.erase(key)
+	var file := FileAccess.open(export_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(old))
+	file.close()
+	field.value = 48.0
+	loaded = menu.call("_load_rogue_file", export_path)
+	_check(loaded.begins_with("肉鸽测试配置已导入") and loaded.contains("缺") and field.value == 48.0,
+		"Older configs load and preserve current values for missing Boss fields")
+	DirAccess.remove_absolute(export_path)
+
+
+func _until_state(state: State, ticks: int) -> void:
+	for tick in range(ticks):
+		if _boss.state == state:
+			return
+		await physics_frame
+
+
+func _ticks(count: int) -> void:
+	for tick in range(count):
+		await physics_frame
+
+
+func _check(passed: bool, description: String) -> void:
+	_checks += 1
+	if not passed:
+		_failures += 1
+		push_error("FAILED: " + description)

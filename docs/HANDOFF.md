@@ -1,4 +1,4 @@
-# 交接说明（2026-11-28，v0.5.9）
+# 交接说明（2026-11-28，v0.5.10）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -26,12 +26,15 @@ GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是�
 | `arena.gd` / `rogue_arena.gd` | 场地、寻路、掩体查找；肉鸽房间 24×16 格、出口和岔路门 |
 | `round.gd` | 颜料实验的回合逻辑，肉鸽回合的父类 |
 | `rogue_round.gd` | 肉鸽测试：路线推进、存档点、遗落武器、波次、清房吸收、Esc 菜单 |
-| `rogue_hud.gd` | 路线与房间波次、玩家状态及武器实时读数，预留 Boss 血条与强化／遗物区 |
+| `rogue_hud.gd` | 路线与房间波次、玩家状态及武器实时读数、Boss 血条和强化／遗物预留区 |
 | `rogue_display_menu.gd` | 窗口尺寸和全屏预览、显示器可用区域限制、本机显示偏好 |
 | `rogue_rooms.gd` | 敌人类型数值、房间数据、路线 `RUN` |
+| `rogue_boss.gd` | 两位测试 Boss 的招式、阶段与防御色，赤焰三角用实际命中点分色 |
+| `rogue_boss_field.gd` / `rogue_boss_bubble.gd` | 地火、水墙、漩涡和可击破的追踪泡泡 |
+| `rogue_boss_tuning.gd` | Boss 默认参数、输入精度和调整范围 |
 | `rogue_settings.gd` | 肉鸽参数的静态存储 |
 | `experiment_settings.gd` | 颜料实验参数（玩家、武器、倍率、行为参数），肉鸽测试也用 |
-| `experiment_menu.gd` / `rogue_settings_menu.gd` | 设置菜单（6 页）及配置导入导出 |
+| `experiment_menu.gd` / `rogue_settings_menu.gd` | 设置菜单（肉鸽 7 页）及配置导入导出 |
 | `experiment_config_file.gd` / `rogue_config_file.gd` | 配置文件读写、校验、缺项补全 |
 | `pickup.gd` / `weapon_pickup.gd` | 颜料掉落、颜料桶、武器拾取（含「遗落」） |
 | `projectile.gd` | 子弹，带击退、叠加编号 |
@@ -65,12 +68,12 @@ GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是�
 - v0.5.4 散弹击退按命中颗数叠加、近战反扑、远程找掩体。反扑实测会马上贴回玩家，可能抵消击退的效果，需要调「近战反扑概率」等参数。
 - v0.5.6 移动惯性与拖尾。
 - v0.5.7 清房自动吸收颜料动画。
-- v0.5.8 HUD 与窗口设置已通过无窗口集成及 OpenGL 窗口验证。Boss 功能接入时，用 `ShooterRogueHUD.set_boss(name, health, max_health, phase)` 单独提供血量和阶段，Boss 房间的数据类型用 `type = "boss"`。
+- v0.5.10 的路线末尾固定进入敌人测试房。默认赤焰三角，Esc 可以改成普通敌人或潮汐圆环。两位 Boss 都复用 `ShooterRogueHUD.set_boss()`，潮汐圆环召唤预警和实际小怪都阻止出口提前开放。武器命中点统一传入 `ShooterFighter.receive_attack()`，用于赤焰三角的两侧倍率。
 - 冲刺撞击击退（默认冲刺技能关闭）。
 
 ## 还没做 / 待讨论
 
-- Boss 两个都没做：第一个在教学 2 和梯度 1 之间（设计稿「藤蔓方阵」，绿色），最终 Boss 在梯度 3 之后（「虚色之核」，黑色）。做好后在「肉鸽房间」页给 Boss 房勾「存档点」。
+- 策划原路线中的藤蔓方阵和虚色之核仍待开发。测试房 Boss 的进阶招式和实战平衡待验证。
 - 击退时敌人攻击是暂停而不是打断。如果想让重武器打断出招，需要加一个开关。
 - 自动枪连射的停顿可能把敌人一直定住，当前只给了 0.03 秒。
 - 急转向的惯性目前和起步共用加速度，可以拆成单独参数。

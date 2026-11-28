@@ -43,7 +43,7 @@ func _physics_process(delta: float) -> void:
 	if not hit.is_empty():
 		var fighter := hit.collider as ShooterFighter
 		if fighter != null:
-			fighter.receive_attack(damage, combat_color, direction)
+			fighter.receive_attack(damage, combat_color, direction, hit.position)
 			if knockback > 0.0 or hit_stun > 0.0:
 				var share := knockback / maxi(1, knockback_stack)
 				fighter.colored_knockback(direction * share, hit_stun, combat_color, volley, knockback_stack)

@@ -29,7 +29,8 @@ static func defaults() -> Dictionary:
 			"pigment_r": float(pigments[0]), "pigment_g": float(pigments[1]), "pigment_b": float(pigments[2]),
 			"checkpoint": bool(room.get("checkpoint", false)),
 		}
-	return {"types": types, "rooms": rooms, "globals": GLOBAL_DEFAULTS.duplicate()}
+	return {"types": types, "rooms": rooms, "globals": GLOBAL_DEFAULTS.duplicate(),
+		"bosses": ShooterRogueBossTuning.defaults()}
 
 
 static func current() -> Dictionary:
@@ -48,3 +49,7 @@ static func room_rules(id: String) -> Dictionary:
 
 static func value(key: String) -> float:
 	return float(current()["globals"][key])
+
+
+static func boss_stats(id: String) -> Dictionary:
+	return current()["bosses"][id]

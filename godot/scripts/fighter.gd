@@ -57,7 +57,8 @@ func take_damage(amount: float) -> void:
 
 
 func receive_attack(
-	base_damage: float, attack_color: ShooterColor.Hue, impact_direction := Vector2.ZERO
+	base_damage: float, attack_color: ShooterColor.Hue, impact_direction := Vector2.ZERO,
+	_impact_position := Vector2.INF
 ) -> void:
 	if health == 0 or base_damage < 0 or (base_damage == 0 and not pigment_experiment):
 		return
@@ -68,6 +69,14 @@ func receive_attack(
 		queue_redraw()
 		return
 	take_damage(amount)
+
+
+func melee_hit_position(_origin: Vector2, _aim := Vector2.ZERO, _reach := 0.0) -> Vector2:
+	return global_position
+
+
+func damage_feedback_hue() -> ShooterColor.Hue:
+	return combat_color
 
 
 ## 被推开 offset（px），并停顿 stun 秒。volley 为同一次射击的编号，stack 为击退叠加的满额颗数。

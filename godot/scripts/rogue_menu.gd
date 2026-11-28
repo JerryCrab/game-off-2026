@@ -2,6 +2,7 @@ extends ColorRect
 ## 肉鸽测试的 Esc 菜单：看本局路线、跳房间、重开、开新的一局、开关 Shift 提示。
 
 signal room_chosen(index: int)
+signal encounter_chosen(encounter: int)
 signal resume_requested
 signal hint_toggled(enabled: bool)
 signal god_toggled(enabled: bool)
@@ -20,6 +21,7 @@ var _hint: CheckBox
 var _god: CheckBox
 var _carry: CheckBox
 var _current := 0
+var _encounter: OptionButton
 
 
 func _ready() -> void:
@@ -84,6 +86,23 @@ func _ready() -> void:
 	_description.custom_minimum_size = Vector2(0.0, 84.0)
 	_description.add_theme_font_size_override("font_size", 15)
 	content.add_child(_description)
+	var encounter_row := HBoxContainer.new()
+	encounter_row.add_theme_constant_override("separation", 12)
+	content.add_child(encounter_row)
+	var encounter_label := Label.new()
+	encounter_label.text = "敌人测试房遭遇"
+	encounter_row.add_child(encounter_label)
+	_encounter = OptionButton.new()
+	_encounter.name = "TestEncounter"
+	_encounter.add_item("普通敌人", RogueRooms.Encounter.NORMAL)
+	_encounter.add_item("赤焰三角", RogueRooms.Encounter.TRIANGLE)
+	_encounter.add_item("潮汐圆环", RogueRooms.Encounter.RING)
+	encounter_row.add_child(_encounter)
+	var start_test := Button.new()
+	start_test.name = "StartTestEncounter"
+	start_test.text = "进入／重开测试房"
+	start_test.pressed.connect(func() -> void: encounter_chosen.emit(_encounter.get_selected_id()))
+	encounter_row.add_child(start_test)
 
 	_hint = CheckBox.new()
 	_hint.text = "Shift 换色提示：3 秒没换成克制色时，在屏幕下方提示"
@@ -158,8 +177,9 @@ func set_route(text: String) -> void:
 	_route.text = text
 
 
-func open(current: int, hint_enabled: bool, god_enabled: bool, carry_enabled: bool) -> void:
+func open(current: int, hint_enabled: bool, god_enabled: bool, carry_enabled: bool, encounter: int) -> void:
 	_current = current
+	_encounter.select(_encounter.get_item_index(encounter))
 	for index in range(_buttons.size()):
 		var room: Dictionary = RogueRooms.ROOMS[index]
 		var marker := "▶ " if index == current else ""
@@ -170,6 +190,14 @@ func open(current: int, hint_enabled: bool, god_enabled: bool, carry_enabled: bo
 	_preview(current)
 	show()
 	_buttons[current].grab_focus()
+
+
+func close_encounter_choices() -> bool:
+	var popup := _encounter.get_popup()
+	if not popup.visible:
+		return false
+	popup.hide()
+	return true
 
 
 func _preview(index: int) -> void:

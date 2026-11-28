@@ -395,7 +395,7 @@ func _beam(stage: Node, start: Vector2, end: Vector2, hue: ShooterColor.Hue, pen
 	beam.hue = hue
 	beam.start = start
 	beam.end = end
-	beam.radius = 8.0 if solid else 3.0
+	beam.radius = 9.0 if solid else 3.0
 	beam.warning_left = 0.55 if pending else 0.0
 	beam.active_left = 2.0
 	beam.blocks_player = solid
@@ -436,9 +436,10 @@ func _build_fields() -> void:
 			field._remaining = field.lifetime - elapsed
 			field.queue_redraw()
 		field.create_tween().set_loops().tween_method(flow, 0.0, flow_time, flow_time)
-	var vines := _card("藤蔓穿刺 · 双色全长线")
-	_beam(vines, Vector2(6, 44), Vector2(304, 65), RED, true, true)
-	_beam(vines, Vector2(6, 111), Vector2(304, 100), GREEN, false, true)
+	var vines := _card("藤蔓穿刺 · 红 / 绿 / 虚线预警")
+	_beam(vines, Vector2(6, 24), Vector2(304, 40), RED, false, true)
+	_beam(vines, Vector2(6, 80), Vector2(304, 64), GREEN, false, true)
+	_beam(vines, Vector2(6, 112), Vector2(304, 112), RED, true, true)
 	var lasers := _card("方阵细激光 · 绿预警 / 红激活")
 	_beam(lasers, Vector2(18, 46), Vector2(290, 46), GREEN, true)
 	_beam(lasers, Vector2(18, 99), Vector2(290, 99), RED, false)

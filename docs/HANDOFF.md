@@ -1,4 +1,4 @@
-# 交接说明（2026-11-29，v0.6.9）
+# 交接说明（2026-11-29，v0.6.10）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -6,7 +6,7 @@
 
 GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是换颜色：红克绿、绿克蓝、蓝克红，左 Shift 换色。Godot 4.7.2，GDScript（全部写类型）。当前主场景是肉鸽房间测试 `godot/scenes/rogue_demo.tscn`（F5）；原来的颜料实验是 `pigment_experiment.tscn`（在编辑器里打开后 F6）。
 
-UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器中按 F6 打开。展示样本使用实战脚本绘图，位置、时间和样本标签在 `visual_lab.gd` 里布置。[临时视觉盘点](临时视觉盘点.md)。项目内使用的 Brackeys 素材集中在 `godot/resources/vfx/brackeys/`，绘制入口见 `vfx.gd`，素材用途见 [v0.6.2 日志](../dev_log/2026-11-29_v0.6.2_战斗特效素材.md)。Boss 状态贴图使用 `godot/resources/vfx/light-particle-pack-v1/`，实线圆状态盘点见 [v0.6.4 日志](../dev_log/2026-11-29_v0.6.4_Boss状态特效.md)。水墙、玩家本体分别使用 `godot/resources/vfx/waterfall/` 和 `godot/resources/vfx/free-textures-of-light/` 的图集，来源见 [v0.6.7 日志](../dev_log/2026-11-29_v0.6.7_水墙与玩家光晕.md)。肉鸽房间纹理存放于 `godot/resources/textures/bat/`，由 `rogue_arena.gd` 按原有底色生成平铺贴图。
+UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器中按 F6 打开。展示样本使用实战脚本绘图，位置、时间和样本标签在 `visual_lab.gd` 里布置。[临时视觉盘点](临时视觉盘点.md)。项目内使用的 Brackeys 素材集中在 `godot/resources/vfx/brackeys/`，绘制入口见 `vfx.gd`，素材用途见 [v0.6.2 日志](../dev_log/2026-11-29_v0.6.2_战斗特效素材.md)。Boss 状态贴图使用 `godot/resources/vfx/light-particle-pack-v1/`，实线圆状态盘点见 [v0.6.4 日志](../dev_log/2026-11-29_v0.6.4_Boss状态特效.md)。水墙、玩家本体分别使用 `godot/resources/vfx/waterfall/` 和 `godot/resources/vfx/free-textures-of-light/` 的图集，来源见 [v0.6.7 日志](../dev_log/2026-11-29_v0.6.7_水墙与玩家光晕.md)。肉鸽房间纹理存放于 `godot/resources/textures/bat/`，由 `rogue_arena.gd` 按原有底色生成平铺贴图。藤蔓图集存放在 `godot/resources/vfx/alien-plant/`，由 `vfx.gd` 裁切、去底并生成镜像循环。
 
 ## 设计约束（策划定的，不要改）
 

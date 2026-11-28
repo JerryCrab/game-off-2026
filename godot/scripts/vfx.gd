@@ -20,11 +20,13 @@ const IMPACT_SPARK := preload("res://resources/vfx/light-particle-pack-v1/spark_
 const STATE_BACKLIGHT := preload("res://resources/vfx/light-particle-pack-v1/radial_soft_256.png")
 const STATE_STAR := preload("res://resources/vfx/light-particle-pack-v1/flare_star4_256.png")
 const PLAYER_GLOW := preload("res://resources/vfx/free-textures-of-light/player-glow.png")
+const VINE_TILES := preload("res://resources/vfx/alien-plant/tiles.png")
 const WATERFALL := preload("res://resources/vfx/waterfall/waterfall.png")
 const RING_REGION := Rect2(6, 0, 482, 449)
 
 
 static var _vortex_gradient: Texture2D
+static var _vine_pattern: Texture2D
 
 static func centered(canvas: CanvasItem, texture: Texture2D, at: Vector2, size: Vector2,
 		tint: Color, angle := 0.0) -> void:
@@ -74,6 +76,39 @@ static func vortex_core(canvas: CanvasItem, radius: float, angle: float, tint: C
 	canvas.draw_set_transform(Vector2.ZERO, angle)
 	canvas.draw_texture_rect_region(VORTEX, Rect2(-size * 0.5, size), Rect2(860, 438, 418, 420), tint)
 	canvas.draw_set_transform(Vector2.ZERO)
+
+
+static func vine_strip(canvas: CanvasItem, start: Vector2, end: Vector2, width: float, tint: Color) -> void:
+	var direction := end - start
+	var length := direction.length()
+	if length <= 0.0 or width <= 0.0:
+		return
+	if _vine_pattern == null:
+		_vine_pattern = _build_vine_pattern()
+	var source_size := _vine_pattern.get_size()
+	var scale := width / source_size.x
+	canvas.draw_set_transform(start, direction.angle() - PI * 0.5, Vector2.ONE * scale)
+	canvas.draw_texture_rect(_vine_pattern, Rect2(-source_size.x * 0.5, 0.0, source_size.x, length / scale),
+		true, tint)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
+## 去掉浅色底，保留枝叶的两档明暗。纵向拼接原片和镜像，首尾接缝使用同一行像素。
+static func _build_vine_pattern() -> ImageTexture:
+	var strip := VINE_TILES.get_image().get_region(Rect2i(96, 0, 32, 96))
+	var width := strip.get_width()
+	var height := strip.get_height()
+	var pattern := Image.create_empty(width, height * 2, false, Image.FORMAT_RGBA8)
+	for y in height:
+		for x in width:
+			var leaf := strip.get_pixel(x, y)
+			var coverage := 1.0 - smoothstep(135.0, 190.0, float(leaf.g8))
+			var shade := lerpf(0.50, 1.0, smoothstep(63.0, 135.0, float(leaf.g8)))
+			var edge := smoothstep(0.0, 3.0, float(mini(x, width - 1 - x)))
+			var color := Color(shade, shade, shade, leaf.a * coverage * edge)
+			pattern.set_pixel(x, y, color)
+			pattern.set_pixel(x, pattern.get_height() - 1 - y, color)
+	return ImageTexture.create_from_image(pattern)
 
 
 static func slash(canvas: CanvasItem, at: Vector2, angle: float, reach: float,

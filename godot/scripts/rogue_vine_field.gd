@@ -20,6 +20,7 @@ func _ready() -> void:
 	z_index = 1
 	if not blocks_player:
 		return
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_barrier = StaticBody2D.new()
 	_barrier.collision_layer = 0
 	_barrier.collision_mask = 0
@@ -63,10 +64,14 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	var tint := ShooterColor.PALETTE[hue]
 	var pending := warning_left > 0.0
-	var fill := Color(tint, 0.22 if pending else 0.76)
+	var fill_alpha := 0.22 if pending else (0.28 if blocks_player else 0.76)
+	var fill := Color(tint, fill_alpha)
 	draw_line(start, end, fill, radius * 2.0, true)
 	draw_circle(start, radius, fill, true, -1.0, true)
 	draw_circle(end, radius, fill, true, -1.0, true)
+	if blocks_player and not pending:
+		ShooterVfx.vine_strip(self, start, end, radius * 2.0, tint.lightened(0.12))
+		return
 	if not blocks_player:
 		var beam := end - start
 		if not beam.is_zero_approx():

@@ -24,6 +24,8 @@ const WATERFALL := preload("res://resources/vfx/waterfall/waterfall.png")
 const RING_REGION := Rect2(6, 0, 482, 449)
 
 
+static var _vortex_gradient: Texture2D
+
 static func centered(canvas: CanvasItem, texture: Texture2D, at: Vector2, size: Vector2,
 		tint: Color, angle := 0.0) -> void:
 	if angle == 0.0:
@@ -43,6 +45,27 @@ static func shot_trace(canvas: CanvasItem, at: Vector2, size: Vector2, angle: fl
 	canvas.draw_set_transform(at, angle + PI * 0.5)
 	canvas.draw_texture_rect_region(TRACE, Rect2(-size * 0.5, size), Rect2(216, 2, 80, 504), tint)
 	canvas.draw_set_transform(Vector2.ZERO)
+
+
+static func vortex_swirl(canvas: CanvasItem, radius: float, angle: float, tint: Color) -> void:
+	if _vortex_gradient == null:
+		_vortex_gradient = _build_vortex_gradient()
+	centered(canvas, _vortex_gradient, Vector2.ZERO, Vector2.ONE * radius * 1.88, tint, angle)
+
+
+## 保留旋流原有的透明度，以半径控制明度，让内侧沉下去，外侧亮起来。
+static func _build_vortex_gradient() -> ImageTexture:
+	var image := SWIRL.get_image().duplicate() as Image
+	image.convert(Image.FORMAT_RGBA8)
+	image.resize(256, 256, Image.INTERPOLATE_BILINEAR)
+	var center := Vector2(image.get_size()) * 0.5
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, y)
+			var distance := center.distance_to(Vector2(x, y) + Vector2(0.5, 0.5)) / center.x
+			var shade := lerpf(0.28, 1.0, smoothstep(0.10, 0.90, distance))
+			image.set_pixel(x, y, Color(pixel.r * shade, pixel.g * shade, pixel.b * shade, pixel.a))
+	return ImageTexture.create_from_image(image)
 
 
 static func vortex_core(canvas: CanvasItem, radius: float, angle: float, tint: Color) -> void:

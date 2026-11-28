@@ -416,7 +416,7 @@ func _build_fields() -> void:
 	_field(fire, ShooterRogueBossField.Kind.FIRE, Vector2(83, 96), RED, true)
 	_field(fire, ShooterRogueBossField.Kind.FIRE, Vector2(157, 94), BLUE, false)
 	_field(fire, ShooterRogueBossField.Kind.FIRE, Vector2(254, 88), GREEN, false).radius = 41.0
-	var vortices := _card("蓝色漩涡 · 预警与吸引区")
+	var vortices := _card("蓝色漩涡 · 预警与深浅渐变")
 	_field(vortices, ShooterRogueBossField.Kind.VORTEX, Vector2(86, 72), BLUE, true).radius = 43.0
 	var vortex := _field(vortices, ShooterRogueBossField.Kind.VORTEX, Vector2(224, 72), BLUE, false)
 	vortex.radius = 53.0

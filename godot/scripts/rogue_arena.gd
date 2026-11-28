@@ -141,13 +141,6 @@ func _build_routes() -> void:
 
 func _draw() -> void:
 	draw_texture_rect(_floor_tile, ROOM, true)
-	var grid_color := Color("#1c2e36")
-	for column in range(1, COLUMNS):
-		var x := ROOM.position.x + column * TILE
-		draw_line(Vector2(x, ROOM.position.y), Vector2(x, ROOM.end.y), grid_color)
-	for row in range(1, ROWS):
-		var y := ROOM.position.y + row * TILE
-		draw_line(Vector2(ROOM.position.x, y), Vector2(ROOM.end.x, y), grid_color)
 	for entry in room_labels:
 		draw_string(ThemeDB.fallback_font, tile_to_px(float(entry[0]), float(entry[1])), str(entry[2]),
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, Color("#9fb4bd"))

@@ -113,9 +113,7 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, radius, Color(tint, 0.12 if pending else 0.25), true, -1.0, true)
 	if kind == Kind.VORTEX:
 		if not pending:
-			var size := Vector2.ONE * radius * 1.88
-			ShooterVfx.centered(self, ShooterVfx.SWIRL, Vector2.ZERO, size,
-				Color(tint.lightened(0.22), 0.72), -_remaining * 3.0)
+			ShooterVfx.vortex_swirl(self, radius, -_remaining * 3.0, Color(tint.lightened(0.27), 0.80))
 		ShooterVfx.vortex_core(self, core_radius, _remaining * 6.0,
 			Color(tint.lightened(0.18), 0.40 if pending else 0.96))
 	elif pending:

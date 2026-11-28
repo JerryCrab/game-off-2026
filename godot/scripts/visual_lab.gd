@@ -353,7 +353,7 @@ func _build_attacks() -> void:
 		effects.add_recolor(Vector2(220, 76), GREEN)
 	timer.timeout.connect(play)
 	play.call()
-	var sweep := _card("藤蔓横扫 · 近身范围")
+	var sweep := _card("藤蔓横扫 · 剑的宽弧素材")
 	var vine := _boss(sweep, Vector2(81, 73), ROOMS.Encounter.VINE, _hidden_target(sweep))
 	vine.settings["sweep_range"] = 108.0
 	vine._sweep_flash_left = vine.SWEEP_FLASH_TIME * 0.75
@@ -399,6 +399,15 @@ func _beam(stage: Node, start: Vector2, end: Vector2, hue: ShooterColor.Hue, pen
 
 
 func _build_fields() -> void:
+	var warning := _card("刷怪预警 · 白 / 红 / 绿 / 蓝 / 黑")
+	var warning_arena := RogueArena.new()
+	warning_arena.position = -RogueArena.ROOM.position
+	warning.add_child(warning_arena)
+	warning_arena.build_room([], [], false)
+	var points: Array[Vector2] = []
+	for index in ShooterColor.PALETTE.size():
+		points.append(RogueArena.ROOM.position + Vector2(47.0 + index * 54.0, 72.0))
+	warning_arena.set_spawn_marks(points, ShooterColor.PALETTE)
 	var fire := _card("飞行火球预警 / 地火 / 虚色火痕")
 	_field(fire, ShooterRogueBossField.Kind.FIRE, Vector2(83, 96), RED, true)
 	_field(fire, ShooterRogueBossField.Kind.FIRE, Vector2(157, 94), BLUE, false)
@@ -410,7 +419,7 @@ func _build_fields() -> void:
 	var spin := func(time: float) -> void:
 		vortex._remaining = time
 		vortex.queue_redraw()
-	vortex.create_tween().set_loops().tween_method(spin, TAU / 9.0, 0.0, TAU / 9.0)
+	vortex.create_tween().set_loops().tween_method(spin, TAU / 3.0, 0.0, TAU / 3.0)
 	for axis in 2:
 		var water := _card(["竖向水墙 · 缺口与预警", "横向水墙 · 缺口与激活"][axis], Vector2i(1024, 720))
 		var field := _field(water, ShooterRogueBossField.Kind.WATER, Vector2.ZERO, BLUE, axis == 0)

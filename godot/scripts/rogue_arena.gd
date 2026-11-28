@@ -119,10 +119,10 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, Color("#9fb4bd"))
 	for index in range(spawn_marks.size()):
 		var tint := spawn_mark_colors[index]
-		var pulse := 0.52 + 0.22 * cos(_spawn_glow_phase)
+		if tint == ShooterColor.PALETTE[ShooterColor.Hue.BLACK]:
+			tint = tint.lightened(0.28)
+		var pulse := 0.78 + 0.22 * cos(_spawn_glow_phase)
 		ShooterVfx.centered(self, ShooterVfx.SPAWN_GLOW, spawn_marks[index], Vector2(46, 46), Color(tint, pulse))
-		draw_circle(spawn_marks[index], 18.0, Color(tint, 0.16), true, -1.0, true)
-		draw_circle(spawn_marks[index], 18.0, tint, false, 2.0, true)
 	for box in room_boxes:
 		draw_rect(box, Color("#3c515b"))
 		draw_rect(box, Color("#788e98"), false, 2.0)

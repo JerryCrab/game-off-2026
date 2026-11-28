@@ -255,7 +255,9 @@ func _draw() -> void:
 		var strength := _sweep_flash_left / SWEEP_FLASH_TIME
 		draw_colored_polygon(sector, Color(tint, 0.24 if warning_sweep else 0.38 * strength))
 		draw_arc(Vector2.ZERO, radius, angle - half_angle, angle + half_angle, 24,
-			Color(tint, 1.0 if warning_sweep else strength), 2.0 if warning_sweep else 6.0, true)
+			Color(tint, 1.0 if warning_sweep else strength * 0.5), 2.0, true)
+		if not warning_sweep:
+			ShooterVfx.slash(self, Vector2.ZERO, angle, radius, half_angle, true, Color(tint, strength))
 	var laser_active := active_move == Move.LASER and (state == State.WARNING or state == State.LASER_FIRE)
 	for index in CELLS.size():
 		var cell: Vector2 = CELLS[index]

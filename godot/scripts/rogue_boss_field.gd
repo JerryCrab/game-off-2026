@@ -106,15 +106,18 @@ func _draw() -> void:
 		_draw_water(tint, pending)
 		return
 	draw_circle(Vector2.ZERO, radius, Color(tint, 0.12 if pending else 0.25), true, -1.0, true)
-	draw_circle(Vector2.ZERO, radius, tint, false, 2.0, true)
 	if kind == Kind.VORTEX:
-		draw_circle(Vector2.ZERO, core_radius, Color(tint, 0.20 if pending else 0.63), true, -1.0, true)
-		draw_circle(Vector2.ZERO, core_radius, tint.lightened(0.32), false, 2.0, true)
+		draw_circle(Vector2.ZERO, radius, tint, false, 2.0, true)
 		if not pending:
 			var size := Vector2.ONE * radius * 1.88
 			ShooterVfx.centered(self, ShooterVfx.SWIRL, Vector2.ZERO, size,
 				Color(tint.lightened(0.22), 0.72), -_remaining * 3.0)
+		ShooterVfx.vortex_core(self, core_radius, _remaining * 6.0,
+			Color(tint.lightened(0.18), 0.40 if pending else 0.96))
 	elif pending:
+		for segment in 12:
+			var start := TAU * segment / 12.0
+			draw_arc(Vector2.ZERO, radius, start, start + TAU / 20.0, 6, tint, 1.6, true)
 		var progress := 1.0 - _warning_left / warning
 		var ball := to_local(projectile_origin).lerp(Vector2.ZERO, progress) - Vector2(0, sin(progress * PI) * 62.0)
 		var frame := posmod(floori((warning - _warning_left) * 24.0), 30)

@@ -8,6 +8,7 @@ const RING := preload("res://resources/vfx/brackeys/particles/circle_02_a.png")
 const TRACE := preload("res://resources/vfx/brackeys/particles/trace_01_a.png")
 const DASH_TRACE := preload("res://resources/vfx/brackeys/particles/trace_06_a.png")
 const SWIRL := preload("res://resources/vfx/brackeys/particles/twirl_02_a.png")
+const VORTEX := preload("res://resources/vfx/brackeys/predrawn/vortex_6x5.png")
 const SPAWN_GLOW := preload("res://resources/vfx/brackeys/particles/spotlight_01_a.png")
 const LASER := preload("res://resources/vfx/brackeys/particles/spark_07_a.png")
 const FIREBALL := preload("res://resources/vfx/brackeys/predrawn/fire_point_6x5.png")
@@ -35,7 +36,15 @@ static func ring(canvas: CanvasItem, at: Vector2, radius: float, tint: Color) ->
 
 static func shot_trace(canvas: CanvasItem, at: Vector2, size: Vector2, angle: float, tint: Color) -> void:
 	canvas.draw_set_transform(at, angle + PI * 0.5)
-	canvas.draw_texture_rect_region(TRACE, Rect2(-size * 0.5, size), Rect2(157, 2, 198, 504), tint)
+	canvas.draw_texture_rect_region(TRACE, Rect2(-size * 0.5, size), Rect2(216, 2, 80, 504), tint)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
+static func vortex_core(canvas: CanvasItem, radius: float, angle: float, tint: Color) -> void:
+	var size := Vector2.ONE * radius * 2.0
+	# 第 9 格是面积稳定的实心蓝色漩涡，按本体核心的范围绘制。
+	canvas.draw_set_transform(Vector2.ZERO, angle)
+	canvas.draw_texture_rect_region(VORTEX, Rect2(-size * 0.5, size), Rect2(860, 438, 418, 420), tint)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 

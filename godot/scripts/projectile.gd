@@ -88,14 +88,14 @@ func _draw() -> void:
 	if rainbow:
 		for index in range(3):
 			var tint := ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]]
-			ShooterVfx.shot_trace(self, -direction * (5.0 + index * 7.0), Vector2(6, 11),
+			ShooterVfx.shot_trace(self, -direction * (5.0 + index * 7.0), Vector2(8, 11),
 				direction.angle(), Color(tint, 0.88))
 			draw_line(-direction * (4.0 * index + 4.0), -direction * 4.0 * index,
 				ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]], 3.0, true)
 		return
 	var length := 26.0 if from_player else 17.0
 	var tint := color.lightened(0.27) if combat_color == ShooterColor.Hue.BLACK else color
-	ShooterVfx.shot_trace(self, -direction * length * 0.58, Vector2(7, length),
+	ShooterVfx.shot_trace(self, -direction * length * 0.58, Vector2(8.0 if from_player else 17.0, length),
 		direction.angle(), Color(tint, 0.93 if from_player else 0.70))
 	if from_player:
 		draw_line(-direction * 7.0, Vector2.ZERO, color, 2.4, true)

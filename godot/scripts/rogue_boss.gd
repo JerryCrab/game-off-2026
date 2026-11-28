@@ -564,9 +564,9 @@ func _draw_wall_sparks() -> void:
 		var direction := _wall_hit_normal.rotated(index * 0.50)
 		var distance := lerpf(30.0 - absf(index) * 4.0, 5.0, remaining)
 		var spot := to_local(_wall_hit_point + direction * distance)
-		var length := 38.0 - absf(index) * 5.0
+		var size := Vector2(38.0 - absf(index) * 5.0, 8.0) * 2.0
 		draw_set_transform(spot, direction.angle() - global_rotation)
-		draw_texture_rect_region(ShooterVfx.IMPACT_SPARK, Rect2(-length * 0.5, -4.0, length, 8.0),
+		draw_texture_rect_region(ShooterVfx.IMPACT_SPARK, Rect2(-size * 0.5, size),
 			Rect2(7, 112, 201, 32), Color(1.0, 0.74, 0.32, remaining))
 	draw_set_transform(Vector2.ZERO)
 

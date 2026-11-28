@@ -25,6 +25,7 @@ const BOSS_CONFIG_IDS := {
 	RogueRooms.Encounter.VINE: "vine",
 	RogueRooms.Encounter.CORE: "core",
 }
+const CORE_SUMMON_TYPES := ["M02", "M04"]
 const SHIFT_HINT_RANGE := 420.0
 const BATTLE_SIZE := Vector2i(1024, 720)
 const BATTLE_OFFSET := ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position
@@ -386,6 +387,7 @@ func _begin_wave(wave: int) -> void:
 
 
 func _spawn_pending_wave() -> void:
+	var core := _boss as ShooterRogueCoreBoss if _summon_pending else null
 	if not _summon_pending and not _pending.is_empty():
 		_active_wave = _wave
 	for spec: Dictionary in _pending:
@@ -396,6 +398,8 @@ func _spawn_pending_wave() -> void:
 	var no_colors: Array[Color] = []
 	_rogue_arena.set_spawn_marks(no_points, no_colors)
 	_update_spawn_status()
+	if is_instance_valid(core):
+		core.finish_summon_wave()
 
 
 func _spawn_wave_now(wave: int) -> void:
@@ -512,11 +516,12 @@ func _warn_core_summons() -> void:
 		return
 	var specs: Array[Dictionary] = []
 	for index in range(2):
-		var type := "M%02d" % _rng.randi_range(2, 6)
+		var type: String = CORE_SUMMON_TYPES[_rng.randi_range(0, CORE_SUMMON_TYPES.size() - 1)]
 		var hue := ShooterColor.PIGMENTS[_rng.randi_range(0, ShooterColor.PIGMENTS.size() - 1)]
-		specs.append({"type": type, "beh": "风筝" if RogueRooms.TYPES[type]["ranged"] else "追击",
-			"hue": hue, "splash": _boss.boss_splash_duration()})
+		specs.append({"type": type, "beh": "追击", "hue": hue, "splash": _boss.boss_splash_duration()})
 	_warn_boss_summons(specs)
+	if not _summon_pending:
+		(_boss as ShooterRogueCoreBoss).finish_summon_wave()
 
 
 func _warn_boss_summons(specs: Array[Dictionary]) -> void:
@@ -575,7 +580,7 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 	enemy.attack_received.connect(_show_damage_number.bind(enemy))
 	enemy.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
 	enemy.recolor_completed.connect(_enemy_skill_effects.add_recolor)
-	enemy.projectile_requested.connect(_spawn_enemy_projectile.bind(enemy, float(spec.get("splash", 0.0))))
+	enemy.projectile_requested.connect(_spawn_enemy_projectile.bind(enemy))
 	enemy.died.connect(_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
 
@@ -583,12 +588,11 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 ## 敌人子弹带上该类型的「击退玩家」。
 func _spawn_enemy_projectile(
 	origin: Vector2, direction: Vector2, from_player: bool, damage: float, hue: ShooterColor.Hue,
-	enemy: ShooterEnemy, splash_seconds := 0.0
+	enemy: ShooterEnemy
 ) -> void:
 	var projectile := _spawn_projectile(origin, direction, from_player, damage, hue)
 	if projectile != null and is_instance_valid(enemy):
 		projectile.knockback = enemy.attack_knockback
-		projectile.splash_duration = splash_seconds
 
 
 func _make_behavior(spec: Dictionary, ranged: bool, at: Vector2) -> ShooterEnemyBehavior:

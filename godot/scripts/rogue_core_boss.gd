@@ -7,7 +7,8 @@ signal summons_requested
 const BLACK := ShooterColor.Hue.BLACK
 const CORE_RADIUS := 33.0
 const STARS := 10
-const BARRAGE_RING_TIMES := [0.20, 0.42, 0.64]
+const FIRST_RING_PROGRESS := 0.12
+const LAST_RING_PROGRESS := 0.84
 
 enum Barrage { RETURNING, WARNING, ACTIVE }
 
@@ -22,6 +23,7 @@ var _laser: ShooterRogueVineField
 var _vortex: ShooterRogueBossField
 var _fire_trails: Array[ShooterRogueBossField]
 var _fire_left := 0.0
+var _second_fireball := false
 var _stain_left := 0.0
 
 
@@ -79,9 +81,7 @@ func _physics_process(delta: float) -> void:
 		_contact_left = _seconds("contact_interval")
 	super._physics_process(delta)
 	if state == State.LASER_FIRE and not is_instance_valid(_laser):
-		if phase == 1 and not _second_wave:
-			_second_wave = true
-			_warn(_seconds("chain_interval"))
+		if _queue_second_wave():
 			_prepare_laser()
 		else:
 			_rest_after_move(_seconds("recovery"))
@@ -148,9 +148,7 @@ func _release_move() -> void:
 		Move.VORTEX:
 			_emit_ring(_vortex.global_position, int(settings["ring_count"]), RED,
 				_aim_at(_vortex.global_position).angle(), deg_to_rad(_seconds("ring_gap")) * 0.5)
-			if not _second_wave:
-				_second_wave = true
-				_warn(_seconds("chain_interval"))
+			if _queue_second_wave():
 				_vortex = _prepare_vortex()
 				return
 		Move.LASER:
@@ -165,8 +163,30 @@ func _release_move() -> void:
 		Move.FIRE_RING:
 			_emit_ring(global_position, int(settings["ring_count"]), ShooterColor.Hue.WHITE)
 		Move.SUMMON:
+			state = State.SUMMON_WAIT
 			summons_requested.emit()
-	_rest_after_move(_seconds("recovery"))
+			return
+	_finish_attack_wave()
+
+
+func finish_summon_wave() -> void:
+	if state == State.SUMMON_WAIT:
+		_finish_attack_wave()
+
+
+func _finish_attack_wave() -> void:
+	if phase != 2 or not _queue_second_wave():
+		_rest_after_move(_seconds("recovery"))
+
+
+func _queue_second_wave() -> bool:
+	if _second_wave:
+		return false
+	_second_wave = true
+	if phase == 2:
+		warning_hue = _random_hue()
+	_warn(_seconds("chain_interval"))
+	return true
 
 
 func _launch_dash() -> void:
@@ -293,8 +313,11 @@ func _tick_barrage(delta: float) -> void:
 	if _fan_left <= 0.0 and progress < 0.92:
 		_emit_fan(_aim_at(global_position), _random_hue())
 		_fan_left = _seconds("barrage_fan_interval")
-	if _next_ring < BARRAGE_RING_TIMES.size() and progress >= BARRAGE_RING_TIMES[_next_ring]:
-		_emit_ring(global_position, int(settings["barrage_ring_count"]), ShooterColor.PIGMENTS[_next_ring])
+	var waves := int(settings["barrage_ring_waves"])
+	var next_progress := lerpf(FIRST_RING_PROGRESS, LAST_RING_PROGRESS, float(_next_ring) / (waves - 1))
+	if _next_ring < waves and progress >= next_progress:
+		var hue := ShooterColor.PIGMENTS[_next_ring % ShooterColor.PIGMENTS.size()]
+		_emit_ring(global_position, int(settings["barrage_ring_count"]), hue)
 		_next_ring += 1
 	if progress == 1.0:
 		clear_attacks()
@@ -311,7 +334,9 @@ func _tick_fire(delta: float) -> void:
 	_fire_left -= delta
 	if _fire_left <= 0.0:
 		_launch_fireball()
-		_fire_left = _seconds("fire_cycle")
+		var gap := _seconds("chain_interval")
+		_fire_left = maxf(gap, _seconds("fire_cycle") - gap) if _second_fireball else gap
+		_second_fireball = not _second_fireball
 	var stain := BLACK
 	for index in range(_fire_trails.size() - 1, -1, -1):
 		var trail := _fire_trails[index]

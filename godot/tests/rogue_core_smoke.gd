@@ -142,15 +142,16 @@ func _test_interlude() -> void:
 	for shot in _shots:
 		var key := Vector2i(shot["frame"], shot["hue"])
 		by_frame[key] = int(by_frame.get(key, 0)) + 1
+	var ring_count := int(_core.settings["barrage_ring_count"])
 	for key: Vector2i in by_frame:
-		if int(by_frame[key]) >= 48:
+		if int(by_frame[key]) >= ring_count:
 			rings.append(key.y as ShooterColor.Hue)
-	_check(rings == ShooterColor.PIGMENTS and _shots.size() > 3 * 48,
-		"Interlude mixes aimed fans with consecutive red, green and blue dense rings")
-	var gap_per_radius := 2.0 * sin(PI / int(_core.settings["barrage_ring_count"]))
+	_check(ring_count == 30 and rings == ShooterColor.PIGMENTS + ShooterColor.PIGMENTS
+		and _shots.size() > 6 * ring_count, "Interlude mixes aimed fans with six sparser rings in two RGB cycles")
+	var gap_per_radius := 2.0 * sin(PI / ring_count)
 	var diameter := 2.0 * ShooterFighter.BODY_RADIUS
 	_check(gap_per_radius * (ShooterRogueCoreBoss.CORE_RADIUS + 5.0) < diameter
-		and gap_per_radius * 270.0 > diameter, "Dense rings only open navigable gaps after travelling outward")
+		and gap_per_radius * 170.0 > diameter, "Sparser rings become navigable closer to the boss")
 	_check(_core.phase == 2 and _core.attack_root.get_child_count() == 0 and _core.attack_projectiles.is_empty(),
 		"Surviving the full barrage removes the beams and starts phase two")
 	var before := _core.health
@@ -160,6 +161,7 @@ func _test_interlude() -> void:
 
 func _test_second_phase() -> void:
 	_core.time_left = 10.0
+	_core._fire_left = 30.0
 	_core.global_position = CENTER
 	_player.global_position = CENTER + Vector2(-285, 0)
 	await _ticks(12)
@@ -168,14 +170,17 @@ func _test_second_phase() -> void:
 	_check(_core.state == State.REST, "Phase two cannot dash")
 	_core.force_move(Move.SEEDS)
 	_shots.clear()
+	await _until(func() -> bool: return _core._second_wave, 65)
+	_check(_shots.size() == 5 and _shots[2]["heading"].x < 0.0, "First fan fires before the second warning")
+	_player.global_position = CENTER + Vector2(240, 0)
 	await _until(func() -> bool: return _core.state == State.REST, 65)
 	var hues := {}
 	for shot in _shots:
 		hues[shot["hue"]] = true
-	_check(_shots.size() == 5 and hues.size() >= 2 and _core.attack_projectiles.all(
+	_check(_shots.size() == 10 and _shots[7]["heading"].x > 0.0 and hues.size() >= 2 and _core.attack_projectiles.all(
 		func(shot: ShooterProjectile) -> bool: return shot.splash_duration == 3.0),
-		"Phase-two fan rolls each projectile hue and enables projectile splash")
-	var center_shot := _core.attack_projectiles[2]
+		"Second fan re-aims and both waves roll each projectile hue with splash")
+	var center_shot := _core.attack_projectiles[-3]
 	for shot in _core.attack_projectiles:
 		if shot != center_shot:
 			shot.set_physics_process(false)
@@ -191,21 +196,34 @@ func _test_second_phase() -> void:
 	_core.clear_attacks()
 	await _ticks(2)
 	_core.force_move(Move.LASER)
-	_check(_core._laser.splash_duration == 3.0 and _core._laser.hue in ShooterColor.PIGMENTS,
+	var first_laser := _core._laser
+	var first_end := first_laser.end
+	_check(first_laser.splash_duration == 3.0 and first_laser.hue in ShooterColor.PIGMENTS,
 		"Phase-two aimed laser splashes its selected pigment")
-	await _until(func() -> bool: return _core.state == State.REST, 90)
+	_player.global_position = CENTER + Vector2(-260, -180)
+	await _until(func() -> bool: return _core._second_wave, 90)
+	_check(not is_instance_valid(first_laser) and _core._laser.end != first_end and _core._laser.warning_left > 0.0
+		and _core._laser.splash_duration == 3.0 and _core.attack_root.get_child_count() == 1,
+		"The second aimed laser warns after the first ends and keeps splash")
+	await _until(func() -> bool: return _core.state == State.REST, 70)
 	_core.force_move(Move.BUBBLES)
+	await _until(func() -> bool: return _core._second_wave, 65)
+	_check(_core.attack_root.get_child_count() == 3, "First bubble wave spawns before the second")
 	await _until(func() -> bool: return _core.state == State.REST, 65)
-	_check(_core.attack_root.get_child_count() == 3 and _core.attack_root.get_children().all(
+	_check(_core.attack_root.get_child_count() == 6 and _core.attack_root.get_children().all(
 		func(bubble: ShooterRogueBossBubble) -> bool: return bubble.splash_duration == 3.0 and bubble.hue in ShooterColor.PIGMENTS),
-		"Phase-two homing bubbles have colored splash")
+		"Both waves of phase-two homing bubbles have colored splash")
 	_core.clear_attacks()
 	await _ticks(2)
 	_core.force_move(Move.FIRE_RING)
 	_shots.clear()
+	await _until(func() -> bool: return _core._second_wave, 65)
+	_check(_shots.size() == 24 and not _core._move_cooldowns.has(Move.FIRE_RING),
+		"First ring leaves the move in its second warning without a cooldown")
 	await _until(func() -> bool: return _core.state == State.REST, 65)
-	_check(_shots.size() == 24 and _shots.all(func(shot: Dictionary) -> bool: return shot["hue"] in ShooterColor.PIGMENTS),
-		"Phase-two ring uses independently colored projectiles")
+	_check(_shots.size() == 48 and _shots[0]["frame"] != _shots[-1]["frame"]
+		and _shots.all(func(shot: Dictionary) -> bool: return shot["hue"] in ShooterColor.PIGMENTS),
+		"Phase-two ring fires twice with independently colored projectiles")
 	_core.clear_attacks()
 	await _ticks(2)
 	await _test_fire_and_summons()
@@ -221,7 +239,13 @@ func _test_fire_and_summons() -> void:
 	var trails := _core._fire_trails
 	var field := trails[0]
 	_check(trails.size() == 1 and field.radius == 94.0 and field.splash_duration == 3.0 and field.warning > 0.0,
-		"Periodic timer launches independently one large fireball with colored splash")
+		"Periodic pair launches its first fireball independently of the active move")
+	_player.global_position = CENTER + Vector2(250, 120)
+	await _until(func() -> bool: return trails.size() == 2, 50)
+	var second_fire := trails[1]
+	_check(second_fire.global_position != field.global_position and second_fire._warning_left > 0.0
+		and second_fire.splash_duration == 3.0, "Second fireball re-aims and has its own warning")
+	_player.global_position = field.global_position
 	_round.set("god_mode", false)
 	_player.health = 100.0
 	_player.combat_color = Hue.WHITE
@@ -229,7 +253,7 @@ func _test_fire_and_summons() -> void:
 	await _until(func() -> bool: return field.covers(field.global_position), 65)
 	_check(_player.combat_color == field.hue and _player.splash_time_left() > 0.0 and _player.health < 100.0,
 		"Fireball impact damages and splashes the player with its pigment")
-	_player.global_position = CENTER + Vector2(250, 120)
+	_player.global_position = CENTER + Vector2(0, 220)
 	_core.global_position = field.global_position
 	await _ticks(2)
 	_check(_core.combat_color == field.hue, "Core adopts the active fire trail's defense color")
@@ -252,14 +276,25 @@ func _test_fire_and_summons() -> void:
 	await _until(func() -> bool: return _round.get("_summon_pending"), 70)
 	var pending: Array = _round.get("_pending")
 	var colored_summons := pending.all(func(spec: Dictionary) -> bool:
-		return spec["hue"] in ShooterColor.PIGMENTS and float(spec["splash"]) == 3.0)
-	_check(pending.size() == 2 and colored_summons, "Summon previews two normal enemies with random pigments and splash")
-	await _until(func() -> bool: return _round.call("_alive_count") == 3, 75)
-	_check(_round.call("_alive_count") == 3, "Both summoned enemies become live combatants")
+		return not Rooms.TYPES[spec["type"]]["ranged"] and spec["hue"] in ShooterColor.PIGMENTS and float(spec["splash"]) == 3.0)
+	_check(pending.size() == 2 and colored_summons, "First summon wave previews two colored melee enemies")
+	await _until(func() -> bool: return _core._second_wave, 75)
+	_check(_round.call("_alive_count") == 3 and not _round.get("_summon_pending"),
+		"First melee pair spawns before the next summon wave")
+	await _until(func() -> bool: return _round.get("_summon_pending"), 55)
+	pending = _round.get("_pending")
+	_check(pending.size() == 2 and pending.all(func(spec: Dictionary) -> bool: return not Rooms.TYPES[spec["type"]]["ranged"]),
+		"Second summon wave also contains only two melee enemies")
+	await _until(func() -> bool: return _core.state == State.REST, 75)
+	_check(_round.call("_alive_count") == 5 and _core._move_cooldowns.has(Move.SUMMON),
+		"Both melee pairs spawn before the summon cooldown starts")
+	_core.force_move(Move.SUMMON)
+	await _until(func() -> bool: return _round.get("_summon_pending"), 70)
 	_core.take_damage(_core.health)
-	await _ticks(3)
+	await _ticks(100)
 	var arena := _round.find_child("Arena", true, false) as RogueArena
-	_check(not arena.exit_open and _round.call("_alive_count") == 2, "Surviving summons keep the exit closed after boss defeat")
+	_check(not arena.exit_open and _round.call("_alive_count") == 4 and not _round.get("_summon_pending"),
+		"Core defeat cancels pending summons and the four live melee enemies keep the exit closed")
 	_round.call("_kill_all_enemies")
 	await _ticks(4)
 	_check(arena.exit_open, "Defeating the remaining summons opens the exit")

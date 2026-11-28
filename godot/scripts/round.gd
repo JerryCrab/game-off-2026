@@ -372,7 +372,7 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 
 func _show_enemy_death(enemy: ShooterEnemy) -> void:
 	var strength := 1.35 if enemy.elite else clampf(enemy.scale.x, 0.7, 1.2)
-	ShooterDeathBurst.spawn(_world, enemy.global_position, [enemy.combat_color], strength)
+	ShooterDeathBurst.spawn(_world, enemy.global_position, _player.global_position, [enemy.combat_color], strength)
 
 
 func _add_pigment_pickup(

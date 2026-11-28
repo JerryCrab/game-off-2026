@@ -42,6 +42,8 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	enemy = _spawn(ShooterTuning.SpawnMode.MELEE_ONLY)
 	var drop_point := enemy.global_position
+	_player.global_position = drop_point - Vector2(60, 80)
+	var expected_scale := sqrt(clampf(enemy.scale.x, 0.7, 1.2))
 	var world := _enemies.get_parent()
 	var bursts_before := world.get_children().filter(func(node: Node) -> bool: return node is ShooterDeathBurst).size()
 	enemy.take_damage(enemy.health)
@@ -51,6 +53,11 @@ func _run() -> void:
 	_check(bursts.size() == bursts_before + 1 and burst != null and burst.one_shot
 		and burst.global_position.is_equal_approx(drop_point),
 		"One lethal hit emits exactly one GPU burst at the enemy position")
+	var material := burst.process_material as ParticleProcessMaterial if burst else null
+	_check(material != null and material.direction.is_equal_approx(Vector3(0.6, 0.8, 0.0)) and material.spread < 90.0,
+		"Death fragments fan away from the player at the time of the kill")
+	_check(material != null and is_equal_approx(material.scale_min, 1.04 * expected_scale)
+		and is_equal_approx(material.scale_max, 2.20 * expected_scale), "Death fragments have double their previous size")
 	var health_drop := _pickups.get_child(0) as ShooterPickup
 	_check(_pickups.get_child_count() == 1 and health_drop.kind == ShooterPickup.Kind.HEALTH
 		and health_drop.amount == 37 and health_drop.global_position == drop_point,

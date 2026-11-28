@@ -778,7 +778,7 @@ func _behavior_parameters(wander_radius: float, skills: Array[String]) -> Shoote
 
 func _enemy_died(enemy: ShooterEnemy) -> void:
 	if enemy == _boss:
-		ShooterDeathBurst.spawn(_world, _boss.global_position, _boss.death_burst_hues(), 2.8)
+		ShooterDeathBurst.spawn(_world, _boss.global_position, _player.global_position, _boss.death_burst_hues(), 2.8)
 		_boss.clear_attacks()
 		if _summon_pending:
 			_wave_timer.stop()

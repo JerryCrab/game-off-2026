@@ -535,7 +535,8 @@ func _spawn_bubble(at: Vector2, hue: ShooterColor.Hue) -> void:
 	attack_root.add_child(bubble)
 	var world := attack_root.get_parent() as Node2D
 	if world != null:
-		bubble.died.connect(func() -> void: ShooterDeathBurst.spawn(world, bubble.global_position, [bubble.hue], 0.7))
+		bubble.died.connect(func() -> void:
+			ShooterDeathBurst.spawn(world, bubble.global_position, target.global_position, [bubble.hue], 0.7))
 
 
 func _bubble_spawn_point(index: int, count: int) -> Vector2:

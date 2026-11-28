@@ -376,8 +376,8 @@ func _death_sample(caption: String, palettes: Array, strength: float) -> void:
 		for index in palettes.size():
 			var hues: Array[ShooterColor.Hue] = []
 			hues.assign(palettes[index])
-			var center := Vector2(CARD_SIZE.x * (index + 1.0) / (palettes.size() + 1.0), CARD_SIZE.y * 0.5)
-			ShooterDeathBurst.spawn(stage, center, hues, strength)
+			var center := Vector2(CARD_SIZE.x * (index + 0.8) / (palettes.size() + 1.0), CARD_SIZE.y * 0.5)
+			ShooterDeathBurst.spawn(stage, center, center - Vector2(36, 0), hues, strength)
 	timer.timeout.connect(play)
 	play.call()
 

@@ -475,7 +475,7 @@ func _build_fields() -> void:
 	core.combat_color = RED
 	_warn(core, ShooterRogueBoss.Move.DASH)
 	for index in 3:
-		var stage := _card(["场地 · 网格、掩体、锁定出口与裂缝", "场地 · 暗门、开放出口和刷怪标记", "对照场地 · 色区与障碍物"][index], Vector2i(1024, 720))
+		var stage := _card(["场地 · 地板、掩体纹理及锁定出口", "场地 · 暗门、开放出口和刷怪标记", "对照场地 · 色区与障碍物"][index], Vector2i(1024, 720))
 		if index == 2:
 			stage.add_child(ShooterArena.new())
 		else:

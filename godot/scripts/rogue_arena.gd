@@ -2,6 +2,10 @@ class_name RogueArena
 extends ShooterArena
 ## 肉鸽测试用的房间场地。房间统一 24×16 格，1 格 39 px，正好放进 1024×720 视口。
 
+const FLOOR_PATTERN := preload("res://resources/textures/bat/texture221.png")
+const COVER_PATTERN := preload("res://resources/textures/bat/texture25.png")
+const FLOOR_COLOR := Color("#142229")
+const COVER_COLOR := Color("#3c515b")
 const TILE := 39.0
 const COLUMNS := 24
 const ROWS := 16
@@ -12,6 +16,9 @@ const DOOR_OPEN := Color("#6de5a3")
 const DOOR_BRANCH := Color("#f2c14e")
 const EXIT_DOOR := Rect2(ORIGIN + Vector2(23.65, 7.0) * TILE, Vector2(0.7, 2.0) * TILE)
 const BRANCH_DOOR := Rect2(ORIGIN + Vector2(11.0, -0.35) * TILE, Vector2(2.0, 0.7) * TILE)
+
+static var _floor_tile: ImageTexture
+static var _cover_tile: ImageTexture
 
 var room_boxes: Array[Rect2] = []
 var room_labels: Array = []
@@ -41,7 +48,34 @@ static func ray_to_room_edge(origin: Vector2, direction: Vector2) -> Vector2:
 func _ready() -> void:
 	_route_probe.radius = BODY_RADIUS - 0.1
 	show_color_zones = false
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	if _floor_tile == null:
+		_floor_tile = _tinted_tile(FLOOR_PATTERN, FLOOR_COLOR, 1.25)
+		_cover_tile = _tinted_tile(COVER_PATTERN, COVER_COLOR, 1.10)
 	set_process(false)
+
+
+## 只将源图亮度相对均值的偏差应用到房间原有底色，保留地板和掩体的色调。
+static func _tinted_tile(pattern: Texture2D, base: Color, contrast: float) -> ImageTexture:
+	var source := pattern.get_image()
+	source.convert(Image.FORMAT_RGB8)
+	var byte_data := source.get_data()
+	var luminance := PackedFloat32Array()
+	var pixel_count := source.get_width() * source.get_height()
+	luminance.resize(pixel_count)
+	var mean := 0.0
+	for index in pixel_count:
+		var offset := index * 3
+		var color := Color8(byte_data[offset], byte_data[offset + 1], byte_data[offset + 2])
+		luminance[index] = color.get_luminance()
+		mean += luminance[index]
+	mean /= pixel_count
+	for y in source.get_height():
+		for x in source.get_width():
+			var shade := 1.0 + (luminance[y * source.get_width() + x] - mean) * contrast
+			source.set_pixel(x, y, Color(base.r * shade, base.g * shade, base.b * shade))
+	source.resize(int(TILE), int(TILE), Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(source)
 
 
 func build_room(cover: Array, labels: Array, branch: bool, hidden := false) -> void:
@@ -106,7 +140,7 @@ func _build_routes() -> void:
 
 
 func _draw() -> void:
-	draw_rect(ROOM, Color("#142229"))
+	draw_texture_rect(_floor_tile, ROOM, true)
 	var grid_color := Color("#1c2e36")
 	for column in range(1, COLUMNS):
 		var x := ROOM.position.x + column * TILE
@@ -124,7 +158,7 @@ func _draw() -> void:
 		var pulse := 0.78 + 0.22 * cos(_spawn_glow_phase)
 		ShooterVfx.centered(self, ShooterVfx.SPAWN_GLOW, spawn_marks[index], Vector2(46, 46), Color(tint, pulse))
 	for box in room_boxes:
-		draw_rect(box, Color("#3c515b"))
+		draw_texture_rect(_cover_tile, box, true)
 		draw_rect(box, Color("#788e98"), false, 2.0)
 	draw_rect(ROOM, Color("#6b8691"), false, 2.0)
 	_draw_door(Rect2(tile_to_px(-0.35, 7.0), Vector2(0.7, 2.0) * TILE), Color("#6b8691"), "入口")

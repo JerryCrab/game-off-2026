@@ -9,3 +9,6 @@
 /godot/build/
 /godot/dist/
 /godot/exports/
+
+# External source packs. Runtime assets are stored in godot/resources/.
+/resources/

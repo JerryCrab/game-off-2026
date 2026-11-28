@@ -174,15 +174,34 @@ func _test_triangle() -> void:
 	_check(_boss.attack_root.get_child_count() == 10
 		and is_equal_approx(_boss._move_cooldowns[Move.FIREBALLS] - _boss.time_left, second_cooldown),
 		"Phase-two fireball cast stops at two waves and uses the shorter cooldown")
+	_boss.clear_attacks()
+	_player.health = 100.0
+	_player.combat_color = WHITE
 	_boss.global_position = Vector2(355, 360)
 	_player.global_position = Vector2(540, 360)
 	_boss.force_move(Move.DASH)
-	_player.global_position.y += 120.0
+	_player.global_position.y += 20.0
+	var dash_damage := float(_boss.settings["dash_damage"])
+	for tick in range(160):
+		if _boss._second_wave or _boss.state == State.WALL_RECOVERY:
+			break
+		await physics_frame
+	var turn_position := _boss.global_position
+	_check(_boss.state == State.DASH and _boss._second_wave and _boss.time_left == 0.0
+		and _boss._move_cooldowns.get(Move.DASH, 0.0) == 0.0 and turn_position.x > 900.0,
+		"First wall impact starts the second dash without warning, recovery or cooldown")
+	_check(_player.health == 100.0 - dash_damage and not _boss._dash_hit
+		and _boss.collision_mask == (ShooterArena.WORLD | ShooterArena.PLAYER)
+		and _boss.facing.is_equal_approx(turn_position.direction_to(_player.global_position)),
+		"Second charge re-aims at the player and resets collision after the first hit")
+	await _ticks(1)
+	_check(_boss.global_position.x < turn_position.x - 8.0, "Second dash moves at charge speed on the next physics tick")
 	await _until_state(State.WALL_RECOVERY, 160)
 	_check(_boss.state == State.WALL_RECOVERY and _boss.time_left < first_recovery
+		and _boss.global_position.x < 120.0 and _boss._dash_hit and _player.health == 100.0 - 2.0 * dash_damage
 		and is_equal_approx(_boss.time_left, 0.9)
 		and is_equal_approx(_boss._move_cooldowns[Move.DASH] - _boss.time_left, second_cooldown),
-		"Phase-two dash shortens the wall recovery and its cooldown")
+		"Second dash can hit again and then starts phase-two wall recovery and cooldown")
 
 
 func _test_tide() -> void:

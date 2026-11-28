@@ -221,9 +221,7 @@ func force_move(move: Move) -> void:
 	var aim := global_position.direction_to(target.global_position)
 	match move:
 		Move.DASH:
-			if not aim.is_zero_approx():
-				facing = aim
-				rotation = facing.angle()
+			_aim_charge(aim)
 			_dash_length = _distance_to_room_edge()
 			time_left = _seconds("dash_warning")
 		Move.FIRE_RING:
@@ -290,6 +288,12 @@ func _move_cooldown() -> float:
 	return base * _seconds("phase_two_cooldown_scale") if _triangle() and phase == 2 else base
 
 
+func _aim_charge(aim: Vector2) -> void:
+	if not aim.is_zero_approx():
+		facing = aim
+		rotation = facing.angle()
+
+
 func _distance_to_room_edge() -> float:
 	var start := global_position
 	var finish := start + facing * 2048.0
@@ -319,6 +323,11 @@ func _tick_charge_dash(delta: float) -> void:
 		collision_mask = ShooterArena.WORLD
 		return
 	collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
+	if _triangle() and phase == 2 and not _second_wave:
+		_second_wave = true
+		_dash_hit = false
+		_aim_charge(global_position.direction_to(target.global_position))
+		return
 	var duration := _seconds("wall_stun")
 	if phase == 2:
 		duration *= _seconds("phase_two_wall_scale")

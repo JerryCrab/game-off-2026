@@ -19,6 +19,8 @@ const TIDE_RADIUS := 46.0
 const BUBBLE_SPAWN_RADIUS := TIDE_RADIUS + ShooterRogueBossBubble.RADIUS + 4.0
 const TRIANGLE_WALK_RANGE := 150.0
 const TRIANGLE_RECOVERY_RANGE := 64.0
+const WALL_IMPACT_TIME := 0.22
+const TRANSITION_LIGHT := Color("#d5f0ff")
 
 var variant: int
 var phase := 1
@@ -41,6 +43,11 @@ var _rng := RandomNumberGenerator.new()
 var _contact_left := 0.0
 var _water_axis := Vector2.AXIS_X
 var _water_wall: ShooterRogueBossField
+var _wall_hit_point := Vector2.ZERO
+var _wall_hit_normal := Vector2.LEFT
+var _wall_impact_left := 0.0
+var _wall_recovery_duration := 0.0
+var _transition_light_phase := 0.0
 
 
 func _ready() -> void:
@@ -402,6 +409,9 @@ func _tick_charge_dash(delta: float) -> void:
 		collision_mask = ShooterArena.WORLD
 		return
 	collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
+	_wall_hit_point = impact.get_position()
+	_wall_hit_normal = impact.get_normal()
+	_wall_impact_left = WALL_IMPACT_TIME
 	if _triangle() and phase == 2 and not _second_wave:
 		_second_wave = true
 		_dash_hit = false
@@ -410,6 +420,7 @@ func _tick_charge_dash(delta: float) -> void:
 	var duration := _seconds("wall_stun")
 	if phase == 2:
 		duration *= _seconds("phase_two_wall_scale")
+	_wall_recovery_duration = duration
 	_rest_after_move(duration, State.WALL_RECOVERY)
 
 
@@ -516,24 +527,72 @@ func _bubble_spawn_point(index: int, count: int) -> Vector2:
 	return point.clamp(bounds.position, bounds.end)
 
 
+func tick_feedback(delta: float) -> void:
+	_wall_impact_left = maxf(0.0, _wall_impact_left - delta)
+	_transition_light_phase = fposmod(_transition_light_phase + delta * TAU * 0.85, TAU) if state == State.TRANSITION else 0.0
+	super.tick_feedback(delta)
+
+
+func _draw_transition_backlight(diameter: float) -> void:
+	if state == State.TRANSITION:
+		var strength := 0.72 + 0.10 * sin(_transition_light_phase)
+		ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * diameter,
+			Color(TRANSITION_LIGHT, strength))
+
+
+func _draw_transition_marker(label_height: float) -> void:
+	if state != State.TRANSITION:
+		return
+	var pulse := sin(_transition_light_phase)
+	ShooterVfx.centered(self, ShooterVfx.STATE_STAR, Vector2.ZERO, Vector2.ONE * (31.0 + pulse * 4.0),
+		Color(TRANSITION_LIGHT, 0.82 + pulse * 0.12))
+	draw_set_transform(Vector2.ZERO, -global_rotation)
+	draw_string_outline(ThemeDB.fallback_font, Vector2(-35, -label_height), "无敌",
+		HORIZONTAL_ALIGNMENT_CENTER, 70, 14, 4, Color("#101923"))
+	draw_string(ThemeDB.fallback_font, Vector2(-35, -label_height), "无敌",
+		HORIZONTAL_ALIGNMENT_CENTER, 70, 14, TRANSITION_LIGHT)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_wall_sparks() -> void:
+	if _wall_impact_left <= 0.0:
+		return
+	var remaining := _wall_impact_left / WALL_IMPACT_TIME
+	for index in range(-2, 3):
+		var direction := _wall_hit_normal.rotated(index * 0.50)
+		var distance := lerpf(30.0 - absf(index) * 4.0, 5.0, remaining)
+		var spot := to_local(_wall_hit_point + direction * distance)
+		var length := 38.0 - absf(index) * 5.0
+		draw_set_transform(spot, direction.angle() - global_rotation)
+		draw_texture_rect_region(ShooterVfx.IMPACT_SPARK, Rect2(-length * 0.5, -4.0, length, 8.0),
+			Rect2(7, 112, 201, 32), Color(1.0, 0.74, 0.32, remaining))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw() -> void:
 	var blue := ShooterColor.PALETTE[BLUE]
+	var flash := clampf(hit_flash / HIT_FLASH_TIME, 0.0, 1.0)
+	_draw_transition_backlight(145.0 if _triangle() else 172.0)
+	if state == State.WALL_RECOVERY and _wall_recovery_duration > 0.0:
+		var fade := clampf(time_left / _wall_recovery_duration, 0.0, 1.0)
+		ShooterVfx.centered(self, ShooterVfx.RECOVERY_SMOKE, Vector2(-44.0, 10.0), Vector2(88.0, 59.0),
+			Color(0.81, 0.78, 0.72, fade * 0.83), -0.37)
 	if state == State.WARNING:
 		_draw_warning()
 	if _triangle():
 		draw_colored_polygon(PackedVector2Array([TIP, LEFT, REAR]), ShooterColor.PALETTE[RED])
 		draw_colored_polygon(PackedVector2Array([TIP, REAR, RIGHT]), blue)
-		draw_polyline(PackedVector2Array([TIP, LEFT, RIGHT, TIP]), Color("#ecd8dc"), 2.0, true)
+		draw_polyline(PackedVector2Array([TIP, LEFT, RIGHT, TIP]), Color("#ecd8dc").lerp(Color.WHITE, flash),
+			2.0 + flash, true)
 		draw_line(TIP, REAR, Color("#18222a"), 2.0, true)
 	else:
 		var outer := ShooterColor.PALETTE[GREEN] if phase == 1 else blue
-		draw_circle(Vector2.ZERO, TIDE_RADIUS - 4.0, outer, false, 8.0, true)
-		draw_circle(Vector2.ZERO, 28.0, blue, false, 7.0, true)
-	if hit_flash > 0.0 or state == State.TRANSITION:
-		draw_circle(Vector2.ZERO, 40.0 if _triangle() else TIDE_RADIUS + 5.0, Color("#fff4d3"), false, 2.0, true)
+		draw_circle(Vector2.ZERO, TIDE_RADIUS - 4.0, outer.lightened(flash * 0.28), false, 8.0, true)
+		draw_circle(Vector2.ZERO, 28.0, blue.lightened(flash * 0.28), false, 7.0, true)
+	_draw_wall_sparks()
+	_draw_transition_marker(48.0 if _triangle() else 58.0)
 	if state == State.WALL_RECOVERY:
-		draw_arc(Vector2.ZERO, 43.0, -PI * 0.8, PI * 0.8, 28, Color("#f2c14e"), 2.5, true)
-		draw_set_transform(Vector2.ZERO, -rotation)
+		draw_set_transform(Vector2.ZERO, -global_rotation)
 		draw_string(ThemeDB.fallback_font, Vector2(-44, -47), "撞墙减速", HORIZONTAL_ALIGNMENT_CENTER, 88, 14, Color("#f2c14e"))
 	if state == State.WARNING:
 		draw_set_transform(Vector2.ZERO, -rotation)

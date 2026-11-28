@@ -243,6 +243,7 @@ func _line_field(from: Vector2, to: Vector2, radius: float, damage: float, durat
 
 
 func _draw() -> void:
+	_draw_transition_backlight(218.0)
 	var warning_sweep := state == State.WARNING and active_move == Move.SWEEP
 	if warning_sweep or _sweep_flash_left > 0.0:
 		var angle := _sweep_aim.angle() - global_rotation
@@ -263,8 +264,9 @@ func _draw() -> void:
 		var cell: Vector2 = CELLS[index]
 		var tint := ShooterColor.PALETTE[GREEN if index % 2 == 0 else RED]
 		draw_circle(cell, CELL_RADIUS, tint, true, -1.0, true)
-		var bright := state == State.TRANSITION or hit_flash > 0.0 or (laser_active and index == _laser_cell)
+		var bright := hit_flash > 0.0 or (laser_active and index == _laser_cell)
 		draw_circle(cell, CELL_RADIUS - 1.0, Color.WHITE if bright else tint.darkened(0.65), false, 2.0, true)
+	_draw_transition_marker(75.0)
 	if state == State.WARNING:
 		draw_set_transform(Vector2.ZERO, -global_rotation)
 		var bar := Rect2(-33, -78, 66, 5)

@@ -372,6 +372,7 @@ func _launch_fireball() -> void:
 
 
 func _draw() -> void:
+	_draw_transition_backlight(157.0)
 	var shell := Color("#a8aaba") if combat_color == BLACK else ShooterColor.PALETTE[combat_color]
 	if state == State.WARNING and active_move == Move.DASH:
 		var edge := to_local(RogueArena.ray_to_room_edge(global_position, facing))
@@ -383,10 +384,10 @@ func _draw() -> void:
 		star.append(Vector2.from_angle(PI * index / STARS) * radius)
 	draw_colored_polygon(star, ShooterColor.PALETTE[BLACK])
 	star.append(star[0])
-	draw_polyline(star, shell, 3.5, true)
+	var flash := clampf(hit_flash / HIT_FLASH_TIME, 0.0, 1.0)
+	draw_polyline(star, shell.lightened(flash * 0.35), 3.5 + flash, true)
 	draw_circle(Vector2.ZERO, 13.0, shell.darkened(0.65), false, 2.0, true)
-	if state == State.TRANSITION or hit_flash > 0.0:
-		draw_arc(Vector2.ZERO, 47.0, 0.0, TAU, 48, Color("#f0dbac"), 2.0, true)
+	_draw_transition_marker(54.0)
 	if state == State.WARNING:
 		draw_set_transform(Vector2.ZERO, -rotation)
 		var bar := Rect2(-35.0, -56.0, 70.0, 5.0)

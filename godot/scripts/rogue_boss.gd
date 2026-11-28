@@ -15,7 +15,8 @@ const TIP := Vector2(39, 0)
 const LEFT := Vector2(-28, -30)
 const RIGHT := Vector2(-28, 30)
 const REAR := Vector2(-28, 0)
-const TIDE_RADIUS := 33.0
+const TIDE_RADIUS := 46.0
+const BUBBLE_SPAWN_RADIUS := TIDE_RADIUS + ShooterRogueBossBubble.RADIUS + 4.0
 const TRIANGLE_WALK_RANGE := 150.0
 const TRIANGLE_RECOVERY_RANGE := 64.0
 
@@ -37,6 +38,9 @@ var _last_move := -1
 var _move_cooldowns: Dictionary[Move, float]
 var _last_defense_hue := RED
 var _rng := RandomNumberGenerator.new()
+var _contact_left := 0.0
+var _water_axis := Vector2.AXIS_X
+var _water_travel_left := 0.0
 
 
 func _ready() -> void:
@@ -57,6 +61,9 @@ func _ready() -> void:
 		collider.shape = triangle
 	else:
 		(collider.shape as CircleShape2D).radius = TIDE_RADIUS
+		collision_mask = ShooterArena.WORLD
+		target.add_collision_exception_with(self)
+		facing = Vector2.from_angle(_rng.randf_range(0.0, TAU))
 	health_changed.connect(_on_health_changed)
 
 
@@ -121,12 +128,13 @@ func _on_health_changed(current: float, maximum: int) -> void:
 	time_left = _seconds("phase_time")
 	clear_attacks()
 	_dash_hit = false
-	collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
 	_second_wave = false
+	_water_travel_left = 0.0
+	for move: Move in _move_cooldowns:
+		_move_cooldowns[move] = minf(_move_cooldowns[move], _move_cooldown())
 	if _triangle():
-		for move: Move in _move_cooldowns:
-			_move_cooldowns[move] = minf(_move_cooldowns[move], _move_cooldown())
-	if not _triangle():
+		collision_mask = ShooterArena.WORLD | ShooterArena.PLAYER
+	else:
 		combat_color = BLUE
 		_last_defense_hue = BLUE
 	phase_changed.emit(phase)
@@ -152,6 +160,9 @@ func clear_attacks() -> void:
 func _physics_process(delta: float) -> void:
 	if target.health <= 0.0:
 		return
+	if not _triangle():
+		_tick_tide_motion(delta)
+		_water_travel_left = maxf(0.0, _water_travel_left - delta)
 	time_left = maxf(0.0, time_left - delta)
 	for move: Move in _move_cooldowns:
 		_move_cooldowns[move] = maxf(0.0, _move_cooldowns[move] - delta)
@@ -176,6 +187,31 @@ func _physics_process(delta: float) -> void:
 				state = State.REST
 				time_left = _seconds("recovery")
 	tick_feedback(delta)
+
+
+func _tick_tide_motion(delta: float) -> void:
+	_contact_left = maxf(0.0, _contact_left - delta)
+	var speed := _seconds("move_speed")
+	if phase == 2:
+		speed *= _seconds("phase_two_speed_scale")
+	var distance := speed * delta
+	var contact_damage := _seconds("contact_damage")
+	# Keep the unused part of the step after a wall impact, including at corners.
+	for bounce in range(3):
+		var start := global_position
+		var impact := move_and_collide(facing * distance)
+		if contact_damage > 0.0 and _contact_left == 0.0:
+			var closest := Geometry2D.get_closest_point_to_segment(target.global_position, start, global_position)
+			var reach := TIDE_RADIUS + ShooterFighter.BODY_RADIUS
+			if closest.distance_squared_to(target.global_position) <= reach * reach:
+				target.receive_attack(contact_damage, BLUE, facing, closest)
+				_contact_left = _seconds("contact_interval")
+		if impact == null:
+			return
+		facing = impact.get_normal().rotated(_rng.randf_range(-PI * 0.38, PI * 0.38))
+		distance = impact.get_remainder().length()
+		if distance <= 0.01:
+			return
 
 
 func _walk_toward_target(delta: float, speed: float, stop_distance: float) -> void:
@@ -232,6 +268,7 @@ func force_move(move: Move) -> void:
 			_prepare_fireballs(aim)
 		Move.WATER_WALL:
 			time_left = _seconds("water_warning")
+			_water_axis = Vector2.AXIS_X if _rng.randi_range(0, 1) == 0 else Vector2.AXIS_Y
 			_prepare_water_wall()
 		Move.BUBBLES:
 			time_left = _seconds("bubble_warning")
@@ -266,14 +303,31 @@ func _release_move() -> void:
 				_prepare_fireballs(global_position.direction_to(target.global_position))
 				return
 		Move.WATER_WALL:
-			_rest_after_move(_seconds("water_recovery") + _water_travel_time())
+			_water_travel_left = maxf(_water_travel_left, _water_travel_time())
+			if _start_second_tide_wave():
+				_water_axis = Vector2.AXIS_Y if _water_axis == Vector2.AXIS_X else Vector2.AXIS_X
+				_prepare_water_wall()
+				return
+			_rest_after_move(_seconds("water_recovery") + _water_travel_left)
 			return
 		Move.BUBBLES:
 			_release_bubbles()
+			if _start_second_tide_wave():
+				return
 		Move.VORTEX:
-			_rest_after_move(_seconds("vortex_time"))
-			return
+			if _start_second_tide_wave():
+				_prepare_vortex()
+				return
 	_rest_after_move(_seconds("recovery"))
+
+
+func _start_second_tide_wave() -> bool:
+	if phase != 2 or _second_wave:
+		return false
+	_second_wave = true
+	time_left = _seconds("double_cast_interval")
+	_warning_duration = time_left
+	return true
 
 
 func _rest_after_move(seconds: float, recovery_state := State.REST) -> void:
@@ -285,7 +339,7 @@ func _rest_after_move(seconds: float, recovery_state := State.REST) -> void:
 
 func _move_cooldown() -> float:
 	var base := _seconds("cooldown")
-	return base * _seconds("phase_two_cooldown_scale") if _triangle() and phase == 2 else base
+	return base * _seconds("phase_two_cooldown_scale") if phase == 2 else base
 
 
 func _aim_charge(aim: Vector2) -> void:
@@ -364,7 +418,7 @@ func _prepare_fireballs(aim: Vector2) -> void:
 
 
 func _water_travel_time() -> float:
-	return (RogueArena.ROOM.size.x + ShooterRogueBossField.WALL_HALF_WIDTH) / _seconds("water_speed")
+	return (RogueArena.ROOM.size[_water_axis] + ShooterRogueBossField.WALL_HALF_WIDTH) / _seconds("water_speed")
 
 
 func _prepare_water_wall() -> void:
@@ -372,9 +426,11 @@ func _prepare_water_wall() -> void:
 	var room := RogueArena.ROOM
 	var half_gap := _seconds("water_gap") * 0.5
 	var margin := half_gap + 16.0
+	var gap_axis := 1 - _water_axis
+	hazard.wall_axis = _water_axis
 	hazard.wall_direction = 1.0 if _rng.randi_range(0, 1) == 0 else -1.0
-	hazard.gap_center = clampf(target.global_position.y + _rng.randf_range(-85.0, 85.0),
-		room.position.y + margin, room.end.y - margin)
+	hazard.gap_center = clampf(target.global_position[gap_axis] + _rng.randf_range(-85.0, 85.0),
+		room.position[gap_axis] + margin, room.end[gap_axis] - margin)
 	hazard.radius = half_gap
 	hazard.speed = _seconds("water_speed")
 	hazard.damage = _seconds("water_damage")
@@ -413,8 +469,14 @@ func _release_bubbles() -> void:
 		bubble.move_speed = _seconds("bubble_speed")
 		bubble.duration = _seconds("bubble_time")
 		bubble.damage = _seconds("bubble_damage")
-		bubble.position = attack_root.to_local(global_position + Vector2.from_angle(TAU * index / count) * 49.0)
+		bubble.position = attack_root.to_local(_bubble_spawn_point(index, count))
 		attack_root.add_child(bubble)
+
+
+func _bubble_spawn_point(index: int, count: int) -> Vector2:
+	var bounds := RogueArena.ROOM.grow(-ShooterRogueBossBubble.RADIUS - 1.0)
+	var point := global_position + Vector2.from_angle(TAU * index / count) * BUBBLE_SPAWN_RADIUS
+	return point.clamp(bounds.position, bounds.end)
 
 
 func _draw() -> void:
@@ -428,17 +490,17 @@ func _draw() -> void:
 		draw_line(TIP, REAR, Color("#18222a"), 2.0, true)
 	else:
 		var outer := ShooterColor.PALETTE[GREEN] if phase == 1 else blue
-		draw_circle(Vector2.ZERO, 30.0, outer, false, 6.0, true)
-		draw_circle(Vector2.ZERO, 20.0, blue, false, 5.0, true)
+		draw_circle(Vector2.ZERO, TIDE_RADIUS - 4.0, outer, false, 8.0, true)
+		draw_circle(Vector2.ZERO, 28.0, blue, false, 7.0, true)
 	if hit_flash > 0.0 or state == State.TRANSITION:
-		draw_circle(Vector2.ZERO, 40.0, Color("#fff4d3"), false, 2.0, true)
+		draw_circle(Vector2.ZERO, 40.0 if _triangle() else TIDE_RADIUS + 5.0, Color("#fff4d3"), false, 2.0, true)
 	if state == State.WALL_RECOVERY:
 		draw_arc(Vector2.ZERO, 43.0, -PI * 0.8, PI * 0.8, 28, Color("#f2c14e"), 2.5, true)
 		draw_set_transform(Vector2.ZERO, -rotation)
 		draw_string(ThemeDB.fallback_font, Vector2(-44, -47), "撞墙减速", HORIZONTAL_ALIGNMENT_CENTER, 88, 14, Color("#f2c14e"))
 	if state == State.WARNING:
 		draw_set_transform(Vector2.ZERO, -rotation)
-		var bounds := Rect2(-33, -51, 66, 5)
+		var bounds := Rect2(-33, -51.0 if _triangle() else -TIDE_RADIUS - 16.0, 66, 5)
 		draw_rect(bounds.grow(1.5), Color("#0b1116"))
 		bounds.size.x *= time_left / _warning_duration
 		draw_rect(bounds, ShooterColor.PALETTE[warning_hue])
@@ -462,4 +524,4 @@ func _draw_warning() -> void:
 		Move.BUBBLES:
 			var count := int(settings["bubble_count"])
 			for index in range(count):
-				draw_circle(Vector2.from_angle(TAU * index / count) * 49.0, 9.0, tint, false, 2.0, true)
+				draw_circle(to_local(_bubble_spawn_point(index, count)), 9.0, tint, false, 2.0, true)

@@ -17,11 +17,12 @@ var interval: float
 var speed: float
 var projectile_origin: Vector2
 var gap_center: float
+var wall_axis := Vector2.AXIS_X
 var wall_direction := 1.0
 var _warning_left: float
 var _remaining: float
 var _tick_left := 0.0
-var _wall_x: float
+var _wall_position: float
 var _wall_hit := false
 
 
@@ -30,7 +31,7 @@ func _ready() -> void:
 	_warning_left = warning
 	_remaining = lifetime
 	if kind == Kind.WATER:
-		_wall_x = RogueArena.ROOM.position.x if wall_direction > 0.0 else RogueArena.ROOM.end.x
+		_wall_position = _water_edge()
 
 
 func _physics_process(delta: float) -> void:
@@ -73,14 +74,24 @@ func _tick_area(delta: float) -> void:
 
 
 func _tick_water(delta: float) -> void:
-	var previous_x := _wall_x
-	_wall_x += wall_direction * speed * delta
+	var previous := _wall_position
+	_wall_position += wall_direction * speed * delta
 	var player := target.global_position
+	var along := player[wall_axis]
 	var reach := WALL_HALF_WIDTH + ShooterFighter.BODY_RADIUS
-	var in_sweep := player.x >= minf(previous_x, _wall_x) - reach and player.x <= maxf(previous_x, _wall_x) + reach
-	if not _wall_hit and in_sweep and absf(player.y - gap_center) + ShooterFighter.BODY_RADIUS >= radius:
+	var in_sweep := along >= minf(previous, _wall_position) - reach and along <= maxf(previous, _wall_position) + reach
+	if not _wall_hit and in_sweep and absf(player[1 - wall_axis] - gap_center) + ShooterFighter.BODY_RADIUS >= radius:
 		_wall_hit = true
-		target.receive_attack(damage, hue, Vector2(wall_direction, 0))
+		target.receive_attack(damage, hue, _water_vector(wall_direction, 0.0))
+
+
+func _water_edge() -> float:
+	var room := RogueArena.ROOM
+	return room.position[wall_axis] if wall_direction > 0.0 else room.end[wall_axis]
+
+
+func _water_vector(along: float, across: float) -> Vector2:
+	return Vector2(along, across) if wall_axis == Vector2.AXIS_X else Vector2(across, along)
 
 
 func _draw() -> void:
@@ -107,19 +118,19 @@ func _draw() -> void:
 
 func _draw_water(tint: Color, pending: bool) -> void:
 	var room := RogueArena.ROOM
-	var start_x := maxf(room.position.x, _wall_x - WALL_HALF_WIDTH)
-	var end_x := minf(room.end.x, _wall_x + WALL_HALF_WIDTH)
-	if end_x <= start_x:
+	var start := maxf(room.position[wall_axis], _wall_position - WALL_HALF_WIDTH)
+	var end := minf(room.end[wall_axis], _wall_position + WALL_HALF_WIDTH)
+	if end <= start:
 		return
-	var top := Rect2(to_local(Vector2(start_x, room.position.y)),
-		Vector2(end_x - start_x, gap_center - radius - room.position.y))
-	var bottom := Rect2(to_local(Vector2(start_x, gap_center + radius)),
-		Vector2(end_x - start_x, room.end.y - gap_center - radius))
-	for segment in [top, bottom]:
+	var gap_axis := 1 - wall_axis
+	var before := Rect2(to_local(_water_vector(start, room.position[gap_axis])),
+		_water_vector(end - start, gap_center - radius - room.position[gap_axis]))
+	var after := Rect2(to_local(_water_vector(start, gap_center + radius)),
+		_water_vector(end - start, room.end[gap_axis] - gap_center - radius))
+	for segment in [before, after]:
 		draw_rect(segment, Color(tint, 0.28 if pending else 0.53))
 		draw_rect(segment, tint, false, 2)
 	if pending:
-		var edge := room.position.x if wall_direction > 0.0 else room.end.x
-		var guide := to_local(Vector2(edge + wall_direction * 52, gap_center))
+		var guide := to_local(_water_vector(_water_edge() + wall_direction * 52, gap_center))
 		draw_line(guide - Vector2(12, 0), guide + Vector2(12, 0), tint.lightened(0.6), 3, true)
 		draw_line(guide - Vector2(0, 12), guide + Vector2(0, 12), tint.lightened(0.6), 3, true)

@@ -22,7 +22,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	create_timer(35).timeout.connect(func() -> void: quit(1))
+	create_timer(60).timeout.connect(func() -> void: quit(1))
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
 	_bind()
@@ -208,51 +208,155 @@ func _test_tide() -> void:
 	await _visit(ROOMS.Encounter.RING)
 	_player.health = 100.0
 	_player.combat_color = WHITE
-	_check(_boss.defense_hue_at(_boss.global_position) == GREEN
-		and _boss.defense_hue_at(_boss.global_position + Vector2(25, 0)) == GREEN, "Tide is green at both rings in phase one")
-	_boss.force_move(Move.WATER_WALL)
-	var wall := _boss.attack_root.get_child(0) as ShooterRogueBossField
-	_player.global_position.y = wall.gap_center
-	await _ticks(250)
-	_check(_player.health == 100.0 and not is_instance_valid(wall), "Blue water wall can be dodged through its gap")
+	var room := RogueArena.ROOM
+	var center := room.get_center()
+	var base_speed := float(_boss.settings["move_speed"])
+	_check(_boss.defense_hue_at(_boss.global_position + Vector2(40, 0)) == GREEN
+		and is_equal_approx(_boss.melee_hit_position(_boss.global_position + Vector2(100, 0)).distance_to(_boss.global_position), 46.0),
+		"Tide has an enlarged green defense collider in phase one")
+	_boss.global_position = center
+	_boss.facing = Vector2.RIGHT
+	_player.global_position = center + Vector2(126, 0)
+	_boss._tick_tide_motion(0.25)
+	var contact_damage := float(_boss.settings["contact_damage"])
+	_check(is_equal_approx(_boss.global_position.x - center.x, base_speed * 0.25)
+		and _player.health == 100.0 - contact_damage, "Tide sweeps through the player's contact radius at constant speed")
+	_boss._tick_tide_motion(1.0 / 60.0)
+	_check(_player.health == 100.0 - contact_damage, "Contact cooldown prevents per-frame damage")
+	_boss.global_position = Vector2(room.end.x - ShooterRogueBoss.TIDE_RADIUS - 2.0, center.y)
+	_boss.facing = Vector2.RIGHT
+	_boss._tick_tide_motion(0.1)
+	_check(_boss.facing.x < 0.0 and _boss.global_position.x < room.end.x - ShooterRogueBoss.TIDE_RADIUS,
+		"Tide bounces inward and spends the remaining movement after a wall impact")
+	_boss.settings["contact_damage"] = 0.0
+	_player.health = 100.0
+	var seen_axes: Array[int] = []
+	_boss._rng.seed = 513
+	for attempt in range(12):
+		_boss.force_move(Move.WATER_WALL)
+		var wall := _boss.attack_root.get_child(-1) as ShooterRogueBossField
+		if seen_axes.has(wall.wall_axis):
+			_boss.clear_attacks()
+			await _ticks(2)
+			continue
+		seen_axes.append(wall.wall_axis)
+		var dodge := center
+		dodge[1 - wall.wall_axis] = wall.gap_center
+		_player.global_position = dodge
+		await _ticks(250)
+		_check(_player.health == 100.0 and not is_instance_valid(wall), "Water wall gap skips damage on its cross axis")
+		if seen_axes.size() == 2:
+			break
+	_check(seen_axes.size() == 2, "Phase-one water wall can sweep across either axis")
 	_boss.force_move(Move.BUBBLES)
 	await _until_state(State.REST, 90)
 	var bubble := _boss.attack_root.get_child(0) as ShooterRogueBossBubble
-	_check(bubble != null and _boss.attack_root.get_child_count() == 4, "Tide releases four targetable bubbles")
+	_check(bubble != null and _boss.attack_root.get_child_count() == 4 and bubble.duration > 7.9,
+		"Tide releases four targetable bubbles with an eight-second lifetime")
 	if bubble != null:
 		bubble.receive_attack(99, WHITE)
 		await _ticks(2)
 		_check(not is_instance_valid(bubble), "Damage breaks a bubble")
+	_boss.clear_attacks()
+	await _ticks(2)
+	_player.global_position = center
 	_boss.force_move(Move.VORTEX)
-	var vortex := _boss.attack_root.get_child(-1) as ShooterRogueBossField
+	var vortex := _boss.attack_root.get_child(0) as ShooterRogueBossField
 	var initial_health := _player.health
 	_player.global_position += Vector2(94, 0)
 	var outer_position := _player.global_position
 	await _ticks(60)
 	_check(vortex.hue == BLUE and _player.global_position.x < outer_position.x and _player.health == initial_health,
 		"Blue vortex pulls at its outer edge without doing damage")
+	_round.set("god_mode", true)
+	_player.global_position = room.position + Vector2(45, 45)
+	await _until_state(State.REST, 55)
+	for cast in range(3):
+		_boss.force_move(Move.BUBBLES)
+		await _until_state(State.REST, 55)
+	_check(is_instance_valid(vortex) and _boss.attack_root.get_child_count() >= 5,
+		"Vortex remains active across three later skill releases")
+	await _ticks(270)
+	_check(is_instance_valid(vortex) and vortex.lifetime == 12.0, "Vortex outlives its old four-second lifetime")
 	_boss.take_damage(_boss.health - _boss.max_health * 0.5)
 	_check(_boss.phase == 2 and _boss.combat_color == BLUE and _round.get("_summon_pending"),
-		"Tide phase changes to blue defense and starts one green summon warning")
+		"Tide phase changes to blue defense and warns the initial green summons")
+	_boss.global_position = center
+	_boss.facing = Vector2.RIGHT
+	_boss._tick_tide_motion(0.1)
+	_check(is_equal_approx(_boss.global_position.x - center.x, base_speed * 1.35 * 0.1),
+		"Phase two increases constant movement speed")
+	await _until_state(State.REST, 110)
+	await _test_tide_double_casts()
 	var attacks := _boss.attack_root
-	_boss.take_damage(_boss.health)
-	await _ticks(3)
 	var arena := _world.get_node("Arena") as RogueArena
-	_check(not arena.exit_open and attacks.get_child_count() == 0,
-		"Boss defeat cleans its attacks but pending reinforcements block exit")
-	await _ticks(62)
+	var enemies := _world.get_node("Enemies")
 	var green := true
-	for enemy: ShooterEnemy in _world.get_node("Enemies").get_children():
-		green = green and enemy.combat_color == GREEN
-	_check(not arena.exit_open and _round.call("_alive_count") == 4 and green, "Four green reinforcements spawn and count")
+	for enemy: ShooterEnemy in enemies.get_children():
+		green = green and (enemy == _boss or enemy.combat_color == GREEN)
+	_check(not arena.exit_open and _round.call("_alive_count") == 5 and green, "Four green reinforcements join the boss")
+	var minion := enemies.get_child(1) as ShooterEnemy
+	minion.take_damage(minion.health)
+	await _ticks(65)
+	_check(_round.call("_alive_count") == 4 and not _round.get("_summon_pending"),
+		"A dead minion leaves a vacancy during the random wait")
+	await _ticks(148)
+	_check(_round.call("_alive_count") == 5, "A delayed replacement restores four green minions")
+	minion = enemies.get_child(1) as ShooterEnemy
+	minion.take_damage(minion.health)
+	for tick in range(160):
+		if _round.get("_summon_pending"):
+			break
+		await physics_frame
+	_check(_round.get("_summon_pending"), "Replacement uses a spawn warning after the random wait")
+	_boss.take_damage(_boss.health)
+	await _ticks(220)
+	_check(not arena.exit_open and attacks.get_child_count() == 0 and _round.call("_alive_count") == 3,
+		"Boss defeat cancels pending reinforcements and leaves three living minions")
 	_round.call("_kill_all_enemies")
 	await _ticks(3)
-	_check(arena.exit_open, "Defeating summons unlocks the exit")
+	_check(arena.exit_open, "Defeating remaining minions unlocks the exit")
 	_round.call("_respawn_at_checkpoint")
 	await scene_changed
 	_bind()
 	_check(_boss.phase == 1 and _boss.variant == ROOMS.Encounter.RING and _boss.attack_root.get_child_count() == 0,
 		"Checkpoint restores the original encounter and removes stale attacks")
+
+
+func _test_tide_double_casts() -> void:
+	var attacks := _boss.attack_root
+	var cooldown := float(_boss.settings["cooldown"]) * float(_boss.settings["phase_two_cooldown_scale"])
+	_boss.force_move(Move.BUBBLES)
+	await _ticks(41)
+	_check(attacks.get_child_count() == 4 and _boss.state == State.WARNING, "First bubble wave precedes the second warning")
+	await _until_state(State.REST, 55)
+	_check(attacks.get_child_count() == 8 and is_equal_approx(_boss._move_cooldowns[Move.BUBBLES] - _boss.time_left, cooldown),
+		"Phase-two bubble cast releases two waves then uses the shortened cooldown")
+	_boss.clear_attacks()
+	await _ticks(2)
+	_player.global_position = RogueArena.ROOM.get_center() + Vector2(220, 0)
+	_boss.force_move(Move.VORTEX)
+	var first := attacks.get_child(0) as ShooterRogueBossField
+	_player.global_position = RogueArena.ROOM.get_center()
+	await _ticks(51)
+	var second := attacks.get_child(-1) as ShooterRogueBossField
+	_check(first != second and first._warning_left == 0.0 and second._warning_left > 0.0
+		and first.global_position != second.global_position and second.hue == BLUE,
+		"Second vortex targets the new player position while the first is active")
+	await _until_state(State.REST, 55)
+	_check(attacks.get_child_count() == 2 and is_equal_approx(_boss._move_cooldowns[Move.VORTEX] - _boss.time_left, cooldown),
+		"Two vortexes coexist after release and their lifetime does not hold the caster")
+	_boss.clear_attacks()
+	await _ticks(2)
+	_boss.force_move(Move.WATER_WALL)
+	first = attacks.get_child(0) as ShooterRogueBossField
+	await _ticks(63)
+	second = attacks.get_child(-1) as ShooterRogueBossField
+	_check(first.wall_axis != second.wall_axis and first._warning_left == 0.0 and second._warning_left > 0.0,
+		"Double water wall warns the perpendicular second sweep during the first sweep")
+	await _until_state(State.REST, 55)
+	_check(attacks.get_child_count() == 2 and is_equal_approx(_boss._move_cooldowns[Move.WATER_WALL] - _boss.time_left, cooldown),
+		"Water wall stops at two sweeps and uses the shortened cooldown")
 
 
 func _test_config() -> void:

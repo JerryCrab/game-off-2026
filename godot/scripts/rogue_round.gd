@@ -75,6 +75,7 @@ var _lost_pickups: Array = []
 var _leaving := false
 var _boss: ShooterRogueBoss
 var _summon_pending := false
+var _summon_delay := -1.0
 
 
 func _ready() -> void:
@@ -339,6 +340,7 @@ func _physics_process(delta: float) -> void:
 	if _cleared:
 		_check_doors()
 		return
+	_tick_boss_summons(delta)
 	if _summon_pending or not _wave_timer.is_stopped():
 		return
 	var alive := _alive_count()
@@ -451,15 +453,38 @@ func _boss_phase_changed(_phase: int) -> void:
 		_show_banner("赤焰三角 · 第二阶段 · 双重火焰环与双波火球")
 		return
 	_show_banner("潮汐圆环 · 第二阶段 · 蓝色防御")
-	var desired: int = int(_boss.settings["summon_count"])
+	_warn_green_summons(int(_boss.settings["summon_count"]))
+
+
+func _tick_boss_summons(delta: float) -> void:
+	if _boss == null or _boss.variant != RogueRooms.Encounter.RING or _boss.phase != 2 or _summon_pending:
+		return
+	var missing := int(_boss.settings["summon_count"]) - (_alive_count() - 1)
+	if missing <= 0:
+		return
+	if _summon_delay < 0.0:
+		_summon_delay = float(_boss.settings["summon_interval"]) * _rng.randf_range(0.75, 1.25)
+	_summon_delay -= delta
+	if _summon_delay <= 0.0:
+		_summon_delay = -1.0
+		_warn_green_summons(missing)
+
+
+func _warn_green_summons(desired: int) -> void:
 	var points: Array[Vector2] = []
 	var colors: Array[Color] = []
-	for tile in [Vector2(6, 4), Vector2(6, 12), Vector2(12, 4), Vector2(12, 12), Vector2(18, 4), Vector2(18, 12),
-			Vector2(21, 4), Vector2(21, 12), Vector2(5, 8), Vector2(9, 8), Vector2(22, 8), Vector2(14, 8)]:
+	var tiles := [Vector2(6, 4), Vector2(6, 12), Vector2(12, 4), Vector2(12, 12), Vector2(18, 4), Vector2(18, 12),
+		Vector2(21, 4), Vector2(21, 12), Vector2(5, 8), Vector2(9, 8), Vector2(22, 8), Vector2(14, 8)]
+	tiles.shuffle()
+	for tile: Vector2 in tiles:
 		if points.size() >= desired:
 			break
 		var at := RogueArena.tile_to_px(tile.x, tile.y)
-		if at.distance_to(_player.global_position) < 42.0 or at.distance_to(_boss.global_position) < 54.0:
+		if at.distance_to(_player.global_position) < 42.0:
+			continue
+		if _enemies.get_children().any(func(enemy: Node2D) -> bool:
+			return not enemy.is_queued_for_deletion() and enemy.global_position.distance_to(at) < (
+				ShooterRogueBoss.TIDE_RADIUS + ShooterFighter.BODY_RADIUS if enemy == _boss else 32.0)):
 			continue
 		points.append(at)
 		colors.append(ShooterColor.PALETTE[ShooterColor.Hue.GREEN])
@@ -573,6 +598,11 @@ func _behavior_parameters(wander_radius: float) -> ShooterEnemyBehavior.Paramete
 func _enemy_died(enemy: ShooterEnemy) -> void:
 	if enemy == _boss:
 		_boss.clear_attacks()
+		if _summon_pending:
+			_wave_timer.stop()
+			_pending.clear()
+			_summon_pending = false
+			_rogue_arena.set_spawn_marks([], [])
 		_update_boss_hud()
 		enemy.queue_free()
 		_boss = null

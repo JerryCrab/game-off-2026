@@ -13,6 +13,7 @@ const MELEE_HALF_ANGLE := PI * 0.30
 const GUARD_BREAK_RING_TIME := 0.55
 const WEAKNESS_TINT := Color("#d9befa")
 const TRAIL_SPACING := 7.0
+const BODY_PUSH_SCALE := 2.5
 const ABSORB_FLASH_TIME := 0.3
 
 @export_range(1, 1000, 1) var shot_damage := 22
@@ -227,6 +228,8 @@ func _physics_process(delta: float) -> void:
 	var speed := movement_speed_limit(shooting and not _wait_for_shoot_release)
 	var wanted := Input.get_vector("move_left", "move_right", "move_up", "move_down") * speed
 	velocity = _inertial_velocity(wanted, delta)
+	if not wanted.is_zero_approx() and wanted.dot(velocity) > 0.0:
+		_push_blocking_enemy(wanted * delta)
 	move_and_slide()
 	if not pigment_experiment and arena != null:
 		combat_color = arena.color_at(global_position, combat_color)
@@ -247,6 +250,16 @@ func _physics_process(delta: float) -> void:
 		var damage := ShooterTuning.scaled_stat(shot_damage, tuning.player_shot_damage)
 		projectile_requested.emit(global_position, facing, true, damage, combat_color)
 	tick_feedback(delta)
+
+
+## 在实际移动前给挡路的小怪让出空间，墙体和 Boss 仍由正常碰撞处理。
+func _push_blocking_enemy(motion: Vector2) -> void:
+	var hit := move_and_collide(motion, true)
+	if hit == null:
+		return
+	var enemy := hit.get_collider() as ShooterEnemy
+	if enemy != null and motion.dot(hit.get_normal()) < 0.0:
+		enemy.yield_to_player(hit.get_remainder() * BODY_PUSH_SCALE)
 
 
 ## 惯性：速度按起步加速度 / 停下减速度向目标速度靠拢。转向时按起步加速度算。

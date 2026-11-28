@@ -7,6 +7,7 @@ signal dash_traveled(origin: Vector2, destination: Vector2)
 signal recolor_completed(origin: Vector2, hue: ShooterColor.Hue)
 
 const ROUTE_INTERVAL := 0.28
+const MAX_BODY_PUSH_CHAIN := 8
 const ATTACK_PROGRESS_TINT := Color("#f8e6c5")
 const DASH_PROGRESS_TINT := Color("#ffb369")
 const RECOLOR_PROGRESS_TINT := Color("#dbc4fb")
@@ -40,6 +41,8 @@ var _windup_duration := 0.0
 var _route_left := 0.0
 var _route := PackedVector2Array()
 var _waypoint := 0
+var _body_push_frame := -1
+var _body_push_direction := Vector2.ZERO
 var _knock_velocity := Vector2.ZERO
 var _knock_left := 0.0
 var _stun_left := 0.0
@@ -109,6 +112,21 @@ func _physics_process(delta: float) -> void:
 	else:
 		_tick_legacy_attack(delta * tuning.enemy_attack_speed)
 	tick_feedback(delta)
+
+
+## 拥挤时从队尾开始让位。沿用物理碰撞，体积推挤不会触发受击、硬直或反扑。
+func yield_to_player(motion: Vector2, chain_left := MAX_BODY_PUSH_CHAIN) -> void:
+	if health <= 0.0 or motion.is_zero_approx():
+		return
+	if chain_left > 1:
+		var hit := move_and_collide(motion, true)
+		if hit != null and motion.dot(hit.get_normal()) < 0.0:
+			var next := hit.get_collider() as ShooterEnemy
+			if next != null:
+				next.yield_to_player(hit.get_remainder(), chain_left - 1)
+	_body_push_frame = Engine.get_physics_frames()
+	_body_push_direction = motion.normalized()
+	move_and_collide(motion)
 
 
 ## 被击退时在 knockback_time 内走完位移；停顿期间不移动，攻击前摇、技能和冷却都暂停。
@@ -241,6 +259,9 @@ func _move_toward(destination: Vector2, speed_scale := 1.0) -> void:
 	velocity = direction * move_speed * speed_scale
 	if not pigment_experiment:
 		velocity *= tuning.enemy_move_speed
+	# 让位当帧保留侧向移动，去掉顶回玩家的速度分量。
+	if _body_push_frame == Engine.get_physics_frames() and velocity.dot(_body_push_direction) < 0.0:
+		velocity = velocity.slide(_body_push_direction)
 	move_and_slide()
 
 

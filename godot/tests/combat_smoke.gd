@@ -31,6 +31,8 @@ func _run() -> void:
 	_test_color_matrix()
 	await _test_player()
 	await _restart_round()
+	await _test_crowd_push()
+	await _restart_round()
 	await _test_melee_enemy()
 	await _restart_round()
 	await _test_ranged_enemy_and_spawns()
@@ -153,6 +155,71 @@ func _test_player() -> void:
 	_check(ranged_only.health == ranged_only.max_health - _player.shot_damage,
 		"A shot reaches targets beyond melee range")
 	print("Round 1: movement, cover, melee reach and projectile hits")
+
+
+func _test_crowd_push() -> void:
+	_timer.stop()
+	var start := Vector2(460, 385)
+	var gap := ShooterArena.BODY_RADIUS * 2.0 + 0.2
+	_player.position = start
+	var front := _fixture(MELEE, start + Vector2(gap, 0))
+	var middle := _fixture(RANGED, start + Vector2(gap * 2.0, 0))
+	var last := _fixture(MELEE, start + Vector2(gap * 3.0, 0))
+	var above := _fixture(MELEE, start + Vector2(0, -gap))
+	var below := _fixture(MELEE, start + Vector2(0, gap))
+	var behind := _fixture(MELEE, start + Vector2(-gap, 0))
+	await _ticks(3)
+	_check(front.position.is_equal_approx(start + Vector2(gap, 0)),
+		"A stationary player does not shove enemies")
+	_set_key(KEY_D, true)
+	await _ticks(30)
+	_set_key(KEY_D, false)
+	_check(_player.position.x > start.x + 48.0,
+		"A surrounded player can move through a path blocked by a chain of enemies")
+	_check(front.position.x > start.x + gap + 44.0
+		and middle.position.x > start.x + gap * 2.0 + 44.0
+		and last.position.x > start.x + gap * 3.0 + 44.0,
+		"Both melee and ranged enemies yield in a packed chain")
+	_check(above.position.is_equal_approx(start + Vector2(0, -gap))
+		and below.position.is_equal_approx(start + Vector2(0, gap))
+		and behind.position.is_equal_approx(start + Vector2(-gap, 0)),
+		"The player only pushes the enemies obstructing movement")
+	for enemy in [front, middle, last, above, below, behind]:
+		enemy.queue_free()
+	await _ticks(2)
+
+	var wall_x := ShooterArena.FIELD.end.x - ShooterArena.BODY_RADIUS
+	_player.position = Vector2(wall_x - gap - 5.0, 410)
+	var at_wall := _fixture(MELEE, Vector2(wall_x - 5.0, 410))
+	await _ticks(2)
+	_set_key(KEY_D, true)
+	await _ticks(16)
+	_set_key(KEY_D, false)
+	_check(at_wall.position.x > wall_x - 2.0 and at_wall.position.x <= wall_x + 0.2
+		and _player.position.x <= wall_x - gap + 0.4, "Pushing stops at the wall without interpenetration")
+	_set_key(KEY_W, true)
+	await _ticks(16)
+	_set_key(KEY_W, false)
+	_check(_player.position.y < 360.0, "A wall-pinned enemy does not prevent sideways escape")
+	at_wall.queue_free()
+	await _ticks(2)
+
+	_player.position = start
+	_player.pigment_experiment = true
+	_player.apply_experiment_settings(ShooterExperimentSettings.new(), true)
+	var chasing: Array[ShooterEnemy] = []
+	for direction: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.DOWN, Vector2.LEFT]:
+		var enemy := _fixture(MELEE, start + direction * gap)
+		enemy.attack_range = 0.0
+		enemy.set_physics_process(true)
+		chasing.append(enemy)
+	await _ticks(3)
+	_set_key(KEY_D, true)
+	await _ticks(36)
+	_set_key(KEY_D, false)
+	_check(_player.position.x > start.x + 65.0 and chasing[0].position.x > start.x + gap + 55.0,
+		"With inertial movement the player can still escape actively pushing enemies")
+
 
 
 func _test_melee_enemy() -> void:

@@ -90,6 +90,10 @@ func _inspect_hud() -> void:
 		and is_equal_approx(stats.position.y - weapons.get_rect().end.y, ShooterRogueHUD.GROUP_GAP)
 		and is_equal_approx(status_scroll.position.y - stats.get_rect().end.y, ShooterRogueHUD.GROUP_GAP),
 		"Pigments, weapon slots, weapon stats and combat status use the same visible gap")
+	var upgrade_heading := _hud.get_node("UpgradeHeading") as Label
+	var upgrades := _hud.get_node("UpgradeInventory") as ScrollContainer
+	_check(is_equal_approx(upgrade_heading.position.y - status_scroll.get_rect().end.y, ShooterRogueHUD.GROUP_GAP)
+		and ShooterRogueHUD.PANEL_BOUNDS.encloses(upgrades.get_rect()), "Upgrades follow active statuses inside the sidebar")
 	var footer := _round.get_node("HUD/RoomMessageScroll") as ScrollContainer
 	var footer_banner := footer.get_node("RoomMessages/RoomBanner") as Label
 	_check(footer.get_rect() == ShooterRogueHUD.FOOTER_BOUNDS and footer_banner.get_theme_font_size("font_size") > 16,
@@ -108,6 +112,24 @@ func _inspect_hud() -> void:
 	await process_frame
 	_check(stats.text.contains("攻击力  %s" % ShooterRogueHUD._number(automatic.damage))
 		and statuses.text.is_empty(), "Expired effects clear and restore normal output")
+	_check(is_equal_approx(upgrade_heading.position.y - stats.get_rect().end.y, ShooterRogueHUD.GROUP_GAP),
+		"Upgrades move into the freed status space")
+	var inventory := ShooterUpgradeInventory.new()
+	for upgrade: ShooterUpgrade in _round.get("upgrade_pool") + _round.get("rare_pool"):
+		inventory.grant(upgrade)
+	_hud.refresh_upgrades(inventory)
+	await process_frame
+	await process_frame
+	var grid := upgrades.get_child(0) as GridContainer
+	_check(grid.get_child_count() >= 12 and upgrades.size.y >= (grid.get_child(4) as Control).get_rect().end.y,
+		"At least two full upgrade rows are visible with the automatic weapon's expanded stats")
+	_player.equip_slot(0)
+	await process_frame
+	await process_frame
+	_check(upgrades.size.y >= (grid.get_child(8) as Control).get_rect().end.y,
+		"Three full upgrade rows are visible with the starting weapon's stats")
+	_hud.refresh_upgrades(_player.player_state.upgrades)
+	_player.equip_slot(_player.weapon_slots().find(AUTOMATIC))
 	_check(not _hud.get_node("BossStatus").visible, "Ordinary rooms keep boss row empty")
 	_hud.set_boss("测试目标", 35.0, 70.0, "阶段 2")
 	var phase := _hud.find_child("RoomPhase", true, false) as Label

@@ -72,10 +72,10 @@
 
 | 行 | 位置 | 当前中文原文 |
 | --- | --- | --- |
-| [57](../../godot/scripts/rogue_hud.gd#L57) | _ready | `玩家状态` |
-| [64](../../godot/scripts/rogue_hud.gd#L64) | _ready | `武器` |
-| [79](../../godot/scripts/rogue_hud.gd#L79) | _ready | `强化与遗物` |
-| [80](../../godot/scripts/rogue_hud.gd#L80) | _ready | `暂无强化` |
+| [59](../../godot/scripts/rogue_hud.gd#L59) | _ready | `玩家状态` |
+| [66](../../godot/scripts/rogue_hud.gd#L66) | _ready | `武器` |
+| [81](../../godot/scripts/rogue_hud.gd#L81) | _ready | `强化与遗物` |
+| [82](../../godot/scripts/rogue_hud.gd#L82) | _ready | `暂无强化` |
 | [152](../../godot/scripts/rogue_hud.gd#L152) | refresh_player | `生命   %s / %d` |
 | [159](../../godot/scripts/rogue_hud.gd#L159) | refresh_player | `当前颜色   ` |
 | [173](../../godot/scripts/rogue_hud.gd#L173) | refresh_player | `移速  %s px/s` |
@@ -85,7 +85,7 @@
 | [179](../../godot/scripts/rogue_hud.gd#L179) | refresh_player | `攻击间隔  %s s` |
 | [181](../../godot/scripts/rogue_hud.gd#L181) | refresh_player | `\n攻击前摇  %s 秒` |
 | [188](../../godot/scripts/rogue_hud.gd#L188) | refresh_player | `%s  %.1f 秒` |
-| [333](../../godot/scripts/rogue_hud.gd#L333) | _draw_route | `终` |
+| [341](../../godot/scripts/rogue_hud.gd#L341) | _draw_route | `终` |
 
 
 ## [rogue_pause_menu.gd](../../godot/scripts/rogue_pause_menu.gd)

@@ -19,7 +19,7 @@ const PIGMENT_BAR_TOP := 165.0
 const PIGMENT_ROW_HEIGHT := 43.0
 const PIGMENT_BAR_HEIGHT := 6.0
 const WEAPON_TITLE_TOP := PIGMENT_BAR_TOP + 2.0 * PIGMENT_ROW_HEIGHT + PIGMENT_BAR_HEIGHT + GROUP_GAP
-const UPGRADES_TOP := 541.0
+const MAX_COMBAT_STATUS_HEIGHT := 46.0
 const FOOTER_TEXT_SIZE := 18
 const FOOTER_BANNER_SIZE := 20
 const ROUTE_BOUNDS := Rect2(BOARD_POSITION.x, 4, RogueArena.ROOM.size.x, 51)
@@ -35,6 +35,8 @@ var _color: Label
 var _stats: Label
 var _statuses: Label
 var _status_scroll: ScrollContainer
+var _upgrade_heading: Label
+var _upgrade_scroll: ScrollContainer
 var _upgrade_icons: GridContainer
 var _empty_upgrades: Label
 var _boss_label: Label
@@ -76,17 +78,15 @@ func _ready() -> void:
 	add_child(_status_scroll)
 	_statuses = _side_label(_status_scroll, 15, GOLD, "CombatStatuses")
 	_statuses.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_panel_label("强化与遗物", UPGRADES_TOP, 23, 15, DIM, "UpgradeHeading")
-	_empty_upgrades = _panel_label("暂无强化", 573, 26, 14, DIM)
-	var scroll := ScrollContainer.new()
-	scroll.name = "UpgradeInventory"
-	scroll.position = PANEL_BOUNDS.position + Vector2(PANEL_PADDING, 570)
-	scroll.size = Vector2(PANEL_CONTENT_WIDTH, PANEL_BOUNDS.size.y - 584)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
+	_upgrade_heading = _panel_label("强化与遗物", 0, 23, 15, DIM, "UpgradeHeading")
+	_empty_upgrades = _panel_label("暂无强化", 0, 26, 14, DIM)
+	_upgrade_scroll = ScrollContainer.new()
+	_upgrade_scroll.name = "UpgradeInventory"
+	_upgrade_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_upgrade_scroll)
 	_upgrade_icons = GridContainer.new()
 	_upgrade_icons.columns = 4
-	scroll.add_child(_upgrade_icons)
+	_upgrade_scroll.add_child(_upgrade_icons)
 	var room_info := VBoxContainer.new()
 	room_info.position = SIDE_BOUNDS.position + Vector2(12, 15)
 	room_info.size = SIDE_BOUNDS.size - Vector2(24, 27)
@@ -187,18 +187,26 @@ func refresh_player(player: ShooterPlayer) -> void:
 		if statuses[status] > 0.0:
 			lines.append("%s  %.1f 秒" % [status, ceilf(statuses[status] * 10.0) / 10.0])
 	_statuses.text = "\n".join(lines)
-	_layout_weapon_stats()
+	_layout_sidebar()
 
 
-func _layout_weapon_stats() -> void:
+func _layout_sidebar() -> void:
 	var stats_top := _weapon_slots.position.y + _weapon_slots.get_combined_minimum_size().y + GROUP_GAP
 	_stats.position.y = stats_top
 	_stats.size.y = _stats.get_minimum_size().y
 	var status_top := stats_top + _stats.size.y + GROUP_GAP
-	var status_height := maxf(0.0, PANEL_BOUNDS.position.y + UPGRADES_TOP - 6.0 - status_top)
+	var status_height := 0.0 if _statuses.text.is_empty() else minf(
+		_statuses.get_minimum_size().y, MAX_COMBAT_STATUS_HEIGHT)
 	_status_scroll.position = Vector2(_stats.position.x, status_top)
 	_status_scroll.size = Vector2(PANEL_CONTENT_WIDTH, status_height)
-	_status_scroll.visible = not _statuses.text.is_empty() and status_height > 0.0
+	_status_scroll.visible = status_height > 0.0
+	_upgrade_heading.position.y = status_top
+	if _status_scroll.visible:
+		_upgrade_heading.position.y += status_height + GROUP_GAP
+	var list_top := _upgrade_heading.get_rect().end.y + 6.0
+	_empty_upgrades.position.y = list_top + 3.0
+	_upgrade_scroll.position = Vector2(_stats.position.x, list_top)
+	_upgrade_scroll.size = Vector2(PANEL_CONTENT_WIDTH, maxf(0.0, PANEL_BOUNDS.end.y - PANEL_PADDING - list_top))
 
 
 ## Keep the map free of message text even when several messages wrap at once.

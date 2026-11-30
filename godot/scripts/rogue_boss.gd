@@ -456,9 +456,12 @@ func _prepare_fireballs(aim: Vector2) -> void:
 	var heading := facing if aim.is_zero_approx() else aim
 	var spread := heading.orthogonal() * 69.0
 	var bounds := RogueArena.ROOM.grow(-14.0)
-	var margin := spread.abs() * 2.0
+	var count := clampi(int(settings.get("fireball_count", 5)), 1, 7)
+	var margin := spread.abs() * float(count / 2)
 	var center := target.global_position.clamp(bounds.position + margin, bounds.end - margin)
-	for offset in [0, 1, -1, 2, -2]:
+	var offsets := [0, 1, -1, 2, -2, 3, -3]
+	for index in count:
+		var offset: int = offsets[index]
 		var hazard := _field(ShooterRogueBossField.Kind.FIRE, center + spread * offset)
 		hazard.projectile_origin = global_position
 		hazard.radius = _seconds("fire_radius")

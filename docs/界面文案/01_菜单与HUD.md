@@ -72,21 +72,22 @@
 
 | 行 | 位置 | 当前中文原文 |
 | --- | --- | --- |
-| [59](../../godot/scripts/rogue_hud.gd#L59) | _ready | `玩家状态` |
-| [66](../../godot/scripts/rogue_hud.gd#L66) | _ready | `武器` |
-| [81](../../godot/scripts/rogue_hud.gd#L81) | _ready | `强化与遗物` |
-| [82](../../godot/scripts/rogue_hud.gd#L82) | _ready | `暂无强化` |
-| [152](../../godot/scripts/rogue_hud.gd#L152) | refresh_player | `生命   %s / %d` |
-| [159](../../godot/scripts/rogue_hud.gd#L159) | refresh_player | `当前颜色   ` |
-| [173](../../godot/scripts/rogue_hud.gd#L173) | refresh_player | `移速  %s px/s` |
-| [175](../../godot/scripts/rogue_hud.gd#L175) | refresh_player | `\n攻击时移速  %s px/s` |
-| [176](../../godot/scripts/rogue_hud.gd#L176) | refresh_player | `攻击力  %s` |
-| [178](../../godot/scripts/rogue_hud.gd#L178) | refresh_player | ` / 颗 · %d 颗` |
-| [179](../../godot/scripts/rogue_hud.gd#L179) | refresh_player | `攻击间隔  %s s` |
-| [181](../../godot/scripts/rogue_hud.gd#L181) | refresh_player | `\n攻击前摇  %s 秒` |
-| [188](../../godot/scripts/rogue_hud.gd#L188) | refresh_player | `%s  %.1f 秒` |
-| [341](../../godot/scripts/rogue_hud.gd#L341) | _draw_route | `终` |
+| [60](../../godot/scripts/rogue_hud.gd#L60) | _ready | `玩家状态` |
+| [67](../../godot/scripts/rogue_hud.gd#L67) | _ready | `武器` |
+| [82](../../godot/scripts/rogue_hud.gd#L82) | _ready | `强化与遗物` |
+| [83](../../godot/scripts/rogue_hud.gd#L83) | _ready | `暂无强化` |
+| [154](../../godot/scripts/rogue_hud.gd#L154) | refresh_player | `生命   %s / %d` |
+| [161](../../godot/scripts/rogue_hud.gd#L161) | refresh_player | `当前颜色   ` |
+| [175](../../godot/scripts/rogue_hud.gd#L175) | refresh_player | `移速  %s px/s` |
+| [177](../../godot/scripts/rogue_hud.gd#L177) | refresh_player | `\n攻击时移速  %s px/s` |
+| [178](../../godot/scripts/rogue_hud.gd#L178) | refresh_player | `攻击力  %s` |
+| [180](../../godot/scripts/rogue_hud.gd#L180) | refresh_player | ` / 颗 · %d 颗` |
+| [181](../../godot/scripts/rogue_hud.gd#L181) | refresh_player | `攻击间隔  %s s` |
+| [183](../../godot/scripts/rogue_hud.gd#L183) | refresh_player | `\n攻击前摇  %s 秒` |
+| [190](../../godot/scripts/rogue_hud.gd#L190) | refresh_player | `%s  %.1f 秒` |
+| [347](../../godot/scripts/rogue_hud.gd#L347) | _draw_route | `终` |
 
+| [350](../../godot/scripts/rogue_hud.gd#L350) | _draw_route | `无尽第 %d 大关` |
 
 ## [rogue_pause_menu.gd](../../godot/scripts/rogue_pause_menu.gd)
 
@@ -113,8 +114,11 @@
 | --- | --- | --- |
 | [35](../../godot/scripts/front_page.gd#L35) | _ready | `感谢游玩` |
 | [6](../../godot/scripts/front_page.gd#L6) | TITLE | `COLORFORT` |
-| [49](../../godot/scripts/front_page.gd#L49) | _ready | `回到标题界面` |
-| [50](../../godot/scripts/front_page.gd#L50) | _ready | `再来一把` |
-| [52](../../godot/scripts/front_page.gd#L52) | _ready | `进入游戏` |
-| [53](../../godot/scripts/front_page.gd#L53) | _ready | `设置` |
-| [54](../../godot/scripts/front_page.gd#L54) | _ready | `退出游戏` |
+| [35](../../godot/scripts/front_page.gd#L35) | _ready | `无尽挑战结束` |
+| [42](../../godot/scripts/front_page.gd#L42) | _ready | `到达第 %d 大关 · 第 %d/5 小关` |
+| [56](../../godot/scripts/front_page.gd#L56) | _ready | `回到标题界面` |
+| [58](../../godot/scripts/front_page.gd#L58) | _ready | `继续游玩` |
+| [61](../../godot/scripts/front_page.gd#L61) | _ready | `再来一把` |
+| [63](../../godot/scripts/front_page.gd#L63) | _ready | `进入游戏` |
+| [64](../../godot/scripts/front_page.gd#L64) | _ready | `设置` |
+| [65](../../godot/scripts/front_page.gd#L65) | _ready | `退出游戏` |

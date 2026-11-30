@@ -7,6 +7,8 @@ extends "res://scripts/round.gd"
 ## Esc 菜单可以直接跳到任意房间（测试用）。
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
+const EndlessRooms := preload("res://scripts/endless_rooms.gd")
+const EndlessDifficulty := preload("res://scripts/endless_difficulty.gd")
 const RoguePauseMenu := preload("res://scripts/rogue_pause_menu.gd")
 const AbilityChoice := preload("res://scripts/rare_ability_choice.gd")
 const RogueMenu := preload("res://scripts/rogue_menu.gd")
@@ -46,6 +48,10 @@ const BATTLE_SIZE := Vector2i(1024, 720)
 const BATTLE_OFFSET := ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position
 
 static var room_index := 0
+static var endless_stage := 0
+static var endless_seed := 0
+static var endless_rooms: Array[Dictionary] = []
+static var endless_offer_available := false
 static var shift_hint_enabled := true
 static var god_mode := false
 ## 跨房间继承玩家状态（生命、颜料、武器、当前颜色）。
@@ -127,6 +133,7 @@ var _entry_upgrades: Dictionary
 var _room: Dictionary
 var _rules: Dictionary
 var _wave := 0
+var _endless_planned_wave := 0
 var _active_wave := -1
 var _max_wave := 0
 var _waves: Dictionary = {}
@@ -173,8 +180,11 @@ func _ready() -> void:
 	if run_rooms.is_empty():
 		_new_run()
 		_place_in_run(room_index)
-	_room = RogueRooms.ROOMS[room_index]
-	_rules = RogueSettings.room_rules(_room["id"])
+	_room = endless_rooms[run_step] if endless_stage > 0 else RogueRooms.ROOMS[room_index]
+	_rules = RogueSettings.room_rules(str(_room.get("base_room_id", _room["id"]))).duplicate()
+	if endless_stage > 0:
+		_rules["checkpoint"] = false
+		_rules["next_wave"] = 0
 	var new_checkpoint := false
 	var is_checkpoint := bool(_rules.get("checkpoint", false))
 	if is_checkpoint:
@@ -217,10 +227,10 @@ func _ready() -> void:
 		var key: String = ["pigment_r", "pigment_g", "pigment_b"][hue - ShooterColor.Hue.RED]
 		_player._set_pigment(hue, minf(float(_rules[key]), _player.pigment_limit(hue)))
 	var carried := false
-	if carry_enabled and next_load == "carry" and not carried_state.is_empty():
+	if (carry_enabled or endless_stage > 0) and next_load == "carry" and not carried_state.is_empty():
 		_apply_player_state(carried_state)
 		carried = true
-	elif carry_enabled and next_load == "restart" and entry_state.get("room", -1) == room_index:
+	elif (carry_enabled or endless_stage > 0) and next_load == "restart" and entry_state.get("room", "") == _room["id"]:
 		_apply_player_state(entry_state)
 	next_load = "restart"
 	var floored := _apply_pigment_floor()
@@ -257,7 +267,7 @@ func _ready() -> void:
 	_update_weapon_hud()
 	_spawn_wave_now(0)
 	var hints: Dictionary = _room.get("hints", {})
-	var title := "%s  %s · %s" % [_room["id"], _room["group"], _room["name"]]
+	var title := "%s  %s · %s" % [_room_number(), _room["group"], _room["name"]]
 	if carried:
 		title += " · 已继承上一房间的生命、颜料和武器"
 	_show_banner(str(hints.get(0, title)))
@@ -279,6 +289,10 @@ func _ready() -> void:
 
 func _is_tutorial() -> bool:
 	return bool(_room.get("tutorial", false))
+
+
+func _room_number() -> String:
+	return str(run_step + 1) if endless_stage > 0 else _room["id"]
 
 
 ## 进房保底：教学房以外，三色颜料不足 entry_floor 的补到 entry_floor。返回是否补过。
@@ -357,7 +371,7 @@ func _capture_player_state() -> Dictionary:
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		pigments.append(_player.pigment_amount(hue))
 	var special: ShooterWeapon = _player.player_state.special_weapon
-	return {"room": room_index, "health": _player.health, "pigments": pigments,
+	return {"room": _room["id"], "health": _player.health, "pigments": pigments,
 		"weapon": _player.weapon, "special": int(special.kind) if special != null else -1,
 		"color": _player.combat_color}
 
@@ -380,7 +394,7 @@ func _apply_player_state(state: Dictionary) -> void:
 ## 按本局进度摆好武器栏：常驻武器按获得顺序，没有特殊武器，手上拿第 1 格。
 func _apply_weapon_progress() -> void:
 	var kinds: Array = (run_weapons if not run_weapons.is_empty() else START_WEAPONS).duplicate()
-	if room_index >= RogueRooms.index_of(RogueRooms.MID_BOSS_ROOM):
+	if endless_stage == 0 and room_index >= RogueRooms.index_of(RogueRooms.MID_BOSS_ROOM):
 		for kind in REGULAR_WEAPONS:
 			if int(kind) not in kinds:
 				kinds.append(int(kind))
@@ -414,11 +428,15 @@ func _build_hud() -> void:
 	hud.add_child(_rogue_hud)
 	_status = _rogue_hud.room_label
 	var nodes: Array[Dictionary] = []
-	for index in run_rooms:
-		var data: Dictionary = RogueRooms.ROOMS[index]
-		var kind: String = data.get("type", "tutorial" if data["tier"] == 0 else "combat")
-		nodes.append({"id": data["id"], "type": kind})
-	_rogue_hud.set_route(nodes, run_step)
+	if endless_stage > 0:
+		for step in endless_rooms.size():
+			nodes.append({"id": str(step + 1), "type": endless_rooms[step]["type"]})
+	else:
+		for index in run_rooms:
+			var data: Dictionary = RogueRooms.ROOMS[index]
+			var kind: String = data.get("type", "tutorial" if data["tier"] == 0 else "combat")
+			nodes.append({"id": data["id"], "type": kind})
+	_rogue_hud.set_route(nodes, run_step, endless_stage)
 	_rogue_hud.refresh_player(_player)
 	_rogue_hud.refresh_upgrades(_player.player_state.upgrades)
 	_rogue_hud.set_room_description(str(_room.get("hud_intro", "")))
@@ -453,6 +471,9 @@ func _build_hud() -> void:
 	_menu.skip_requested.connect(_kill_all_enemies)
 	_menu.settings_requested.connect(_open_settings)
 	_menu.new_run_requested.connect(_start_new_run)
+	_menu.endless_test_requested.connect(_start_endless_test)
+	_menu.endless_restart_requested.connect(_restart_endless_room)
+	_menu.endless_next_requested.connect(_leave_room.bind(false))
 	_menu.upgrade_grant_requested.connect(_grant_test_upgrade)
 	_settings_menu = RogueSettingsMenu.new()
 	_settings_menu.name = "RogueSettingsMenu"
@@ -559,6 +580,9 @@ func _release_buckets(after_wave: int) -> void:
 func _build_waves() -> void:
 	if _boss_encounter():
 		return
+	if endless_stage > 0:
+		_max_wave = EndlessRooms.WAVES
+		return
 	for entry in _room["groups"]:
 		var group: Dictionary = entry
 		var wave: int = group.get("wave", 0)
@@ -588,6 +612,9 @@ func _physics_process(delta: float) -> void:
 		if _choice_paused:
 			return
 	if _cleared:
+		if endless_stage > 0 and run_step + 1 == endless_rooms.size():
+			_leave_room(false)
+			return
 		if _room["id"] == RogueRooms.FINAL_BOSS_ROOM:
 			_show_victory()
 			return
@@ -622,8 +649,16 @@ func _physics_process(delta: float) -> void:
 
 
 func _begin_wave(wave: int) -> void:
-	_wave = wave
-	_pending = _waves.get(wave, [])
+	if endless_stage > 0:
+		_endless_planned_wave = wave
+		_pending = EndlessRooms.plan_wave(_room, wave, _rogue_arena, _player.global_position)
+		if _pending.is_empty():
+			_rogue_arena.set_spawn_marks([], [])
+			_wave_timer.start(0.25)
+			return
+	else:
+		_wave = wave
+		_pending = _waves.get(wave, [])
 	var points: Array[Vector2] = []
 	var colors: Array[Color] = []
 	for spec: Dictionary in _pending:
@@ -638,6 +673,12 @@ func _begin_wave(wave: int) -> void:
 
 
 func _spawn_pending_wave() -> void:
+	if _endless_planned_wave > 0:
+		if _pending.is_empty() or not EndlessRooms.spawn_is_clear(_rogue_arena, _pending, _player.global_position):
+			_begin_wave(_endless_planned_wave)
+			return
+		_wave = _endless_planned_wave
+		_endless_planned_wave = 0
 	var core := _boss as ShooterRogueCoreBoss if _summon_pending else null
 	if not _summon_pending and not _pending.is_empty():
 		_active_wave = _wave
@@ -668,6 +709,8 @@ func _boss_encounter() -> bool:
 
 
 func _room_encounter() -> RogueRooms.Encounter:
+	if endless_stage > 0:
+		return _room["encounter"] as RogueRooms.Encounter
 	match _room["id"]:
 		RogueRooms.MID_BOSS_ROOM:
 			return rolled_mid_boss if mid_boss_override == RogueRooms.Encounter.NORMAL else mid_boss_override
@@ -690,7 +733,7 @@ func _spawn_boss(encounter: RogueRooms.Encounter) -> void:
 	_boss.name = "Boss"
 	_boss.variant = encounter
 	var id: String = BOSS_CONFIG_IDS[encounter]
-	_boss.settings = RogueSettings.boss_stats(id).duplicate()
+	_boss.settings = EndlessDifficulty.boss_settings(RogueSettings.boss_stats(id), endless_stage, encounter)
 	_boss.position = RogueArena.ROOM.get_center() if encounter == RogueRooms.Encounter.VINE else RogueArena.tile_to_px(17.0, 8.0)
 	_boss.facing = Vector2.LEFT
 	if encounter == RogueRooms.Encounter.TRIANGLE:
@@ -828,7 +871,7 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 		_spawn_weapon_master(spec)
 		return
 	var ranged: bool = RogueRooms.TYPES[spec["type"]]["ranged"]
-	var stats := RogueSettings.type_stats(spec["type"])
+	var stats := EndlessDifficulty.enemy_stats(RogueSettings.type_stats(spec["type"]), endless_stage)
 	var at: Vector2 = spec["pos"]
 	var enemy := (RANGED_ENEMY if ranged else MELEE_ENEMY).instantiate() as ShooterEnemy
 	enemy.position = at
@@ -986,6 +1029,11 @@ func _behavior_parameters(wander_radius: float, skills: Array[String]) -> Shoote
 			to.set(field, from.get(field))
 	copy.dash.enabled = "dash" in skills
 	copy.recolor.enabled = "recolor" in skills
+	if endless_stage > 0:
+		var cooldown := EndlessDifficulty.cooldown_multiplier(endless_stage)
+		copy.dash.cooldown *= cooldown
+		copy.recolor.cooldown *= cooldown
+		copy.dash_damage = ceili(copy.dash_damage * EndlessDifficulty.damage_multiplier(endless_stage))
 	copy.wander_radius = wander_radius
 	return copy
 
@@ -1169,7 +1217,7 @@ func _room_cleared() -> void:
 		if is_instance_valid(pickup):
 			_collect_ability(pickup)
 	var text := "房间清空！走进右边的绿色出口进入下一个房间"
-	if _room["id"] == RogueRooms.FINAL_BOSS_ROOM:
+	if _room["id"] == RogueRooms.FINAL_BOSS_ROOM or (endless_stage > 0 and run_step + 1 == endless_rooms.size()):
 		text = "最后一个房间清空！"
 	if _rogue_arena.branch_hidden:
 		text += "。上方墙上好像有道裂缝"
@@ -1479,6 +1527,14 @@ func _check_doors() -> void:
 func _leave_room(branch: bool) -> void:
 	_leaving = true
 	carried_state = _capture_player_state()
+	if endless_stage > 0:
+		run_step += 1
+		if run_step >= endless_rooms.size():
+			endless_stage += 1
+			_build_endless_stage()
+			claimed_upgrade_rooms.clear()
+		_load_room(RogueRooms.index_of(endless_rooms[run_step]["base_room_id"]), "carry")
+		return
 	if branch:
 		in_branch = true
 		_load_room(RogueRooms.index_of(RogueRooms.BRANCH_ROOM), "carry")
@@ -1495,10 +1551,34 @@ func _leave_room(branch: bool) -> void:
 
 func _show_victory() -> void:
 	_leaving = true
+	carried_state = _capture_player_state()
+	endless_offer_available = true
 	get_tree().change_scene_to_file("res://scenes/victory_screen.tscn")
 
 
+static func prepare_endless_run(seed: Variant = null, stage: int = 1) -> void:
+	endless_stage = maxi(1, stage)
+	endless_seed = randi() if seed == null else int(seed)
+	endless_offer_available = false
+	in_branch = false
+	claimed_upgrade_rooms.clear()
+	_build_endless_stage()
+	room_index = RogueRooms.index_of(endless_rooms[0]["base_room_id"])
+	entry_state.clear()
+	next_load = "carry"
+	notice = ""
+
+
+static func _build_endless_stage() -> void:
+	run_step = 0
+	endless_rooms = EndlessRooms.build_stage(endless_seed, endless_stage)
+
+
 static func prepare_new_run() -> void:
+	endless_stage = 0
+	endless_seed = 0
+	endless_rooms.clear()
+	endless_offer_available = false
 	_new_run()
 	room_index = run_rooms[0]
 	next_load = "fresh"
@@ -1551,6 +1631,8 @@ static func _checkpoint_room() -> int:
 
 
 func _route_text() -> String:
+	if endless_stage > 0:
+		return "无尽第 %d 大关 · 第 %d/5 小关 · 种子 %d" % [endless_stage, run_step + 1, endless_seed]
 	var parts: Array[String] = []
 	var saves: Array[String] = []
 	for step in range(run_rooms.size()):
@@ -1591,6 +1673,8 @@ func _update_spawn_status() -> void:
 	var wave_text := "待开战"
 	if _boss_encounter():
 		wave_text = "Boss 战"
+	elif endless_stage > 0:
+		wave_text = "%d/%d 波" % [maxi(_active_wave, 1), _max_wave]
 	elif _active_wave >= 0:
 		var started := 0
 		for wave: int in _waves:
@@ -1599,7 +1683,7 @@ func _update_spawn_status() -> void:
 		wave_text = "%d/%d 波" % [started, _waves.size()]
 	if _cleared:
 		wave_text += " · 已清空"
-	_status.text = "%s · %s\n%s" % [_room["id"], _room["name"], wave_text]
+	_status.text = "%s · %s\n%s" % [_room_number(), _room["name"], wave_text]
 
 
 func _show_banner(text: String, stay := false) -> void:
@@ -1673,6 +1757,11 @@ func _update_shift_hint(delta: float) -> void:
 ## 阵亡：带着特殊武器时，把它留在倒下的地方（常驻武器随存档点保留）；结束画面提示按 R 回到存档点。
 func _finish() -> void:
 	_shift_label.hide()
+	if endless_stage > 0:
+		_finished = true
+		_leaving = true
+		get_tree().change_scene_to_file.call_deferred("res://scenes/victory_screen.tscn")
+		return
 	var dropped := ""
 	var special: ShooterWeapon = _player.player_state.special_weapon
 	if special != null:
@@ -1692,7 +1781,7 @@ func _finish() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _finished and event.is_action_pressed("restart"):
+	if endless_stage == 0 and _finished and event.is_action_pressed("restart"):
 		get_viewport().set_input_as_handled()
 		_respawn_at_checkpoint()
 
@@ -1760,7 +1849,7 @@ func _open_test_menu() -> void:
 	get_tree().paused = true
 	_rogue_pause_menu.hide()
 	_menu.set_route(_route_text())
-	_menu.open(room_index, shift_hint_enabled, god_mode, carry_enabled, mid_boss_override)
+	_menu.open(room_index, shift_hint_enabled, god_mode, carry_enabled, mid_boss_override, endless_stage, endless_seed)
 
 
 func _close_menu() -> void:
@@ -1820,6 +1909,17 @@ func _apply_settings(restart: bool) -> void:
 
 func _set_shift_hint(enabled: bool) -> void:
 	shift_hint_enabled = enabled
+
+
+func _start_endless_test(stage: int, seed: int) -> void:
+	prepare_new_run()
+	prepare_endless_run(seed, stage)
+	run_weapons = REGULAR_WEAPONS.duplicate()
+	_load_room(RogueRooms.index_of(endless_rooms[0]["base_room_id"]), "fresh")
+
+
+func _restart_endless_room() -> void:
+	_load_room(room_index)
 
 
 ## 房间菜单选房间（测试用）：选本房间等于重开（回到进入时的状态），选别的房间则带着当前状态

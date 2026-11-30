@@ -51,6 +51,7 @@ var _ratios: Array[float] = [0.0, 0.0, 0.0]
 var _pigment_labels: Array[Label]
 var _route: Array[Dictionary]
 var _route_step := 0
+var _endless_stage := 0
 var _displayed_color := -1
 
 
@@ -129,9 +130,10 @@ func _side_label(column: Control, font_size: int, tint: Color, id: String) -> La
 
 
 ## run_step stays on the parent room during a hidden encounter.
-func set_route(rooms: Array[Dictionary], step: int) -> void:
+func set_route(rooms: Array[Dictionary], step: int, endless_stage: int = 0) -> void:
 	_route = rooms
 	_route_step = step
+	_endless_stage = endless_stage
 	queue_redraw()
 
 
@@ -329,16 +331,23 @@ func _bar(bounds: Rect2, ratio: float, tint: Color) -> void:
 func _draw_route() -> void:
 	if _route.is_empty():
 		return
-	var spacing := minf(124.0, (ROUTE_BOUNDS.size.x - 110.0) / _route.size())
-	var first := ROUTE_BOUNDS.get_center() - Vector2(spacing * _route.size() * 0.5, 9)
+	var has_finish := _endless_stage == 0
+	var intervals := _route.size() if has_finish else _route.size() - 1
+	var spacing := minf(124.0, (ROUTE_BOUNDS.size.x - 110.0) / maxi(1, intervals))
+	var first := ROUTE_BOUNDS.get_center() - Vector2(spacing * intervals * 0.5, 9)
 	for index in range(_route.size()):
 		var at := first + Vector2(index * spacing, 0)
 		var entry := _route[index]
 		var current := index == _route_step
 		var passed := index < _route_step
-		draw_line(at, at + Vector2(spacing, 0), HEALTH.darkened(0.45) if passed else BORDER, 2.0, true)
+		if index < intervals:
+			draw_line(at, at + Vector2(spacing, 0), HEALTH.darkened(0.45) if passed else BORDER, 2.0, true)
 		_route_node(at, str(entry["id"]), 14.0, current, passed, str(entry.get("type", "combat")))
-	_route_node(first + Vector2(spacing * _route.size(), 0), "终", 14.0, false, false, "combat")
+	if has_finish:
+		_route_node(first + Vector2(spacing * intervals, 0), "终", 14.0, false, false, "combat")
+	else:
+		draw_string(ThemeDB.fallback_font, Vector2(ROUTE_BOUNDS.position.x, ROUTE_BOUNDS.end.y),
+			"无尽第 %d 大关" % _endless_stage, HORIZONTAL_ALIGNMENT_CENTER, ROUTE_BOUNDS.size.x, 15, TEXT)
 
 
 func _route_node(at: Vector2, caption: String, radius: float, current: bool, passed: bool, kind: String) -> void:

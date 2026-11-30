@@ -32,10 +32,17 @@ func _ready() -> void:
 	if victory:
 		var title := Label.new()
 		title.name = "PageTitle"
-		title.text = "感谢游玩"
+		title.text = "无尽挑战结束" if RogueRound.endless_stage > 0 else "感谢游玩"
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.add_theme_font_size_override("font_size", 92)
 		_actions.add_child(title)
+		if RogueRound.endless_stage > 0:
+			var progress := Label.new()
+			progress.name = "EndlessProgress"
+			progress.text = "到达第 %d 大关 · 第 %d/5 小关" % [RogueRound.endless_stage, RogueRound.run_step + 1]
+			progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			progress.add_theme_font_size_override("font_size", 30)
+			_actions.add_child(progress)
 	else:
 		_actions.add_child(_wordmark())
 
@@ -46,7 +53,11 @@ func _ready() -> void:
 	_actions.add_child(_buttons)
 
 	if victory:
-		_button("ReturnToTitle", "回到标题界面", _return_to_title).grab_focus()
+		var first := _button("ReturnToTitle", "回到标题界面", _return_to_title)
+		if RogueRound.endless_offer_available:
+			first = _button("ContinuePlaying", "继续游玩", _continue_endless)
+			_buttons.move_child(first, 0)
+		first.grab_focus()
 		_button("PlayAgain", "再来一把", _play)
 	else:
 		_button("StartGame", "进入游戏", _play).grab_focus()
@@ -108,7 +119,13 @@ func _play() -> void:
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
+func _continue_endless() -> void:
+	RogueRound.prepare_endless_run()
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
 func _return_to_title() -> void:
+	RogueRound.prepare_new_run()
 	get_tree().change_scene_to_file(TITLE_SCENE)
 
 

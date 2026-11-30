@@ -17,6 +17,7 @@ var _sweep_aim := Vector2.RIGHT
 var _sweep_flash_left := 0.0
 var _laser_cell := 1
 var _laser_field: ShooterRogueVineField
+var _laser_casts_left := 0
 
 
 func _ready() -> void:
@@ -51,7 +52,12 @@ func _physics_process(delta: float) -> void:
 	_sweep_flash_left = maxf(0.0, _sweep_flash_left - delta)
 	super._physics_process(delta)
 	if state == State.LASER_FIRE and not is_instance_valid(_laser_field):
-		if _start_second_color():
+		_laser_casts_left -= 1
+		if _laser_casts_left > 0:
+			_second_wave = true
+			if phase == 2:
+				warning_hue = GREEN if warning_hue == RED else RED
+			_warn(_seconds("double_cast_interval"))
 			_prepare_laser()
 		else:
 			_rest_after_move(_seconds("recovery"))
@@ -119,6 +125,7 @@ func force_move(move: Move) -> void:
 			_sweep_aim = _target_direction(global_position)
 			_warn(_seconds("sweep_warning"))
 		Move.LASER:
+			_laser_casts_left = mini(phase + int(settings.get("endless_laser_bonus", 0)), 3)
 			_choose_wave_hue()
 			_warn(_seconds("laser_warning"))
 			_prepare_laser()

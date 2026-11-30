@@ -1,0 +1,296 @@
+extends SceneTree
+
+const Round := preload("res://scripts/rogue_round.gd")
+const Rooms := preload("res://scripts/rogue_rooms.gd")
+const Settings := preload("res://scripts/rogue_settings.gd")
+const Generator := preload("res://scripts/endless_rooms.gd")
+const Difficulty := preload("res://scripts/endless_difficulty.gd")
+const Victory := "res://scenes/victory_screen.tscn"
+const Game := "res://scenes/rogue_demo.tscn"
+
+var _checks := 0
+var _failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	create_timer(45.0).timeout.connect(func() -> void: quit(2))
+	Round.defaults_loaded = true
+	Settings.current()["globals"]["spawn_warning"] = 0.08
+	_test_difficulty()
+	_test_generation()
+	Round.prepare_new_run()
+	change_scene_to_file(Game)
+	await scene_changed
+	current_scene.call("_choose_room", Rooms.index_of(Rooms.FINAL_BOSS_ROOM))
+	await scene_changed
+	var hero := _player()
+	hero.player_state.upgrades.grant(Round.DEFAULT_UPGRADE_POOL[0])
+	hero.health = 63.0
+	hero.equip_slot(2)
+	var equipped := hero.weapon
+	hero._set_pigment(ShooterColor.Hue.RED, 32.0)
+	hero.combat_color = ShooterColor.Hue.RED
+	var core := current_scene.get("_boss") as ShooterRogueCoreBoss
+	core.phase = 2
+	core.take_damage(core.health)
+	if not await _until(func() -> bool: return _in_scene(Victory), true):
+		_finish()
+		return
+	var next := current_scene.find_child("ContinuePlaying", true, false) as Button
+	_check(next != null and next.is_visible_in_tree(), "Campaign victory offers to continue")
+	if next == null:
+		_finish()
+		return
+	next.pressed.emit()
+	await scene_changed
+	var hud := _hud()
+	_check(_stage() == 1 and _step() == 0 and (hud.get("_route") as Array).size() == 5,
+		"Continuing enters the first room of the five-node endless route")
+	hero = _player()
+	_check(hero.health >= 63.0 and hero.player_state.upgrades.stacks(&"attack") > 0,
+		"Continuing retains health and upgrades")
+	_check(hero.weapon == equipped and hero.combat_color == ShooterColor.Hue.RED
+		and hero.pigment_amount(ShooterColor.Hue.RED) >= 32.0, "Continuing retains the equipped weapon and pigment")
+	_check(not current_scene.call("_is_tutorial") and not current_scene.get("_room").get("branch", false),
+		"Endless starts without a tutorial or branch")
+	_check(_wave_count() == 3, "The first fight contains three waves")
+	var first_room: Dictionary = current_scene.get("_room")
+	var entry_health := hero.health
+	hero.health -= 10.0
+	current_scene.call("_restart_endless_room")
+	await scene_changed
+	_check(current_scene.get("_room") == first_room and is_equal_approx(_player().health, entry_health),
+		"Restart preserves the seeded room and restores the entry snapshot")
+	var room := current_scene
+	if not await _until(func() -> bool: return not room.get("_pending").is_empty()):
+		_finish()
+		return
+	var telegraphed: Array = room.get("_pending").duplicate(true)
+	_player().global_position = telegraphed[0]["pos"]
+	var relocated := func() -> bool:
+		var pending: Array = room.get("_pending")
+		return not pending.is_empty() and pending != telegraphed
+	if not await _until(relocated):
+		_finish()
+		return
+	_check(_enemies().get_child_count() == 0 and int(room.get("_active_wave")) < 1,
+		"Entering a telegraphed cluster relocates that wave before any monsters spawn")
+	var first_boss: int
+	for step in 5:
+		room = current_scene
+		Round.god_mode = true
+		if step in [0, 2]:
+			_check(_wave_count() == 3, "Each combat room rolls three waves")
+			if not await _clear_combat():
+				_finish()
+				return
+		else:
+			var boss := room.get("_boss") as ShooterRogueBoss
+			_check(is_instance_valid(boss) and (boss.variant == Rooms.Encounter.CORE if step == 4 else boss.variant in Rooms.MID_BOSS_CHOICES),
+				"Expected Boss for endless room %d" % (step + 1))
+			if not is_instance_valid(boss):
+				_finish()
+				return
+			if step == 1:
+				first_boss = boss.variant
+			if boss is ShooterRogueCoreBoss:
+				boss.phase = 2
+			boss.take_damage(boss.health)
+			var settled := func() -> bool: return _ready_to_leave(room)
+			if step == 4:
+				settled = func() -> bool: return Round.endless_stage == 2 and _in_scene(Game)
+			if not await _until(settled, true):
+				_finish()
+				return
+		if step < 4:
+			_player().global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
+			await scene_changed
+			_check(_stage() == 1 and _step() == step + 1, "The exit advances one endless node")
+		else:
+			if not is_instance_valid(current_scene):
+				await scene_changed
+			_check(_stage() == 2 and _step() == 0 and _in_scene(Game),
+				"The fifth room advances to the next stage directly")
+	_check(first_boss in Rooms.MID_BOSS_CHOICES and _player().player_state.upgrades.stacks(&"attack") > 0,
+		"Stage transition preserves the build")
+	Round.god_mode = false
+	var dead := _player()
+	dead.player_state.upgrades.remove(ShooterUpgrade.RARE_REVIVE)
+	dead.take_damage(dead.health)
+	if not await _until(func() -> bool: return _in_scene(Victory)):
+		_finish()
+		return
+	_check(current_scene.find_child("ContinuePlaying", true, false) == null,
+		"An endless defeat ends the run without another continue button")
+	var progress := current_scene.find_child("EndlessProgress", true, false) as Label
+	_check(progress != null and progress.text.contains("2 大关"), "The defeat page reports the last stage reached")
+	var replay := current_scene.find_child("PlayAgain", true, false) as Button
+	replay.pressed.emit()
+	await scene_changed
+	_check(_stage() == 0 and Round.room_index == Rooms.index_of("1") and _player().player_state.upgrades.snapshot().is_empty(),
+		"Starting a fresh campaign clears endless progress and upgrades")
+	current_scene.call("_open_test_menu")
+	var debug_menu := current_scene.get_node("HUD/RogueMenu")
+	(debug_menu.find_child("EndlessStage", true, false) as SpinBox).get_line_edit().text = "50"
+	(debug_menu.find_child("EndlessSeed", true, false) as LineEdit).text = "739149"
+	(debug_menu.find_child("StartEndlessTest", true, false) as Button).pressed.emit()
+	await scene_changed
+	_check(_stage() == 50 and _step() == 0 and Round.endless_seed == 739149,
+		"Test settings can jump to a reproducible high stage")
+	_finish()
+
+
+func _clear_combat() -> bool:
+	for wave in range(1, 4):
+		if not await _until(func() -> bool: return current_scene.get("_active_wave") == wave and _enemies().get_child_count() > 0, true):
+			return false
+		if _stage() == 1 and _step() == 0 and wave == 1:
+			var enemy := _enemies().get_child(0) as ShooterEnemy
+			var base := Settings.type_stats(str(enemy.get_meta("rogue_type")))
+			_check(enemy.max_health > float(base["hp"]) and enemy.attack_damage > float(base["damage"]),
+				"The first endless stage is already stronger than campaign")
+		for enemy: ShooterEnemy in _enemies().get_children():
+			enemy.take_damage(enemy.health)
+	return await _until(func() -> bool: return _ready_to_leave(current_scene), true)
+
+
+func _test_difficulty() -> void:
+	var base := Settings.type_stats("M05")
+	var first := Difficulty.enemy_stats(base, 1)
+	var high := Difficulty.enemy_stats(base, 50)
+	_check(first["damage"] == ceili(float(base["damage"]) * 1.12)
+		and first["hp"] == ceili(float(base["hp"]) * 1.18), "Stage one uses d = 1")
+	_check(high["hp"] > first["hp"] and high["damage"] > first["damage"]
+		and Difficulty.cooldown_multiplier(50) > 0.45
+		and Difficulty.cooldown_multiplier(50) < Difficulty.cooldown_multiplier(1)
+		and is_equal_approx(Difficulty.cooldown_multiplier(1), 0.45 + 0.55 / 1.16),
+		"Global scaling continues after discrete counts reach their limits")
+	var core := Settings.boss_stats("core")
+	var saved := core.duplicate(true)
+	var hardened := Difficulty.boss_settings(core, 50, Rooms.Encounter.CORE)
+	_check(core == saved and hardened["health"] > core["health"] and hardened["cooldown"] < core["cooldown"],
+		"Boss health and cooldown are copied and scaled without editing campaign settings")
+	_check(hardened["fan_count"] <= 9 and hardened["ring_count"] <= 32 and hardened["bubble_count"] <= 6
+		and hardened["barrage_ring_waves"] == core["barrage_ring_waves"], "The Core's numbers respect caps and preserve the transition")
+
+
+func _test_generation() -> void:
+	var layouts: Array[Array] = []
+	var final_keys: Dictionary[String, bool] = {}
+	var entrance := RogueArena.tile_to_px(2.0, 8.0)
+	var exit := RogueArena.tile_to_px(22.0, 8.0)
+	for stage in [1, 5, 15, 50]:
+		var route := Generator.build_stage(739149, stage)
+		_check(route == Generator.build_stage(739149, stage) and route.size() == 5
+			and route[0]["encounter"] == Rooms.Encounter.NORMAL and route[2]["encounter"] == Rooms.Encounter.NORMAL
+			and route[1]["encounter"] in Rooms.MID_BOSS_CHOICES and route[3]["encounter"] in Rooms.MID_BOSS_CHOICES
+			and route[4]["encounter"] == Rooms.Encounter.CORE, "Stages reproduce the expected five encounters")
+		final_keys[str(route[4]["id"])] = true
+		for step in [0, 2]:
+			var room: Dictionary = route[step]
+			var arena := RogueArena.new()
+			root.add_child(arena)
+			arena.build_room(room["cover"], [], false)
+			_check(not arena.route_to(entrance, exit).is_empty(), "Obstacle presets leave the exit accessible")
+			for wave in range(1, 4):
+				var batch := Generator.plan_wave(room, wave, arena, entrance)
+				_check(not batch.is_empty() and batch == Generator.plan_wave(room, wave, arena, entrance),
+					"Wave sampling is deterministic and never schedules an empty wave")
+				if batch.is_empty():
+					continue
+				_check(Generator.spawn_is_clear(arena, batch, entrance), "Legal spawn batch matches its warning")
+				_check(not Generator.spawn_is_clear(arena, batch, batch[0]["pos"]), "Walking onto a spawn forces revalidation")
+				_check(_valid_wave_budget(batch), "Cluster spacing and all wave and cluster budgets are enforced")
+			arena.free()
+	_check(final_keys.size() == 4, "Reward keys distinguish the same boss across stages")
+	for seed in range(30):
+		var route := Generator.build_stage(seed, 1)
+		if route[0]["cover"] not in layouts:
+			layouts.append(route[0]["cover"])
+		if route[2]["cover"] not in layouts:
+			layouts.append(route[2]["cover"])
+	_check(layouts.size() == 5, "The five obstacle layouts are available")
+
+
+func _valid_wave_budget(batch: Array[Dictionary]) -> bool:
+	var centers: Array[Vector2] = []
+	var ordinary: Dictionary = {}
+	var elite: Dictionary = {}
+	var elites := 0
+	for member in batch:
+		var center: Vector2 = member["cluster_center"]
+		if center not in centers:
+			for previous in centers:
+				if previous.distance_to(center) < 4.0 * RogueArena.TILE - 0.01:
+					return false
+			centers.append(center)
+		if Rooms.TYPES[member["type"]].get("elite", false):
+			elite[center] = int(elite.get(center, 0)) + 1
+			elites += 1
+		else:
+			ordinary[center] = int(ordinary.get(center, 0)) + 1
+	for center in centers:
+		if int(ordinary.get(center, 0)) > 8 or int(elite.get(center, 0)) > 2:
+			return false
+	return centers.size() <= 6 and elites <= 4 and batch.size() <= 28
+
+
+func _until(predicate: Callable, choose := false) -> bool:
+	for frame in 300:
+		if predicate.call():
+			return true
+		if choose and _in_scene(Game) and paused:
+			var button := current_scene.find_child("AbilityChoice1", true, false) as Button
+			if button != null and button.is_visible_in_tree():
+				button.pressed.emit()
+		await physics_frame
+	_check(false, "Timed out progressing the endless run")
+	return false
+
+
+func _ready_to_leave(room: Node) -> bool:
+	return current_scene == room and is_instance_valid(room) and room.get("_cleared") and not paused
+
+
+func _hud() -> ShooterRogueHUD:
+	return current_scene.get_node("HUD/RogueHUD") as ShooterRogueHUD
+
+
+func _stage() -> int:
+	return int(_hud().get("_endless_stage"))
+
+
+func _step() -> int:
+	return int(_hud().get("_route_step"))
+
+
+func _wave_count() -> int:
+	return int(current_scene.get("_max_wave"))
+
+
+func _enemies() -> Node2D:
+	return current_scene.get_node("BattleViewport/World/Enemies") as Node2D
+
+
+func _player() -> ShooterPlayer:
+	return current_scene.get_node("BattleViewport/World/Player") as ShooterPlayer
+
+
+func _in_scene(path: String) -> bool:
+	return is_instance_valid(current_scene) and current_scene.scene_file_path == path
+
+
+func _finish() -> void:
+	print("Rogue endless smoke checks: %d total, %d failed" % [_checks, _failures])
+	quit(int(_failures > 0))
+
+
+func _check(condition: bool, message: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		push_error("FAILED: " + message)

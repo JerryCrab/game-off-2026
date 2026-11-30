@@ -19,6 +19,7 @@ var _barrage_beams: Array[ShooterRogueVineField]
 var _next_ring := 0
 var _fan_left := 0.0
 var _laser: ShooterRogueVineField
+var _laser_casts_left := 0
 var _vortex: ShooterRogueBossField
 var _fire_trails: Array[ShooterRogueBossField]
 var _fire_left := 0.0
@@ -80,7 +81,12 @@ func _physics_process(delta: float) -> void:
 		_contact_left = _seconds("contact_interval")
 	super._physics_process(delta)
 	if state == State.LASER_FIRE and not is_instance_valid(_laser):
-		if _queue_second_wave():
+		_laser_casts_left -= 1
+		if _laser_casts_left > 0:
+			_second_wave = true
+			if phase == 2:
+				warning_hue = _random_hue()
+			_warn(_seconds("chain_interval"))
 			_prepare_laser()
 		else:
 			_rest_after_move(_seconds("recovery"))
@@ -129,6 +135,7 @@ func force_move(move: Move) -> void:
 		Move.VORTEX:
 			_vortex = _prepare_vortex()
 		Move.LASER:
+			_laser_casts_left = mini(2 + int(settings.get("endless_laser_bonus", 0)), 3)
 			_prepare_laser()
 
 

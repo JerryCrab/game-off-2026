@@ -190,6 +190,10 @@ func _ready() -> void:
 	_enemy_skill_effects = ShooterEnemySkillEffects.new()
 	_enemy_skill_effects.name = "EnemySkillEffects"
 	_world.add_child(_enemy_skill_effects)
+	_rogue_arena.set_lighting_enabled(true)
+	var lighting := ShooterBattleLighting.new()
+	lighting.name = "BattleLighting"
+	_world.add_child(lighting)
 	_wave_timer = Timer.new()
 	_wave_timer.one_shot = true
 	_wave_timer.timeout.connect(_spawn_pending_wave)

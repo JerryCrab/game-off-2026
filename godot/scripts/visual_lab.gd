@@ -26,7 +26,8 @@ const UPGRADES: Array[ShooterUpgrade] = [
 	preload("res://resources/upgrades/attack.tres"), preload("res://resources/upgrades/attack_rate.tres"),
 	preload("res://resources/upgrades/move_speed.tres"),
 ]
-const PAGE_NAMES := ["图标与掉落", "角色与 Boss", "攻击与弹幕", "场地与预警", "状态反馈", "实战 HUD"]
+const PAGE_NAMES := ["图标与掉落", "角色与 Boss", "攻击与弹幕", "场地与预警", "状态反馈", "战斗光照", "实战 HUD"]
+const LIGHTING_PAGE := 5
 const CARD_SIZE := Vector2i(310, 143)
 const BOSS_TYPES := [
 	[ROOMS.Encounter.TRIANGLE, "triangle", "赤焰三角"],
@@ -139,6 +140,10 @@ func _open_page(index: int) -> void:
 	_pages[index].add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_content = scroll
+	if index == LIGHTING_PAGE:
+		_grid = null
+		_build_lighting_comparison(scroll)
+		return
 	if index == PAGE_NAMES.size() - 1:
 		_grid = null
 		_build_hud(scroll)
@@ -552,7 +557,7 @@ func _warn(boss: ShooterRogueBoss, move: ShooterRogueBoss.Move) -> void:
 	boss.time_left = 0.65
 
 
-func _arena_preview(stage: Node, open: bool) -> void:
+func _arena_preview(stage: Node, open: bool) -> RogueArena:
 	var arena := RogueArena.new()
 	stage.add_child(arena)
 	arena.build_room(ROOMS.LAYOUT_A, [[3, 13, "补给"]], true, not open)
@@ -560,6 +565,86 @@ func _arena_preview(stage: Node, open: bool) -> void:
 	if open:
 		arena.set_spawn_marks([Vector2(748, 168), Vector2(850, 340), Vector2(746, 550)],
 			[ShooterColor.PALETTE[RED], ShooterColor.PALETTE[GREEN], ShooterColor.PALETTE[BLUE]])
+	return arena
+
+
+func _build_lighting_comparison(scroll: ScrollContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	scroll.add_child(row)
+	_lighting_sample(row, "原始照明", false)
+	_lighting_sample(row, "战斗光照", true)
+
+
+func _lighting_sample(parent: Node, caption: String, enabled: bool) -> void:
+	var panel := PanelContainer.new()
+	parent.add_child(panel)
+	var stack := VBoxContainer.new()
+	panel.add_child(stack)
+	_label(stack, caption, 19).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var stage := _viewport(stack, Vector2i(1024, 720), Vector2(654, 460))
+	stage.disable_3d = true
+	var world := Node2D.new()
+	world.name = "World"
+	stage.add_child(world)
+	var arena := _arena_preview(world, true)
+	arena.name = "Arena"
+	var player := _player(world, Vector2(270, 278), BLUE)
+	player.name = "Player"
+	var enemies := _lighting_group(world, "Enemies")
+	for index in 5:
+		var enemy := _enemy(enemies, Vector2(188 + index * 142, 188),
+			[WHITE, RED, GREEN, BLUE, BLACK][index], index % 2 == 0)
+		enemy.elite = index == 4
+	_boss(enemies, Vector2(680, 443), ROOMS.Encounter.TRIANGLE, player)
+	var projectiles := _lighting_group(world, "Projectiles")
+	for ring in 3:
+		for index in 32:
+			var aim := Vector2.from_angle(TAU * (index + ring * 0.3) / 32.0)
+			_shot(projectiles, Vector2(680, 443) + aim * (105 + ring * 48), aim,
+				ShooterColor.PIGMENTS[(index + ring) % 3])
+	for index in 5:
+		_shot(projectiles, Vector2(335 + 44 * index, 270 + 12 * index), Vector2.RIGHT,
+			[WHITE, RED, GREEN, BLUE, BLACK][index], true)
+	var pickups := _lighting_group(world, "Pickups")
+	for index in 3:
+		var hue: ShooterColor.Hue = ShooterColor.PIGMENTS[index]
+		_pickup(pickups, Vector2(162 + index * 60, 475), ShooterPickup.Kind.PIGMENT, hue)
+		_pickup(pickups, Vector2(162 + index * 60, 542), ShooterPickup.Kind.PIGMENT_BARREL, hue)
+	var weapon_pickup := ShooterWeaponPickup.new()
+	weapon_pickup.weapon = WEAPONS[2]
+	_fixture(pickups, weapon_pickup, Vector2(221, 610))
+	var upgrade_pickup := ShooterUpgradePickup.new()
+	upgrade_pickup.upgrade = UPGRADES[0]
+	_fixture(pickups, upgrade_pickup, Vector2(365, 610))
+	_pickup(pickups, Vector2(453, 610), ShooterPickup.Kind.HEALTH)
+	_pickup(pickups, Vector2(515, 610), ShooterPickup.Kind.COIN)
+	if enabled:
+		var lighting := ShooterBattleLighting.new()
+		lighting.name = "BattleLighting"
+		world.add_child(lighting)
+		arena.set_lighting_enabled(true)
+		var preset := OptionButton.new()
+		preset.name = "LightingPreset"
+		for title in ["标准亮度", "较亮", "较暗", "关闭光照"]:
+			preset.add_item(title)
+		preset.item_selected.connect(_preview_lighting_preset.bind(arena, lighting))
+		stack.add_child(preset)
+
+
+func _preview_lighting_preset(index: int, arena: RogueArena, lighting: ShooterBattleLighting) -> void:
+	var enabled := index != 3
+	arena.set_lighting_enabled(enabled)
+	lighting.set_lighting_enabled(enabled)
+	lighting.ambient_color = [Color(0.56, 0.58, 0.62), Color(0.70, 0.72, 0.75),
+		Color(0.40, 0.42, 0.45), Color.WHITE][index]
+
+
+func _lighting_group(world: Node, group_name: String) -> Node2D:
+	var group := Node2D.new()
+	group.name = group_name
+	world.add_child(group)
+	return group
 
 
 func _build_status() -> void:

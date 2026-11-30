@@ -823,6 +823,7 @@ func _show_room_menu() -> void:
 		_pause_menu.z_index = 10
 		add_child(_pause_menu)
 		_pause_menu.resume_requested.connect(_pause_menu.hide)
+		_pause_menu.title_requested.connect(_pause_menu.hide)
 		_pause_menu.test_requested.connect(func() -> void:
 			_pause_menu.hide()
 			_show_test_menu())

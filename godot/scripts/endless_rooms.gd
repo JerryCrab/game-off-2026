@@ -16,6 +16,33 @@ const MEMBER_SPACING := 32.0
 const ENTRY := RogueArena.ORIGIN + Vector2(2.0, 8.0) * RogueArena.TILE
 
 const ROOM_ORDER := ["2", Rooms.MID_BOSS_ROOM, "2", Rooms.MID_BOSS_ROOM, Rooms.FINAL_BOSS_ROOM]
+const ROOM_DESCRIPTIONS := {
+	Rooms.Encounter.NORMAL: [
+		"【占位】小怪关说明 1",
+		"【占位】小怪关说明 2",
+		"【占位】小怪关说明 3",
+	],
+	Rooms.Encounter.TRIANGLE: [
+		"【占位】赤焰三角说明 1",
+		"【占位】赤焰三角说明 2",
+		"【占位】赤焰三角说明 3",
+	],
+	Rooms.Encounter.RING: [
+		"【占位】潮汐圆环说明 1",
+		"【占位】潮汐圆环说明 2",
+		"【占位】潮汐圆环说明 3",
+	],
+	Rooms.Encounter.VINE: [
+		"【占位】藤蔓方阵说明 1",
+		"【占位】藤蔓方阵说明 2",
+		"【占位】藤蔓方阵说明 3",
+	],
+	Rooms.Encounter.CORE: [
+		"【占位】虚色之核说明 1",
+		"【占位】虚色之核说明 2",
+		"【占位】虚色之核说明 3",
+	],
+}
 const LAYOUTS := [
 	Rooms.LAYOUT_A, Rooms.LAYOUT_B, Rooms.LAYOUT_C,
 	[[7, 3, 2, 4], [7, 10, 2, 3], [15, 3, 2, 4], [15, 10, 2, 3]],
@@ -29,6 +56,10 @@ const PRESETS := [
 	{"key": "ranged", "weight": 15, "count": Vector2i(3, 4), "ranged": Vector2i(2, 3)},
 	{"key": "elite", "weight": 15, "count": Vector2i(2, 3), "ranged": Vector2i(0, 1)},
 ]
+
+
+static func pick_description(encounter: Rooms.Encounter) -> String:
+	return ROOM_DESCRIPTIONS[encounter].pick_random()
 
 
 static func build_stage(seed: int, stage: int) -> Array[Dictionary]:
@@ -54,10 +85,8 @@ static func build_stage(seed: int, stage: int) -> Array[Dictionary]:
 		elif base_id == Rooms.MID_BOSS_ROOM:
 			var boss_rng := _rng(seed, "boss:%d:%d" % [stage, step])
 			room["encounter"] = Rooms.MID_BOSS_CHOICES[boss_rng.randi_range(0, Rooms.MID_BOSS_CHOICES.size() - 1)]
-			room["hud_intro"] = "击败本关的双色 Boss。"
 		else:
 			room["encounter"] = Rooms.Encounter.CORE
-			room["hud_intro"] = "击败虚色之核及剩余增援，领取奖励后从右侧出口进入下一大关。"
 		result.append(room)
 	return result
 
@@ -65,8 +94,6 @@ static func build_stage(seed: int, stage: int) -> Array[Dictionary]:
 static func _configure_combat(room: Dictionary, layout: int) -> void:
 	room["type"] = "combat"
 	room["name"] = "怪群遭遇"
-	room["hud_intro"] = "消灭三波敌人后前往下一小关。"
-	room["desc"] = room["hud_intro"]
 	room["layout"] = layout
 	room["cover"] = LAYOUTS[layout].duplicate(true)
 	room["groups"] = []

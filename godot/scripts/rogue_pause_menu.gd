@@ -2,6 +2,7 @@ extends ColorRect
 
 signal resume_requested
 signal test_requested
+signal title_requested
 
 var test_tools_enabled := false
 var visual_preview := false
@@ -55,6 +56,7 @@ func _ready() -> void:
 	stack.add_child(actions)
 	if test_tools_enabled:
 		_button(actions, "测试配置", "TestConfiguration", test_requested.emit)
+	_button(actions, "返回标题界面", "ReturnToTitle", title_requested.emit)
 	_button(actions, "继续", "ResumeGame", resume_requested.emit)
 	hide()
 

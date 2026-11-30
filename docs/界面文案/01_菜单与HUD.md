@@ -93,11 +93,12 @@
 
 | 行 | 位置 | 当前中文原文 |
 | --- | --- | --- |
-| [38](../../godot/scripts/rogue_pause_menu.gd#L38) | _ready | `操作说明` |
-| [39](../../godot/scripts/rogue_pause_menu.gd#L39) | _ready | `显示设置` |
-| [45](../../godot/scripts/rogue_pause_menu.gd#L45) | _ready | `WASD 移动 · 鼠标瞄准 · 左键攻击\nE 拾取武器 · 在奖励弹窗中选择能力\n数字键或滚轮切换武器 · 长按 Tab 打开武器轮盘\n左 Shift 单击换色、双击回白、长按打开换色轮盘\n阵亡后按 R 回到存档点` |
-| [57](../../godot/scripts/rogue_pause_menu.gd#L57) | _ready | `测试配置` |
-| [58](../../godot/scripts/rogue_pause_menu.gd#L58) | _ready | `继续` |
+| [39](../../godot/scripts/rogue_pause_menu.gd#L39) | _ready | `操作说明` |
+| [40](../../godot/scripts/rogue_pause_menu.gd#L40) | _ready | `显示设置` |
+| [46](../../godot/scripts/rogue_pause_menu.gd#L46) | _ready | `WASD 移动 · 鼠标瞄准 · 左键攻击\nE 拾取武器 · 在奖励弹窗中选择能力\n数字键或滚轮切换武器 · 长按 Tab 打开武器轮盘\n左 Shift 单击换色、双击回白、长按打开换色轮盘\n阵亡后按 R 回到存档点` |
+| [58](../../godot/scripts/rogue_pause_menu.gd#L58) | _ready | `测试配置` |
+| [59](../../godot/scripts/rogue_pause_menu.gd#L59) | _ready | `返回标题界面` |
+| [60](../../godot/scripts/rogue_pause_menu.gd#L60) | _ready | `继续` |
 
 
 ## [weapon_wheel.gd](../../godot/scripts/weapon_wheel.gd)

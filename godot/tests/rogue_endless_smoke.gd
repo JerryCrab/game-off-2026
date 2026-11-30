@@ -7,6 +7,7 @@ const Generator := preload("res://scripts/endless_rooms.gd")
 const Difficulty := preload("res://scripts/endless_difficulty.gd")
 const Victory := "res://scenes/victory_screen.tscn"
 const Game := "res://scenes/rogue_demo.tscn"
+const Title := "res://scenes/title_screen.tscn"
 
 var _checks := 0
 var _failures := 0
@@ -22,6 +23,7 @@ func _run() -> void:
 	Settings.current()["globals"]["spawn_warning"] = 0.08
 	_test_difficulty()
 	_test_generation()
+	_test_description_pools()
 	Round.prepare_new_run()
 	change_scene_to_file(Game)
 	await scene_changed
@@ -84,6 +86,10 @@ func _run() -> void:
 	for step in 5:
 		room = current_scene
 		Round.god_mode = true
+		var encounter: Rooms.Encounter = room.get("_room")["encounter"]
+		var details := _hud().find_child("RoomDetails", true, false) as Label
+		_check(details.text in Generator.ROOM_DESCRIPTIONS[encounter],
+			"Endless room %d draws a description for its encounter" % (step + 1))
 		if step in [0, 2]:
 			_check(_wave_count() == 3, "Each combat room rolls three waves")
 			if not await _clear_combat():
@@ -98,6 +104,9 @@ func _run() -> void:
 				return
 			if step == 1:
 				first_boss = boss.variant
+			var description := details.text
+			room.call("_boss_phase_changed", 2)
+			_check(details.text == description, "A Boss phase update keeps the drawn description")
 			if boss is ShooterRogueCoreBoss:
 				_player().global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(22, 0)
 				boss.phase = 2
@@ -154,7 +163,37 @@ func _run() -> void:
 	await scene_changed
 	_check(_stage() == 50 and _step() == 0 and Round.endless_seed == 739149,
 		"Test settings can jump to a reproducible high stage")
+	var escape := InputEventAction.new()
+	escape.action = &"ui_cancel"
+	escape.pressed = true
+	root.push_input(escape)
+	var pause_menu := current_scene.get_node("HUD/RoguePauseMenu")
+	var return_button := pause_menu.find_child("ReturnToTitle", true, false) as Button
+	_check(paused and return_button != null and return_button.is_visible_in_tree(),
+		"Esc pauses play and offers a return to the title")
+	if return_button == null:
+		_finish()
+		return
+	return_button.pressed.emit()
+	await scene_changed
+	_check(_in_scene(Title) and not paused and Round.endless_stage == 0,
+		"Returning to the title ends the run and unpauses the tree")
+	(current_scene.find_child("StartGame", true, false) as Button).pressed.emit()
+	await scene_changed
+	_check(_in_scene(Game) and _stage() == 0 and _step() == 0, "The title starts a fresh campaign")
 	_finish()
+
+
+func _test_description_pools() -> void:
+	var encounters := [Rooms.Encounter.NORMAL, Rooms.Encounter.TRIANGLE, Rooms.Encounter.RING,
+		Rooms.Encounter.VINE, Rooms.Encounter.CORE]
+	var descriptions := {}
+	for encounter in encounters:
+		var pool: Array = Generator.ROOM_DESCRIPTIONS.get(encounter, [])
+		_check(pool.size() == 3, "Each endless encounter offers three descriptions")
+		for description: String in pool:
+			descriptions[description] = true
+	_check(descriptions.size() == 15, "All endless descriptions are distinct")
 
 
 func _clear_combat() -> bool:

@@ -440,7 +440,8 @@ func _build_hud() -> void:
 	_rogue_hud.set_route(nodes, run_step, endless_stage)
 	_rogue_hud.refresh_player(_player)
 	_rogue_hud.refresh_upgrades(_player.player_state.upgrades)
-	_rogue_hud.set_room_description(str(_room.get("hud_intro", "")))
+	var description := EndlessRooms.pick_description(_room_encounter()) if endless_stage > 0 else str(_room.get("hud_intro", ""))
+	_rogue_hud.set_room_description(description)
 	var footer := ShooterRogueHUD.make_room_footer(hud)
 	var tutorial := _footer_label(footer, "RoomTutorial", ShooterRogueHUD.FOOTER_TEXT_SIZE, Color("#9fb4bd"))
 	var tutorial_text := PackedStringArray()
@@ -489,6 +490,7 @@ func _build_hud() -> void:
 	hud.add_child(_rogue_pause_menu)
 	_rogue_pause_menu.resume_requested.connect(_close_menu)
 	_rogue_pause_menu.test_requested.connect(_open_test_menu)
+	_rogue_pause_menu.title_requested.connect(_return_to_title)
 	_ability_choice = AbilityChoice.new()
 	_ability_choice.name = "AbilityChoice"
 	hud.add_child(_ability_choice)
@@ -777,7 +779,8 @@ func _update_boss_hud() -> void:
 	if _boss.variant == RogueRooms.Encounter.CORE and _boss.state == ShooterRogueBoss.State.TRANSITION:
 		stage = "转场 · 无敌"
 	_rogue_hud.set_boss(title, _boss.health, _boss.max_health, stage)
-	_rogue_hud.set_room_description("这是%s Boss 的关卡和阶段介绍" % title)
+	if endless_stage == 0:
+		_rogue_hud.set_room_description("这是%s Boss 的关卡和阶段介绍" % title)
 
 
 func _core_interlude_started() -> void:
@@ -1872,6 +1875,12 @@ func _close_menu() -> void:
 	_rogue_pause_menu.hide()
 	_player.resume_input()
 	get_tree().paused = false
+
+
+func _return_to_title() -> void:
+	prepare_new_run()
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
 
 
 func _kill_all_enemies() -> void:

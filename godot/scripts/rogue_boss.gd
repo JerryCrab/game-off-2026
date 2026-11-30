@@ -124,7 +124,8 @@ func receive_attack(base_damage: float, attack_color: ShooterColor.Hue,
 func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, _impact: Vector2) -> float:
 	if state == State.TRANSITION:
 		return 0.0
-	return base_damage * float(experiment_settings.damage_multipliers[attack_color][_last_defense_hue])
+	return base_damage * (float(experiment_settings.damage_multipliers[attack_color][_last_defense_hue])
+		+ counter_bonus_against(attack_color, _last_defense_hue))
 
 
 func damage_feedback_hue() -> ShooterColor.Hue:

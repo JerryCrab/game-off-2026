@@ -38,6 +38,10 @@ var immune_flash := 0.0
 var brace_flash := 0.0
 ## 最后一次打中自己的颜色，用来判断是不是克制击杀。
 var last_attack_color := ShooterColor.Hue.WHITE
+## 被克制色打掉的生命，按攻击颜色累计（颜色 → 伤害）。肉鸽测试在敌人死亡时按它返还颜料。
+var counter_dealt: Dictionary = {}
+## 玩家「克制伤害」能力的加成，加在玩家打敌人时的克制倍率上（敌人打玩家不加）。由玩家在能力变化时设置。
+static var player_counter_bonus := 0.0
 var facing := Vector2.RIGHT
 var combat_color: ShooterColor.Hue:
 	get: return _fighter_state.combat_color
@@ -106,6 +110,8 @@ func receive_attack(
 		queue_redraw()
 		return 0.0
 	var dealt := minf(float(amount), health)
+	if ShooterColor.relation(attack_color, combat_color) == ShooterColor.Relation.ADVANTAGE:
+		counter_dealt[attack_color] = float(counter_dealt.get(attack_color, 0.0)) + dealt
 	take_damage(amount)
 	return dealt
 
@@ -154,9 +160,17 @@ func knockback_time() -> float:
 func resolve_attack_damage(base_damage: float, attack_color: ShooterColor.Hue, _impact_direction: Vector2) -> float:
 	if pigment_experiment:
 		if experiment_settings != null:
-			return base_damage * float(experiment_settings.damage_multipliers[attack_color][combat_color])
+			return base_damage * (float(experiment_settings.damage_multipliers[attack_color][combat_color])
+				+ counter_bonus_against(attack_color, combat_color))
 		return ShooterColor.pigment_damage(base_damage, attack_color, combat_color)
 	return ShooterColor.damage(base_damage, attack_color, combat_color)
+
+
+## 敌人被玩家的克制色打中时，加上玩家「克制伤害」能力的加成。玩家自己受击不加。
+func counter_bonus_against(attack_color: ShooterColor.Hue, defense: ShooterColor.Hue) -> float:
+	if not self is ShooterEnemy or player_counter_bonus == 0.0:
+		return 0.0
+	return player_counter_bonus if ShooterColor.relation(attack_color, defense) == ShooterColor.Relation.ADVANTAGE else 0.0
 
 
 func tick_feedback(delta: float) -> void:

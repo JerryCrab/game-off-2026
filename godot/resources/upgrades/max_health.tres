@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"max_health"
+title = "生命上限 +10"
+description = "每层生命上限 +10，拿到时同时回 10 血。"
+max_stacks = 0
+max_health = 10.0

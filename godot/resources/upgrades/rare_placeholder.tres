@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rare_placeholder"
+title = "稀有能力（占位）"
+description = "稀有能力的占位项，暂无效果。之后换成分身、复制体等非数值能力。"
+max_stacks = 0
+rarity = 1

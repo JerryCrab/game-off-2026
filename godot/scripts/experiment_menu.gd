@@ -280,12 +280,20 @@ func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
 	}
 	if weapon.projectile_count == 0:
 		options["sweep_degrees"] = ["扫击角（度）", 1, 360, 1]
+	if weapon.kind == ShooterWeapon.Kind.SWORD:
+		options["spin_max_time"] = ["按住旋转：最长转几秒（0 为不能转）", 0, 60, 0.1]
+		options["spin_ramp_time"] = ["旋转加速到最快的时间（秒）", 0.01, 30, 0.1]
+		options["spin_start_turns"] = ["刚开始的转速（圈 / 秒）", 0, 20, 0.05]
+		options["spin_max_turns"] = ["最快转速（圈 / 秒）", 0.05, 20, 0.05]
+		options["spin_damage_scale"] = ["旋转每次扫中的伤害倍率（乘基础伤害）", 0, 10, 0.05]
+		options["spin_pigment_rate"] = ["彩色旋转每秒额外消耗颜料", 0, 100, 0.1]
+		options["spin_dizzy_time"] = ["转完眩晕（秒，提前松开按转过的时长折算）", 0, 10, 0.1]
 	else:
 		options["projectile_count"] = ["子弹数", 1, 30, 1]
 		options["projectile_speed"] = ["子弹速度（px/s）", 1, 5000, 1]
 		options["spread_degrees"] = ["散布角（度）", 0, 180, 1]
 		options["knockback_stack"] = ["击退按命中弹数叠加（满额颗数，1 为不叠加）", 1, 30, 1]
-		if weapon.kind == ShooterWeapon.Kind.AUTOMATIC:
+		if weapon.kind in [ShooterWeapon.Kind.AUTOMATIC, ShooterWeapon.Kind.RAINBOW]:
 			options["spread_ramp_time"] = ["持续射击散布增长时间（秒）", 0.01, 10, 0.01]
 	var inputs: Dictionary[String, SpinBox]
 	for field: String in options:

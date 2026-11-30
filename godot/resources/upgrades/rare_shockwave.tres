@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rare_shockwave"
+title = "冲击波！"
+description = "每次换色，以自己为中心炸开一圈新颜色的冲击波，推开并伤害周围的怪，冷却 2 秒。"
+rarity = 1
+max_stacks = 1

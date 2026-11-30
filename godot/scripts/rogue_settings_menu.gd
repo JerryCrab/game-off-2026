@@ -13,7 +13,7 @@ const TYPE_COLUMNS := [
 	["windup", "前摇", 0.0, 5.0, 0.01], ["range", "攻击距离", 1.0, 1200.0, 1.0],
 	["shots", "弹数", 1.0, 30.0, 1.0], ["spread", "散布角", 0.0, 180.0, 1.0],
 	["splash", "溅色秒", 0.0, 10.0, 0.1], ["push", "击退玩家", 0.0, 1000.0, 1.0],
-	["kb", "受击退倍率", 0.0, 3.0, 0.05], ["weapon_drop", "掉武器%", 0.0, 100.0, 1.0],
+	["kb", "受击退倍率", 0.0, 3.0, 0.05],
 ]
 const ROOM_COLUMNS := [
 	["next_wave", "剩几只刷下一波", 0.0, 10.0, 1.0], ["drop", "掉落倍率", 0.0, 5.0, 0.05],
@@ -24,7 +24,8 @@ const GLOBAL_ROWS := [
 	["spawn_warning", "刷怪预警（秒）", 0.0, 5.0, 0.05],
 	["shift_hint_delay", "Shift 提示延迟（秒）", 0.5, 30.0, 0.1],
 	["patrol_detect", "巡逻发现距离（px）", 1.0, 1200.0, 1.0],
-	["counter_drop", "克制击杀额外掉落（被打敌人的颜色）", 0.0, 1000.0, 1.0],
+	["counter_refund", "克制返还：敌人死后，用克制色打它花掉的颜料返还（%，直接飞回）", 0.0, 300.0, 1.0],
+	["own_drop", "敌人掉自己的颜色（按它的生命折算成颜料的 %，落在地上）", 0.0, 300.0, 1.0],
 	["black_drop", "黑色击杀掉落总量（三色，偏向缺得多的）", 0.0, 1000.0, 1.0],
 	["elite_drop_scale", "精英掉落倍率", 0.0, 10.0, 0.1],
 	["clear_pigment", "清房奖励：三色各补", 0.0, 1000.0, 1.0],
@@ -32,6 +33,13 @@ const GLOBAL_ROWS := [
 	["entry_floor", "进房颜料保底（不足补到）", 0.0, 1000.0, 1.0],
 	["pickup_magnet", "掉落物吸附半径（px，0 为关闭）", 0.0, 600.0, 1.0],
 	["skill_hp_scale", "带技能（冲刺 / 变色）的敌人生命倍率", 0.1, 10.0, 0.1],
+	["ability_drop", "普通怪掉普通能力（%，教学房不掉）", 0.0, 100.0, 1.0],
+	["elite_ability_drop", "精英掉普通能力（%）", 0.0, 100.0, 1.0],
+	["elite_rare_drop", "精英掉稀有能力（%，Boss 普通、稀有各必掉一个）", 0.0, 100.0, 1.0],
+	["boss_entry_heal", "进 Boss 房回血到（最大生命 %，0 为不回）", 0.0, 100.0, 1.0],
+	["boss_shed_step", "Boss 每掉多少生命掉一包克制色颜料（最大生命 %，0 为不掉）", 0.0, 100.0, 1.0],
+	["boss_shed_amount", "Boss 每包颜料量", 0.0, 1000.0, 1.0],
+	["boss_shed_heal", "Boss 每包附带回血", 0.0, 1000.0, 1.0],
 ]
 
 var _rogue_file := RogueConfigFile.new()
@@ -94,7 +102,7 @@ func _build_type_page(tabs: TabContainer) -> void:
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_theme_constant_override("separation", 8)
 	scroll.add_child(page)
-	var hint := _label(page, "每种敌人的数值，所有房间共用。重开房间后生效。移速 px/s，间隔与前摇单位为秒，攻击距离 px，散布角为度，溅色秒为 0 时不溅色。击退玩家为普通攻击命中时把玩家推开的距离（px，冲刺撞击的击退在「行为参数」页）；受击退倍率乘在玩家武器的击退距离和停顿时间上，0 为不受击退。掉武器%：被打死时掉落它所用武器（括号里）的概率，教学房不掉；玩家手上已经是这把、或地上已经有同样的武器时不掉。")
+	var hint := _label(page, "每种敌人的数值，所有房间共用。重开房间后生效。移速 px/s，间隔与前摇单位为秒，攻击距离 px，散布角为度，溅色秒为 0 时不溅色。击退玩家为普通攻击命中时把玩家推开的距离（px，冲刺撞击的击退在「行为参数」页）；受击退倍率乘在玩家武器的击退距离和停顿时间上，0 为不受击退。")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 780.0
 	hint.add_theme_color_override("font_color", Color("#b7cdd4"))
@@ -133,7 +141,7 @@ func _build_room_page(tabs: TabContainer) -> void:
 		var spin := _rogue_number(globals, "Rogue_global_%s" % row[0], row[2], row[3], row[4])
 		spin.get_line_edit().accessibility_name = row[1]
 		_global_inputs[row[0]] = spin
-	var hint := _label(page, "每个房间的规则，重开房间后生效。「剩几只刷下一波」为 0 表示清完再刷。进房颜料只在不继承状态时使用（新的一局、阵亡后回到存档点、关闭继承），超过颜料上限时按上限算。勾选「存档点」的房间在进入时存档，阵亡后回到最近的存档点，按默认状态重来。\n颜料循环：彩色敌人按「数值参数」页的掉落概率和数量掉它的颜色，用克制色打死再加「克制击杀额外掉落」；黑色敌人掉三色，主要补缺得多的颜色。清房奖励、进房保底只在教学房以外生效，掉落物进入吸附半径且用得上时会飞向玩家。")
+	var hint := _label(page, "每个房间的规则，重开房间后生效。「剩几只刷下一波」为 0 表示清完再刷。进房颜料只在不继承状态时使用（新的一局、阵亡后回到存档点、关闭继承），超过颜料上限时按上限算。勾选「存档点」的房间在进入时存档，阵亡后回到最近的存档点，按默认状态重来。\n颜料循环：敌人死后，用克制色打它花掉的颜料按「克制返还」直接飞回来；彩色敌人另按它的生命和「敌人掉自己的颜色」掉它的颜色（掉落概率见「数值参数」页）；黑色敌人掉三色，主要补缺得多的颜色。清房奖励、进房保底只在教学房以外生效，掉落物进入吸附半径且用得上时会飞向玩家。")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 780.0
 	hint.add_theme_color_override("font_color", Color("#b7cdd4"))

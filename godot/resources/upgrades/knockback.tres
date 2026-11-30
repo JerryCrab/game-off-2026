@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"knockback"
+title = "击退距离 +15%"
+description = "每层你打出的击退距离 +15%（颜色击退表照常生效）。"
+max_stacks = 0
+knockback_scale = 0.15

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rare_burst"
+title = "爆裂弹"
+description = "你的子弹命中后分裂出红、绿、蓝三颗小弹（每颗 30% 伤害），所有枪都适用。"
+rarity = 1
+max_stacks = 1

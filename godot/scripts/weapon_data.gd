@@ -1,10 +1,13 @@
 class_name ShooterWeapon
 extends Resource
 
-## RAINBOW 彩虹枪：子弹命中时自动变成克制目标的颜色（扣那种颜料），目标是白色、黑色或没有那种颜料时按白色算。
+## RAINBOW 彩虹枪：以自动枪为模板（按住连射、散布随连射增长），子弹命中时自动变成克制目标的颜色（扣那种颜料），
+## 目标是白色、黑色或没有那种颜料时按白色算。
 enum Kind { KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW }
 
 @export var title: String
+## 特殊武器（彩虹枪）：不进常驻武器栏，单独占最后一格；拿到另一把特殊武器时旧的留在地上，阵亡时掉在原地。
+@export var special := false
 @export var kind: Kind
 @export var damage: int
 @export var interval: float
@@ -28,3 +31,14 @@ enum Kind { KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW }
 @export var slow_time := 0.0
 @export_range(0.05, 1.0, 0.01) var firing_move_scale := 1.0
 @export_range(0.01, 5.0, 0.01) var spread_ramp_time := 0.6
+## 按住旋转（剑）：按住攻击超过 SPIN_HOLD_TIME 秒开始转，spin_ramp_time 秒内从 spin_start_turns 加速到
+## spin_max_turns 圈 / 秒；剑刃扫到的敌人受 spin_damage_scale 倍伤害并被击退，范围内的敌人子弹被弹开。
+## 转满 spin_max_time 秒或当前颜色颜料耗完时停下，眩晕 spin_dizzy_time 秒；提前松开按转过的时长折算眩晕。
+## 彩色旋转时每秒另扣 spin_pigment_rate 颜料。spin_max_time 为 0 时不能旋转。
+@export var spin_max_time := 0.0
+@export var spin_ramp_time := 3.0
+@export var spin_start_turns := 0.5
+@export var spin_max_turns := 2.5
+@export var spin_damage_scale := 0.5
+@export var spin_pigment_rate := 2.0
+@export var spin_dizzy_time := 2.0

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = &"move_speed"
-title = "移速 +5"
-description = "每层增加 5 px/s 基础移速，攻击时按当前武器的移速倍率计算。"
+title = "移速 +5%"
+description = "每层移速 +5%，攻击时按当前武器的移速倍率计算。"
 icon = ExtResource("2")
 max_stacks = 0
-move_speed = 5.0
+move_scale = 0.05

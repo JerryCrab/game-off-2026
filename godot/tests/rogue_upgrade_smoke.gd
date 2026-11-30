@@ -109,9 +109,9 @@ func _run() -> void:
 	move_button.pressed.emit()
 	_round.call("_close_menu")
 	_player.weapon = AUTOMATIC
-	var expected_speed := _player.move_speed + 10.0
+	var expected_speed := _player.move_speed * 1.1
 	_check(_stacks(MOVE) == 2 and is_equal_approx(_player.movement_speed_limit(false), expected_speed),
-		"The Esc button adds a second +5 px/s stack")
+		"The Esc button adds a second +5% stack")
 	_check(is_equal_approx(_player.movement_speed_limit(true),
 		expected_speed * _player.configured_weapon().firing_move_scale),
 		"Firing applies the weapon multiplier to the boosted movement speed")
@@ -141,7 +141,8 @@ func _check_inventory() -> void:
 	var pool: Array[ShooterUpgrade] = [ATTACK, SPEED, capped, ATTACK]
 	_check(inventory.grant(capped) and not inventory.grant(capped), "Resource stack cap is enforced")
 	_check(inventory.grant(ATTACK) and inventory.grant(ATTACK)
-		and inventory.modifier(ShooterUpgrade.ATTACK_DAMAGE) == 12.0, "Stat modifiers accumulate across upgrades")
+		and inventory.modifier(ShooterUpgrade.ATTACK_DAMAGE) == 2.0
+		and is_equal_approx(inventory.modifier(ShooterUpgrade.DAMAGE_SCALE), 0.2), "Stat modifiers accumulate across upgrades")
 	var snapshot := inventory.snapshot()
 	_check(inventory.remove(ATTACK.id) and inventory.stacks(ATTACK.id) == 1, "Removing one stack updates inventory")
 	inventory.clear()
@@ -154,8 +155,8 @@ func _check_inventory() -> void:
 
 func _check_default_pool() -> void:
 	var pool: Array[ShooterUpgrade] = _round.upgrade_pool
-	_check(pool.size() == 3 and ATTACK in pool and SPEED in pool and MOVE in pool,
-		"The production reward pool includes all three upgrades")
+	_check(pool.size() == 10 and ATTACK in pool and SPEED in pool and MOVE in pool,
+		"The production reward pool includes the ten common abilities")
 	var combinations: Dictionary[String, bool]
 	var distinct_pairs := true
 	var inventory := _player.player_state.upgrades
@@ -169,8 +170,8 @@ func _check_default_pool() -> void:
 		ids.sort()
 		combinations["/".join(ids)] = true
 	randomize()
-	_check(distinct_pairs and combinations.size() == 3,
-		"Repeated draws from the default pool produce all three distinct pairs")
+	_check(distinct_pairs and combinations.size() >= 10,
+		"Repeated draws from the default pool produce many distinct pairs")
 
 
 func _check_effective_stats() -> void:
@@ -178,7 +179,7 @@ func _check_effective_stats() -> void:
 		_player.weapon = item
 		var weapon := _player.configured_weapon()
 		var state := _player.player_state
-		_check(is_equal_approx(state.weapon_output(weapon), weapon.damage + 5.0)
+		_check(is_equal_approx(state.weapon_output(weapon), weapon.damage * 1.1)
 			and is_equal_approx(state.attack_interval(weapon), weapon.interval / 1.1)
 			and is_equal_approx(state.attack_windup(weapon), weapon.windup / 1.1),
 			"Weapon %s uses its base stats plus active upgrades" % item.title)
@@ -189,12 +190,12 @@ func _check_effective_stats() -> void:
 		func(_at: Vector2, _aim: Vector2, damage: float, _hue: int, _speed: float, _reach: float) -> void:
 			shots.append(damage))
 	_player.call("_update_weapon_attack", 1.0 / 60.0, true)
-	_check(not shots.is_empty() and is_equal_approx(shots[0], automatic.damage + 5.0)
+	_check(not shots.is_empty() and is_equal_approx(shots[0], automatic.damage * 1.1)
 		and is_equal_approx(_player.get("_attack_cooldown"), automatic.interval / 1.1),
 		"Combat uses the boosted projectile damage and shortened cooldown")
 	_player.player_state.weakness_left = 1.0
 	_check(is_equal_approx(_player.weapon_output(automatic),
-		(automatic.damage + 5.0) * _player.experiment_settings.weakness_dealt),
+		automatic.damage * 1.1 * _player.experiment_settings.weakness_dealt),
 		"Weakness scales upgraded damage")
 
 

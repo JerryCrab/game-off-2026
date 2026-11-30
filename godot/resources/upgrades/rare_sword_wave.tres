@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rare_sword_wave"
+title = "剑气"
+description = "剑转到最快速度后，每转一圈朝鼠标方向甩出一道剑气（飞 360 px，带剑一半的击退）。"
+rarity = 1
+max_stacks = 1

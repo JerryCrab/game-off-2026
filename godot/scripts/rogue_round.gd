@@ -1,7 +1,9 @@
 extends "res://scripts/round.gd"
 ## 肉鸽房间测试：按房间数据摆放掩体、颜料桶和武器，按波次刷怪。
 ## 一局按 RogueRooms.RUN 的路线连续推进：清空房间后走进出口进入下一个房间，状态继承。
-## 进入存档点房间时存档；阵亡后按 R 回到最近的存档点，按默认状态重来，阵亡时手上的武器留在原地。
+## 进入存档点房间时存档；阵亡后按 R 回到最近的存档点，按默认状态重来，阵亡时手上的特殊武器留在原地。
+## 武器栏：开局小刀和手枪，捡到的常驻武器一直持有（随强化一起存档），数字键或 Tab 切换。
+## 敌人不掉武器，改掉能力：普通怪按概率掉普通能力，精英和 Boss 另掉稀有能力，走过去自动拾取。
 ## Esc 菜单可以直接跳到任意房间（测试用）。
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
@@ -21,7 +23,7 @@ const WEAPON_TIPS := {
 	"pistol": "射程比枪手远，站在掩体后一个个点掉",
 	"shotgun": "贴近一枪喷倒一群，打成群的色虫最爽",
 	"automatic": "按住连射，专打血厚的单个目标，打散开的群就浪费",
-	"sword": "一剑横扫一大片，把周围的怪全部击退并减速",
+	"sword": "按住左键旋转：打退周围的怪、弹开子弹，转太久会晕",
 }
 ## 走到暗门多近时显出它（px）。
 const BRANCH_REVEAL_DISTANCE := 160.0
@@ -67,14 +69,50 @@ static var notice := ""
 static var run_upgrades: Dictionary = {}
 static var claimed_upgrade_rooms: Dictionary = {}
 static var checkpoint_upgrades: Dictionary = {}
+## 本局解锁的常驻武器（ShooterWeapon.Kind 列表，按获得顺序）。为空时用开局武器。
+static var run_weapons: Array = []
+const START_WEAPONS: Array[ShooterWeapon.Kind] = [ShooterWeapon.Kind.KNIFE, ShooterWeapon.Kind.PISTOL]
+## 常规武器（策划定的）：第 3 关 Boss 之前全部解锁。第 2 关三波依次送剑、散弹、自动枪，没捡的清房时自动放进武器栏；
+## 从 Esc 直接跳到第 3 关及以后时也补齐。
+const REGULAR_WEAPONS: Array[ShooterWeapon.Kind] = [ShooterWeapon.Kind.KNIFE, ShooterWeapon.Kind.PISTOL,
+	ShooterWeapon.Kind.SWORD, ShooterWeapon.Kind.SHOTGUN, ShooterWeapon.Kind.AUTOMATIC]
 ## 第一次进入时加载团队默认配置（godot/config/rogue_default.json）。
 static var defaults_loaded := false
 
+## 普通能力池（v0.6.27，策划在能力池表里定的）：普通怪按概率掉、清房二选一、Esc 测试按钮共用。
 @export var upgrade_pool: Array[ShooterUpgrade] = [
 	preload("res://resources/upgrades/attack.tres"),
 	preload("res://resources/upgrades/attack_rate.tres"),
+	preload("res://resources/upgrades/counter.tres"),
+	preload("res://resources/upgrades/max_health.tres"),
+	preload("res://resources/upgrades/armor.tres"),
 	preload("res://resources/upgrades/move_speed.tres"),
+	preload("res://resources/upgrades/pigment_cost.tres"),
+	preload("res://resources/upgrades/refund.tres"),
+	preload("res://resources/upgrades/knockback.tres"),
+	preload("res://resources/upgrades/magnet.tres"),
 ]
+## 稀有能力池：精英、Boss 倒下时掉两个二选一（按 F）。只能拿一次的，持有时不会再掉。
+@export var rare_pool: Array[ShooterUpgrade] = [
+	preload("res://resources/upgrades/rare_clone.tres"),
+	preload("res://resources/upgrades/rare_shockwave.tres"),
+	preload("res://resources/upgrades/rare_chain.tres"),
+	preload("res://resources/upgrades/rare_burst.tres"),
+	preload("res://resources/upgrades/rare_lifesteal.tres"),
+	preload("res://resources/upgrades/rare_perfect.tres"),
+	preload("res://resources/upgrades/rare_sword_wave.tres"),
+	preload("res://resources/upgrades/rare_endless_spin.tres"),
+	preload("res://resources/upgrades/rare_knife.tres"),
+	preload("res://resources/upgrades/rare_regen.tres"),
+	preload("res://resources/upgrades/rare_revive.tres"),
+]
+const CHAIN_RADIUS := 100.0
+const CHAIN_DAMAGE := 15.0
+const CHAIN_DELAY := 0.12
+const BURST_SCALE := 0.3
+var _rare_pickups: Array[ShooterUpgradePickup] = []
+var _clone: ShooterPlayerClone
+var _ability_drops: Array[ShooterUpgradePickup] = []
 
 var _entry_upgrades: Dictionary
 var _upgrade_pickups: Array[ShooterUpgradePickup] = []
@@ -101,10 +139,15 @@ var _shift_label: Label
 var _wrong_color_time := 0.0
 var _banner_tween: Tween
 var _notice: Label
+var _ability_notice := ""
+var _refund_carry: Dictionary = {}
+var _offered_pickups: Array[ShooterWeaponPickup] = []
+var _ability_notice_frame := -1
 var _notice_tween: Tween
 var _lost_pickups: Array = []
 var _leaving := false
 var _boss: ShooterRogueBoss
+var _boss_shed_count := 0
 var _summon_pending := false
 var _summon_delay := -1.0
 var _last_kill_at := Vector2.ZERO
@@ -149,6 +192,14 @@ func _ready() -> void:
 	_player.pigment_experiment = true
 	_player.process_physics_priority = -10
 	_player.apply_experiment_settings(_experiment_settings, true)
+	_player.weapon_inventory = true
+	_apply_weapon_progress()
+	## 能力先恢复：生命上限等数值要在套用进房 / 继承状态之前算好。稀有能力不在二选一池里，两个池都要给。
+	var catalog: Array[ShooterUpgrade] = upgrade_pool.duplicate()
+	catalog.append_array(rare_pool)
+	_player.player_state.upgrades.restore(run_upgrades, catalog)
+	_player.refresh_upgrade_stats(false)
+	_player.health = _player.max_health
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		var key: String = ["pigment_r", "pigment_g", "pigment_b"][hue - ShooterColor.Hue.RED]
 		_player._set_pigment(hue, minf(float(_rules[key]), _player.pigment_limit(hue)))
@@ -160,8 +211,8 @@ func _ready() -> void:
 		_apply_player_state(entry_state)
 	next_load = "restart"
 	var floored := _apply_pigment_floor()
+	var boss_healed := _apply_boss_entry_heal()
 	entry_state = _capture_player_state()
-	_player.player_state.upgrades.restore(run_upgrades, upgrade_pool)
 	_entry_upgrades = _capture_upgrade_progress()
 	if is_checkpoint:
 		checkpoint_upgrades = _entry_upgrades
@@ -171,14 +222,18 @@ func _ready() -> void:
 	_player.died.connect(_finish)
 	_player.projectile_requested.connect(_spawn_projectile)
 	_player.weapon_context_changed.connect(_update_weapon_hud)
+	_player.weapon_taken.connect(_on_weapon_taken)
 	_player.weapon_projectile_requested.connect(_spawn_weapon_projectile)
+	_player.sword_wave_requested.connect(_spawn_sword_wave)
+	_player.revived.connect(func() -> void: _show_notice("不屈 · 你又站起来了（这项能力已用掉）"))
 
 	_build_hud()
 	if not defaults_loaded:
 		defaults_loaded = true
 		if _load_default_config():
 			_load_room.call_deferred(room_index, "fresh")
-	ShooterPickup.magnet_radius = RogueSettings.value("pickup_magnet")
+	_apply_magnet()
+	_sync_clone.call_deferred()
 	_place_items()
 	if _boss_encounter():
 		_release_buckets(0)
@@ -199,6 +254,8 @@ func _ready() -> void:
 		notice = ""
 	elif new_checkpoint and (run_step > 0 or in_branch):
 		notices.append("到达存档点 · 之后阵亡会回到这里，按默认状态重来")
+	if boss_healed:
+		notices.append("Boss 房：生命回到 %d" % roundi(_player.health))
 	if floored:
 		notices.append("颜料保底：不足 %d 的颜色已补到 %d" % [
 			roundi(RogueSettings.value("entry_floor")), roundi(RogueSettings.value("entry_floor"))])
@@ -225,6 +282,48 @@ func _apply_pigment_floor() -> bool:
 	return raised
 
 
+## 进 Boss 房时把生命回到最大生命的 boss_entry_heal%（不足才回）。返回是否回过。
+func _apply_boss_entry_heal() -> bool:
+	var percent := RogueSettings.value("boss_entry_heal")
+	if percent <= 0.0 or not _boss_encounter():
+		return false
+	var target := minf(float(_player.max_health), ceilf(_player.max_health * percent / 100.0))
+	if _player.health >= target:
+		return false
+	_player.health = target
+	_player.health_changed.emit(_player.health, _player.max_health)
+	return true
+
+
+## Boss 每掉 boss_shed_step% 最大生命，在身边掉一包克制它被打中部位颜色的颜料（附带少量回血）。
+## 黑色或白色部位掉玩家最缺的颜色。一次跨过几档就掉几包。
+func _boss_shed(current: float, maximum: int) -> void:
+	var step := RogueSettings.value("boss_shed_step") / 100.0
+	var amount := roundi(RogueSettings.value("boss_shed_amount"))
+	if step <= 0.0 or amount <= 0 or maximum <= 0 or not is_instance_valid(_boss):
+		return
+	var crossed := floori((1.0 - current / float(maximum)) / step + 0.0001)
+	while _boss_shed_count < crossed:
+		_boss_shed_count += 1
+		var hue := _counter_hue(_boss.damage_feedback_hue())
+		var offset := Vector2.from_angle(_rng.randf_range(0.0, TAU)) * _rng.randf_range(70.0, 110.0)
+		var at := (_boss.global_position + offset).clamp(RogueArena.ROOM.position + Vector2(40.0, 40.0),
+			RogueArena.ROOM.end - Vector2(40.0, 40.0))
+		_add_pigment_pickup(at, hue, amount, ShooterPickup.Kind.PIGMENT, roundi(RogueSettings.value("boss_shed_heal")))
+
+
+func _counter_hue(target: ShooterColor.Hue) -> ShooterColor.Hue:
+	if target in ShooterColor.PIGMENTS:
+		for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+			if ShooterColor.relation(hue, target) == ShooterColor.Relation.ADVANTAGE:
+				return hue
+	var lowest: ShooterColor.Hue = ShooterColor.PIGMENTS[0]
+	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
+		if _player.pigment_amount(hue) / _player.pigment_limit(hue) < _player.pigment_amount(lowest) / _player.pigment_limit(lowest):
+			lowest = hue
+	return lowest
+
+
 ## 第一次进入肉鸽测试时，把团队默认配置读进设置菜单并应用。成功时返回 true，由调用方重载房间。
 func _load_default_config() -> bool:
 	if not FileAccess.file_exists(RogueSettings.DEFAULT_CONFIG):
@@ -244,8 +343,10 @@ func _capture_player_state() -> Dictionary:
 	var pigments: Array[float] = []
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		pigments.append(_player.pigment_amount(hue))
+	var special: ShooterWeapon = _player.player_state.special_weapon
 	return {"room": room_index, "health": _player.health, "pigments": pigments,
-		"weapon": _player.weapon, "color": _player.combat_color}
+		"weapon": _player.weapon, "special": int(special.kind) if special != null else -1,
+		"color": _player.combat_color}
 
 
 func _apply_player_state(state: Dictionary) -> void:
@@ -253,12 +354,43 @@ func _apply_player_state(state: Dictionary) -> void:
 	var pigments: Array = state["pigments"]
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		_player._set_pigment(hue, minf(float(pigments[hue - ShooterColor.Hue.RED]), _player.pigment_limit(hue)))
+	var special := int(state.get("special", -1))
+	_player.player_state.special_weapon = ShooterExperimentSettings.WEAPONS[special] if special >= 0 else null
 	var weapon: ShooterWeapon = state["weapon"]
-	if weapon != null:
+	if weapon != null and weapon in _player.weapon_slots():
 		_player.weapon = weapon
 	var color: ShooterColor.Hue = state["color"]
 	if color == ShooterColor.Hue.WHITE or (color in ShooterColor.PIGMENTS and _player.pigment_amount(color) > 0.0):
 		_player.combat_color = color
+
+
+## 按本局进度摆好武器栏：常驻武器按获得顺序，没有特殊武器，手上拿第 1 格。
+func _apply_weapon_progress() -> void:
+	var kinds: Array = (run_weapons if not run_weapons.is_empty() else START_WEAPONS).duplicate()
+	if room_index >= RogueRooms.index_of(RogueRooms.MID_BOSS_ROOM):
+		for kind in REGULAR_WEAPONS:
+			if int(kind) not in kinds:
+				kinds.append(int(kind))
+		run_weapons = kinds.duplicate()
+	_player.player_state.weapons.clear()
+	for kind in kinds:
+		_player.player_state.weapons.append(ShooterExperimentSettings.WEAPONS[int(kind)])
+	_player.player_state.special_weapon = null
+	_player.weapon = _player.player_state.weapons[0]
+
+
+func _on_weapon_taken(taken: ShooterWeapon) -> void:
+	var slot := _player.weapon_slots().find(taken) + 1
+	if taken.special:
+		_show_notice("拿起特殊武器 · %s（按 %d 或 Tab 切换，阵亡时会掉在原地）" % [taken.title, slot])
+	else:
+		var before := run_weapons.size() if not run_weapons.is_empty() else START_WEAPONS.size()
+		run_weapons.clear()
+		for owned in _player.player_state.weapons:
+			run_weapons.append(int(owned.kind))
+		if run_weapons.size() > before:
+			_show_notice("获得武器 · %s（之后一直持有，按 %d 或 Tab 切换）" % [taken.title, slot])
+	_update_weapon_hud()
 
 
 func _build_hud() -> void:
@@ -288,7 +420,9 @@ func _build_hud() -> void:
 	hud.move_child($HUD/EndScreen, -1)
 	_menu = RogueMenu.new()
 	_menu.name = "RogueMenu"
-	_menu.upgrade_pool = upgrade_pool
+	var test_pool: Array[ShooterUpgrade] = upgrade_pool.duplicate()
+	test_pool.append_array(rare_pool)
+	_menu.upgrade_pool = test_pool
 	hud.add_child(_menu)
 	_menu.room_chosen.connect(_choose_room)
 	_menu.encounter_chosen.connect(_choose_encounter)
@@ -350,6 +484,8 @@ func _on_viewport_resize() -> void:
 
 func _process(_delta: float) -> void:
 	_rogue_hud.refresh_player(_player)
+	## 横幅有第二行时（如「房间清空…」下面的「靠近强化按 F 二选一」），黄色提示往下让一行，不压字。
+	_notice.position.y = _banner.position.y + 32.0 + _banner.text.count("\n") * 28.0
 
 
 func _hud_label(parent: Node, at: Vector2, extent: Vector2, font_size: int, tint: Color) -> Label:
@@ -421,6 +557,8 @@ func _physics_process(delta: float) -> void:
 		_player.heal(_player.max_health)
 	_update_shift_hint(delta)
 	_track_lost_weapons()
+	_update_ability_drops()
+	_update_rare_pickups()
 	if _cleared:
 		_update_upgrade_pickups()
 		_reveal_branch()
@@ -537,6 +675,7 @@ func _spawn_boss(encounter: RogueRooms.Encounter) -> void:
 	_boss.attack_received.connect(_show_damage_number.bind(_boss))
 	_boss.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
 	_boss.health_changed.connect(func(_current: float, _maximum: int) -> void: _update_boss_hud())
+	_boss.health_changed.connect(_boss_shed)
 	_boss.phase_changed.connect(_boss_phase_changed)
 	_boss.died.connect(_enemy_died.bind(_boss))
 	_enemies.add_child(_boss)
@@ -571,6 +710,7 @@ func _core_interlude_started() -> void:
 
 func _boss_phase_changed(_phase: int) -> void:
 	_update_boss_hud()
+	_release_buckets(1)
 	if _boss.variant == RogueRooms.Encounter.TRIANGLE:
 		_show_banner("赤焰三角 · 第二阶段 · 双重火焰环与双波火球")
 		return
@@ -652,6 +792,9 @@ func _warn_boss_summons(specs: Array[Dictionary]) -> void:
 
 
 func _spawn_room_enemy(spec: Dictionary) -> void:
+	if spec["type"] == "E02":
+		_spawn_weapon_master(spec)
+		return
 	var ranged: bool = RogueRooms.TYPES[spec["type"]]["ranged"]
 	var stats := RogueSettings.type_stats(spec["type"])
 	var at: Vector2 = spec["pos"]
@@ -691,6 +834,45 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 	enemy.projectile_requested.connect(_spawn_enemy_projectile.bind(enemy))
 	enemy.died.connect(_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
+
+
+## 第 4.5 关的黑色精英「武器大师」：独立的连招状态机，数值在 Boss 页「武器大师」分组；
+## 算 Boss 一类，推不动也打不断。
+func _spawn_weapon_master(spec: Dictionary) -> void:
+	var master := ShooterRogueWeaponMaster.new()
+	master.settings = RogueSettings.boss_stats("master")
+	master.position = spec["pos"]
+	master.target = _player
+	master.arena = _arena
+	master.tuning = _tuning
+	master.experiment_settings = _experiment_settings
+	master.knockback_scale = 0.0
+	master.facing = Vector2.from_angle(deg_to_rad(float(spec.get("f", 180.0))))
+	master.set_meta(&"rogue_type", spec["type"])
+	master.attack_received.connect(_show_damage_number.bind(master))
+	master.master_shot.connect(_spawn_master_shot)
+	master.died.connect(_enemy_died.bind(master))
+	master.health_changed.connect(func(_current: float, _maximum: int) -> void: _update_master_hud(master))
+	master.move_changed.connect(_update_master_hud.bind(master))
+	_enemies.add_child(master)
+	_update_master_hud(master)
+
+
+func _update_master_hud(master: ShooterRogueWeaponMaster) -> void:
+	if not is_instance_valid(master) or master.health <= 0.0:
+		_rogue_hud.set_boss("", 0.0, 0.0, "")
+		return
+	_rogue_hud.set_boss("武器大师", master.health, master.max_health, master.current_label())
+
+
+func _spawn_master_shot(origin: Vector2, direction: Vector2, damage: float, speed: float, reach: float,
+		push: float, stun: float) -> void:
+	var projectile := _spawn_projectile(origin, direction, false, damage, ShooterColor.Hue.BLACK, speed, reach)
+	if projectile == null:
+		return
+	projectile.launch_speed = speed
+	projectile.knockback = push
+	projectile.hit_stun = stun
 
 
 ## 敌人子弹带上该类型的「击退玩家」。
@@ -786,6 +968,7 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 			_summon_pending = false
 			_rogue_arena.set_spawn_marks([], [])
 		_update_boss_hud()
+		_drop_abilities(enemy, true)
 		enemy.queue_free()
 		_boss = null
 		_update_spawn_status.call_deferred()
@@ -794,42 +977,82 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 		enemy.queue_free()
 		return
 	_last_kill_at = enemy.global_position
+	if enemy is ShooterRogueWeaponMaster:
+		_rogue_hud.set_boss("", 0.0, 0.0, "")
 	_show_enemy_death(enemy)
-	_drop_enemy_weapon(enemy)
+	_chain_reaction(enemy)
+	_drop_abilities(enemy, false)
 	_drop_loot(enemy)
 	enemy.queue_free()
 	_update_spawn_status.call_deferred()
 
 
-## 敌人掉武器：按类型的「掉武器%」掉它用的武器。教学房不掉；玩家手上已经是这把、或敌人掉的同样武器还在地上时不掉。
-func _drop_enemy_weapon(enemy: ShooterEnemy) -> void:
-	if _is_tutorial() or not enemy.has_meta(&"rogue_type"):
+## 敌人掉能力（教学房不掉）：普通怪按「普通怪掉普通能力%」掉一个普通能力；精英必掉普通能力，
+## 再按「精英掉稀有能力%」掉一个稀有能力；Boss 普通、稀有各掉一个。走过去自动拾取，清房时自动收下。
+func _drop_abilities(enemy: ShooterEnemy, boss: bool) -> void:
+	if _is_tutorial():
 		return
-	var type_id := str(enemy.get_meta(&"rogue_type"))
-	var kind := str(RogueRooms.TYPES[type_id].get("weapon", ""))
-	if not ROOM_WEAPONS.has(kind):
+	var common := 100.0 if boss else (RogueSettings.value("elite_ability_drop") if enemy.elite else RogueSettings.value("ability_drop"))
+	var rare := 100.0 if boss else (RogueSettings.value("elite_rare_drop") if enemy.elite else 0.0)
+	var at := enemy.global_position
+	if _loot_rng.randf() * 100.0 < common:
+		_spawn_ability(at + Vector2(-22.0, 0.0), _draw_ability(upgrade_pool))
+	if _loot_rng.randf() * 100.0 < rare:
+		_spawn_rare_choice(at)
+
+
+func _draw_ability(pool: Array[ShooterUpgrade]) -> ShooterUpgrade:
+	var candidates: Array[ShooterUpgrade] = []
+	for upgrade in pool:
+		if _player.player_state.upgrades.can_grant(upgrade):
+			candidates.append(upgrade)
+	if candidates.is_empty():
+		return null
+	return candidates[_loot_rng.randi_range(0, candidates.size() - 1)]
+
+
+func _spawn_ability(at: Vector2, upgrade: ShooterUpgrade) -> void:
+	if upgrade == null:
 		return
-	var weapon: ShooterWeapon = ROOM_WEAPONS[kind]
-	if _player.weapon.kind == weapon.kind:
-		return
-	for node in get_tree().get_nodes_in_group(&"shooter_weapon_pickups"):
-		var lying := node as ShooterWeaponPickup
-		if (lying != null and lying.has_meta(&"enemy_drop") and lying.weapon != null
-				and lying.weapon.kind == weapon.kind):
-			return
-	if _loot_rng.randf() * 100.0 >= float(RogueSettings.type_stats(type_id).get("weapon_drop", 0.0)):
-		return
-	var pickup := ShooterWeaponPickup.new()
-	pickup.weapon = weapon
-	pickup.set_meta(&"enemy_drop", true)
-	pickup.add_to_group(&"shooter_weapon_pickups")
-	pickup.position = enemy.global_position.clamp(RogueArena.ROOM.position + Vector2(30.0, 30.0),
-		RogueArena.ROOM.end - Vector2(30.0, 30.0))
+	var pickup := ShooterUpgradePickup.new()
+	pickup.upgrade = upgrade
+	pickup.auto_collect = true
+	pickup.position = at.clamp(RogueArena.ROOM.position + Vector2(30.0, 30.0), RogueArena.ROOM.end - Vector2(30.0, 30.0))
 	_world.add_child.call_deferred(pickup)
+	_ability_drops.append(pickup)
 
 
-## 颜料循环：彩色敌人被打死按「数值参数」页的掉落概率掉它的颜色，用克制色打死再额外加「克制击杀额外掉落」；
-## 黑色敌人被打死掉三种颜色，按玩家各色缺口加权，主要补消耗最多的颜色。精英乘精英掉落倍率，全部再乘房间掉落倍率。
+func _update_ability_drops() -> void:
+	for pickup in _ability_drops.duplicate():
+		if not is_instance_valid(pickup):
+			_ability_drops.erase(pickup)
+		elif pickup.is_inside_tree() and _player.global_position.distance_to(pickup.global_position) <= ShooterUpgradePickup.REACH:
+			_collect_ability(pickup)
+
+
+func _collect_ability(pickup: ShooterUpgradePickup) -> void:
+	_ability_drops.erase(pickup)
+	if _player.player_state.upgrades.grant(pickup.upgrade):
+		var rare := pickup.upgrade.rarity == ShooterUpgrade.RARE
+		var text := ("稀有 · " if rare else "") + pickup.upgrade.title
+		## 同一帧捡到好几个（清场自动收、Boss 一次掉两个）时合成一条提示，不互相覆盖。
+		var frame := Engine.get_process_frames()
+		if frame == _ability_notice_frame:
+			_ability_notice += "　＋　" + text
+		else:
+			_ability_notice = text
+		_ability_notice_frame = frame
+		_show_notice("获得能力 · " + _ability_notice)
+	pickup.queue_free()
+
+
+## 颜料循环（v0.6.19）：
+## ① 克制返还：敌人死后，玩家用克制色打它花掉的颜料（克制色造成的伤害 × 每点伤害耗颜料）按「克制返还 %」
+##    变成同色颜料直接飞回玩家。用对颜色打，颜料就转得起来；打错颜色、同色挨打的消耗不返还。
+## ② 敌人掉自己的颜色：按它的最大生命折算（生命 × 每点伤害耗颜料 × 「敌人掉自己的颜色 %」）落在地上，
+##    给下一种颜色备弹。精英乘精英掉落倍率，色虫这类按类型的 loot 缩小。
+## 黑色敌人被打死掉三种颜色，按玩家各色缺口加权。全部再乘房间掉落倍率。
+## 「每点伤害耗颜料」为 0（按发射扣）时退回旧规则：掉固定量的敌人颜色。
 func _drop_loot(enemy: ShooterEnemy) -> void:
 	var drop := float(_rules["drop"])
 	if drop <= 0.0:
@@ -838,18 +1061,39 @@ func _drop_loot(enemy: ShooterEnemy) -> void:
 	if enemy.has_meta(&"rogue_type"):
 		bonus *= float(RogueRooms.TYPES[str(enemy.get_meta(&"rogue_type"))].get("loot", 1.0))
 	var heal := roundi(_experiment_settings.heal_amount * drop * bonus)
+	var rate := _experiment_settings.pigment_per_damage
+	_refund_counter_pigment(enemy, rate * drop)
 	var hue := enemy.combat_color
 	if hue in ShooterColor.PIGMENTS:
 		var amount := 0.0
 		if _loot_rng.randi_range(1, 100) <= _experiment_settings.pigment_drop_chance:
-			amount += _experiment_settings.pigment_drop_amount
-		if ShooterColor.relation(enemy.last_attack_color, hue) == ShooterColor.Relation.ADVANTAGE:
-			amount += RogueSettings.value("counter_drop")
-		if amount > 0.0:
-			_add_pigment_pickup(enemy.global_position, hue, roundi(amount * drop * bonus),
-				ShooterPickup.Kind.PIGMENT, heal)
+			if rate > 0.0:
+				amount = enemy.max_health * rate * RogueSettings.value("own_drop") / 100.0 * drop * bonus
+			else:
+				amount = _experiment_settings.pigment_drop_amount * drop * bonus
+		if amount >= 0.5 or heal > 0:
+			_add_pigment_pickup(enemy.global_position, hue, roundi(amount), ShooterPickup.Kind.PIGMENT, heal)
 	elif hue == ShooterColor.Hue.BLACK:
 		_drop_black_loot(enemy.global_position, RogueSettings.value("black_drop") * drop * bonus, heal)
+
+
+## 克制返还：小数部分按颜色攒着，凑够 1 点再飞，色虫这种小怪也不会白打。
+func _refund_counter_pigment(enemy: ShooterEnemy, scale: float) -> void:
+	var share := (RogueSettings.value("counter_refund")
+		+ _player.player_state.upgrades.modifier(ShooterUpgrade.REFUND_BONUS)) / 100.0 * scale
+	if share <= 0.0:
+		return
+	var index := 0
+	for hue: ShooterColor.Hue in enemy.counter_dealt:
+		var amount := float(enemy.counter_dealt[hue]) * share + float(_refund_carry.get(hue, 0.0))
+		var whole := floori(amount)
+		_refund_carry[hue] = amount - whole
+		if whole <= 0:
+			continue
+		var at := enemy.global_position + Vector2.from_angle(index * 2.1) * 10.0
+		var pickup := _add_pigment_pickup(at, hue, whole, ShooterPickup.Kind.PIGMENT)
+		pickup.attract(0.08, false)
+		index += 1
 
 
 ## 黑色掉落：总量分给三种颜色，每色保底 15%，其余 55% 按缺口（上限减当前）比例分配。
@@ -881,10 +1125,14 @@ func _alive_count() -> int:
 
 func _room_cleared() -> void:
 	_cleared = true
+	var granted := _collect_offered_weapons()
 	_rogue_arena.exit_open = true
 	_rogue_arena.queue_redraw()
 	_spawn_clear_reward()
 	_attract_leftovers()
+	for pickup in _ability_drops.duplicate():
+		if is_instance_valid(pickup):
+			_collect_ability(pickup)
 	var text := "房间清空！走进右边的绿色出口进入下一个房间"
 	if not in_branch and run_step + 1 >= run_rooms.size():
 		text = "最后一个房间清空！走进出口完成本局"
@@ -894,10 +1142,12 @@ func _room_cleared() -> void:
 		var branch: Dictionary = RogueRooms.ROOMS[RogueRooms.index_of(RogueRooms.BRANCH_ROOM)]
 		text += "，上方黄色岔路通往%s" % branch["name"]
 	if _drop_reward_weapon():
-		text = "黑色精英倒下了，掉出%s！走过去按 E 拿起，再走右边出口" % ROOM_WEAPONS[_room["reward_weapon"]].title
+		text = "武器大师倒下了，掉出%s（按住连射，子弹自动变克制色）！走过去按 E 拿起，再走右边出口" % ROOM_WEAPONS[_room["reward_weapon"]].title
 	_spawn_upgrade_choices()
 	if not _upgrade_pickups.is_empty():
 		text += "\n靠近强化按 F 二选一"
+	if not granted.is_empty():
+		text += "\n没捡的武器已放进武器栏：%s（数字键或 Tab 切换）" % "、".join(granted)
 	_show_banner(text, true)
 	_update_spawn_status()
 
@@ -944,6 +1194,170 @@ func _upgrade_positions() -> Array[Vector2]:
 	return []
 
 
+## ===== 肉鸽能力（v0.6.27）=====
+
+func _apply_magnet() -> void:
+	ShooterPickup.magnet_radius = RogueSettings.value("pickup_magnet") * maxf(0.0,
+		1.0 + _player.player_state.upgrades.modifier(ShooterUpgrade.MAGNET_SCALE))
+
+
+## 精英、Boss 倒下：在原地掉两个稀有能力，按 F 二选一（只剩一个可拿时就掉一个）。没选的离开房间就没了。
+func _spawn_rare_choice(at: Vector2) -> void:
+	var candidates: Array[ShooterUpgrade] = []
+	for upgrade in rare_pool:
+		if _player.player_state.upgrades.can_grant(upgrade) and not _rare_pickups.any(
+				func(pickup: ShooterUpgradePickup) -> bool: return is_instance_valid(pickup) and pickup.upgrade == upgrade):
+			candidates.append(upgrade)
+	if candidates.is_empty():
+		return
+	candidates.shuffle()
+	var count := mini(2, candidates.size())
+	for index in range(count):
+		var pickup := ShooterUpgradePickup.new()
+		pickup.upgrade = candidates[index]
+		## 放在倒下位置下方一点，免得和同一处掉的彩虹枪、颜料叠在一起。
+		var offset := Vector2((index - (count - 1) * 0.5) * 96.0, 64.0)
+		pickup.position = (at + offset).clamp(RogueArena.ROOM.position + Vector2(40.0, 40.0),
+			RogueArena.ROOM.end - Vector2(40.0, 40.0))
+		_world.add_child.call_deferred(pickup)
+		_rare_pickups.append(pickup)
+	var titles := PackedStringArray()
+	for index in range(count):
+		titles.append(candidates[index].title)
+	## 清房时自动收下普通能力的提示会在同一帧出现，稀有掉落的提示晚一点再出，免得被盖掉。
+	var notice := "稀有能力掉落：%s（靠近按 F %s）" % ["  /  ".join(titles), "二选一" if count > 1 else "拿起"]
+	_show_notice(notice)
+	get_tree().create_timer(1.2, false).timeout.connect(_repeat_rare_notice.bind(notice))
+
+
+func _repeat_rare_notice(notice: String) -> void:
+	if _finished or not is_inside_tree():
+		return
+	for pickup in _rare_pickups:
+		if is_instance_valid(pickup):
+			_show_notice(notice)
+			return
+
+
+func _update_rare_pickups() -> void:
+	if _rare_pickups.is_empty():
+		return
+	var reached: ShooterUpgradePickup
+	for pickup in _rare_pickups:
+		if not is_instance_valid(pickup) or not pickup.is_inside_tree():
+			continue
+		pickup.in_reach = (_player.global_position.distance_to(pickup.global_position) <= pickup.REACH
+			and _player.has_clear_shot(pickup.global_position))
+		if pickup.in_reach:
+			reached = pickup
+	if reached == null or not Input.is_action_just_pressed("collect_upgrade"):
+		return
+	if not _player.player_state.upgrades.grant(reached.upgrade):
+		_show_notice("这项能力已经有了")
+		return
+	_show_notice("获得稀有能力 · %s：%s" % [reached.upgrade.title, reached.upgrade.description])
+	for pickup in _rare_pickups:
+		if is_instance_valid(pickup):
+			pickup.queue_free()
+	_rare_pickups.clear()
+
+
+## 「分身」：有这项能力就在玩家身边放一个分身；分身被打死时能力也失去（之后才可能再掉）。
+func _sync_clone() -> void:
+	var wanted := _player.player_state.has_rare(ShooterUpgrade.RARE_CLONE) and _player.health > 0.0
+	if wanted and not is_instance_valid(_clone):
+		_clone = ShooterPlayerClone.new()
+		_clone.player = _player
+		_clone.died.connect(_on_clone_died)
+		_world.add_child(_clone)
+	elif not wanted and is_instance_valid(_clone):
+		_clone.queue_free()
+		_clone = null
+
+
+func _on_clone_died() -> void:
+	if is_instance_valid(_clone):
+		ShooterDeathBurst.spawn(_world, _clone.global_position, _player.global_position, [_clone.combat_color], 0.8)
+		_clone.queue_free()
+	_clone = null
+	_player.player_state.upgrades.remove(ShooterUpgrade.RARE_CLONE)
+	_show_notice("分身被打散了（「分身」能力已失去，之后可能再掉）")
+
+
+## 「连锁反应」：克制色打死的怪炸开，对周围敌人造成同色伤害；被炸死的若也被克制，会接着炸。
+func _chain_reaction(enemy: ShooterEnemy) -> void:
+	if not _player.player_state.has_rare(ShooterUpgrade.RARE_CHAIN):
+		return
+	var hue := enemy.last_attack_color
+	if ShooterColor.relation(hue, enemy.combat_color) != ShooterColor.Relation.ADVANTAGE:
+		return
+	var at := enemy.global_position
+	get_tree().create_timer(CHAIN_DELAY, false).timeout.connect(_chain_explode.bind(at, hue))
+
+
+func _chain_explode(at: Vector2, hue: ShooterColor.Hue) -> void:
+	if _finished or not is_inside_tree():
+		return
+	ShooterRingFx.spawn(_world, at, CHAIN_RADIUS, ShooterColor.PALETTE[hue].lightened(0.25), 0.28)
+	var damage := CHAIN_DAMAGE * maxf(0.0, 1.0 + _player.player_state.upgrades.modifier(ShooterUpgrade.DAMAGE_SCALE))
+	for node in _enemies.get_children():
+		var target := node as ShooterEnemy
+		if target == null or target.health <= 0.0 or target.global_position.distance_to(at) > CHAIN_RADIUS:
+			continue
+		var outward := at.direction_to(target.global_position)
+		target.receive_attack(damage, hue, outward, target.global_position)
+		target.colored_knockback(outward * 60.0, 0.1, hue)
+
+
+## 玩家开枪：在父类基础上加上「击退距离」、「爆裂弹」，有分身时分身同步开一枪（伤害 50%，不耗颜料）。
+func _spawn_weapon_projectile(
+	origin: Vector2, direction: Vector2, damage: float, hue: ShooterColor.Hue, speed: float, reach: float
+) -> ShooterProjectile:
+	var projectile := super._spawn_weapon_projectile(origin, direction, damage, hue, speed, reach)
+	if projectile == null:
+		return null
+	projectile.knockback *= _player.player_state.knockback_dealt_scale()
+	_arm_burst(projectile)
+	if is_instance_valid(_clone) and _clone.health > 0.0:
+		var echo := _spawn_projectile(_clone.global_position, direction, true, damage * ShooterPlayerClone.DAMAGE_SCALE,
+			hue, speed, reach)
+		if echo != null:
+			echo.knockback = projectile.knockback
+			echo.hit_stun = projectile.hit_stun
+			echo.rainbow = projectile.rainbow
+			echo.volley = projectile.volley + 7919
+			_arm_burst(echo)
+	return projectile
+
+
+func _arm_burst(projectile: ShooterProjectile) -> void:
+	if _player.player_state.has_rare(ShooterUpgrade.RARE_BURST):
+		projectile.burst = true
+		projectile.burst_requested.connect(_spawn_burst)
+
+
+## 「爆裂弹」：命中处往前分裂出红、绿、蓝三颗小弹，各 30% 伤害，不再分裂，不耗颜料。
+func _spawn_burst(at: Vector2, direction: Vector2, damage: float) -> void:
+	for index in range(ShooterColor.PIGMENTS.size()):
+		var heading := direction.rotated(deg_to_rad(-35.0 + 35.0 * index))
+		var shard := _spawn_projectile(at + heading * 26.0, heading, true, damage * BURST_SCALE,
+			ShooterColor.PIGMENTS[index], 620.0, 200.0)
+		if shard != null:
+			shard.knockback = 8.0
+
+
+## 「剑气」：剑转到最快后每圈甩出一道月牙，飞 360 px，带剑一半的击退。
+func _spawn_sword_wave(origin: Vector2, direction: Vector2, damage: float, hue: ShooterColor.Hue) -> void:
+	var wave := _spawn_projectile(origin + direction * 30.0, direction, true, damage, hue, 560.0, 360.0)
+	if wave == null:
+		return
+	var sword := _experiment_settings.weapon_stats[ShooterWeapon.Kind.SWORD]
+	wave.wave = true
+	wave.shooter = _player
+	wave.knockback = sword.knockback * 0.5 * _player.player_state.knockback_dealt_scale()
+	wave.hit_stun = sword.hit_stun
+
+
 func _update_upgrade_pickups() -> void:
 	var reached: ShooterUpgradePickup
 	for pickup in _upgrade_pickups:
@@ -967,6 +1381,9 @@ func _update_upgrade_pickups() -> void:
 func _on_upgrades_changed() -> void:
 	var inventory := _player.player_state.upgrades
 	run_upgrades = inventory.snapshot()
+	_player.refresh_upgrade_stats(true)
+	_apply_magnet()
+	_sync_clone()
 	_rogue_hud.refresh_upgrades(inventory)
 	_rogue_hud.refresh_player(_player)
 
@@ -974,7 +1391,7 @@ func _on_upgrades_changed() -> void:
 func _grant_test_upgrade(id: StringName) -> void:
 	if _finished:
 		return
-	for upgrade in upgrade_pool:
+	for upgrade in upgrade_pool + rare_pool:
 		if upgrade != null and upgrade.id == id:
 			if _player.player_state.upgrades.grant(upgrade):
 				_show_notice("已添加测试强化 · " + upgrade.title)
@@ -982,12 +1399,14 @@ func _grant_test_upgrade(id: StringName) -> void:
 
 
 static func _capture_upgrade_progress() -> Dictionary:
-	return {"upgrades": run_upgrades.duplicate(), "claimed": claimed_upgrade_rooms.duplicate()}
+	return {"upgrades": run_upgrades.duplicate(), "claimed": claimed_upgrade_rooms.duplicate(),
+		"weapons": run_weapons.duplicate()}
 
 
 static func _restore_upgrade_progress(progress: Dictionary) -> void:
 	run_upgrades = (progress.get("upgrades", {}) as Dictionary).duplicate()
 	claimed_upgrade_rooms = (progress.get("claimed", {}) as Dictionary).duplicate()
+	run_weapons = (progress.get("weapons", []) as Array).duplicate()
 
 
 ## 清房后掉落房间的奖励武器（彩虹枪），放在最后一个敌人倒下的地方。没有奖励时返回 false。
@@ -1011,12 +1430,29 @@ func _offer_wave_weapon(wave: int) -> void:
 		return
 	var entry: Array = offers[wave]
 	var kind := str(entry[2])
+	var offered: ShooterWeapon = ROOM_WEAPONS[kind]
+	if not offered.special and _player.player_state.owned_weapon(offered.kind) != null:
+		return
 	var pickup := ShooterWeaponPickup.new()
-	pickup.weapon = ROOM_WEAPONS[kind]
+	pickup.weapon = offered
 	pickup.add_to_group(&"shooter_weapon_pickups")
 	pickup.position = RogueArena.tile_to_px(float(entry[0]), float(entry[1]))
 	_world.add_child(pickup)
-	_show_notice("新武器：%s（地上，按 E 换）—— %s" % [pickup.weapon.title, WEAPON_TIPS.get(kind, "")])
+	_offered_pickups.append(pickup)
+	_show_notice("新武器：%s（地上，按 E 拿起，之后一直持有）—— %s" % [pickup.weapon.title, WEAPON_TIPS.get(kind, "")])
+
+
+## 清房时，这个房间送的常规武器还躺在地上的，自动放进武器栏（不换手上的武器），保证 Boss 前全部解锁。
+func _collect_offered_weapons() -> Array[String]:
+	var titles: Array[String] = []
+	for pickup in _offered_pickups:
+		if not is_instance_valid(pickup) or pickup.is_queued_for_deletion() or pickup.weapon == null:
+			continue
+		if not pickup.weapon.special and _player.grant_weapon(pickup.weapon):
+			titles.append(pickup.weapon.title)
+		pickup.queue_free()
+	_offered_pickups.clear()
+	return titles
 
 
 ## 清完房间后走近上方的裂缝，显出暗门。
@@ -1157,13 +1593,15 @@ func _route_text() -> String:
 
 func _track_lost_weapons() -> void:
 	for entry: Array in _lost_pickups.duplicate():
-		var pickup: ShooterWeaponPickup = entry[0]
 		var record: Dictionary = entry[1]
-		if pickup.weapon != null and int(pickup.weapon.kind) == int(record["kind"]):
+		var valid := is_instance_valid(entry[0]) and not (entry[0] as Node).is_queued_for_deletion()
+		var pickup: ShooterWeaponPickup = entry[0] if valid else null
+		if pickup != null and pickup.weapon != null and int(pickup.weapon.kind) == int(record["kind"]):
 			continue
 		var records: Array = lost_weapons.get(_room["id"], [])
 		records.erase(record)
-		pickup.lost = false
+		if pickup != null:
+			pickup.lost = false
 		_lost_pickups.erase(entry)
 
 
@@ -1252,20 +1690,21 @@ func _update_shift_hint(delta: float) -> void:
 	_shift_label.show()
 
 
-## 阵亡：手上不是默认武器时，把它留在倒下的地方；结束画面提示按 R 回到存档点。
+## 阵亡：带着特殊武器时，把它留在倒下的地方（常驻武器随存档点保留）；结束画面提示按 R 回到存档点。
 func _finish() -> void:
 	_shift_label.hide()
 	var dropped := ""
-	if _player.weapon.kind != ShooterPlayer.DEFAULT_WEAPON.kind:
+	var special: ShooterWeapon = _player.player_state.special_weapon
+	if special != null:
 		var id: String = _room["id"]
 		if not lost_weapons.has(id):
 			lost_weapons[id] = []
-		(lost_weapons[id] as Array).append({"kind": int(_player.weapon.kind), "pos": _player.global_position})
-		dropped = _player.weapon.title
+		(lost_weapons[id] as Array).append({"kind": int(special.kind), "pos": _player.global_position})
+		dropped = special.title
 	super._finish()
 	var save: Dictionary = RogueRooms.ROOMS[_checkpoint_room()]
 	($HUD/EndScreen/Message/Title as Label).text = "你倒下了"
-	var line := "按 R 回到存档点 %s %s · %s\n满血、默认武器、按该房间设定的颜料重来，强化回到存档点状态" % [
+	var line := "按 R 回到存档点 %s %s · %s\n满血、按该房间设定的颜料重来，武器栏和强化回到存档点时的状态" % [
 		save["id"], save["group"], save["name"]]
 	if not dropped.is_empty():
 		line += "\n%s留在了倒下的地方，再走到这个房间还能捡回来" % dropped

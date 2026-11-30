@@ -377,7 +377,7 @@ func _show_enemy_death(enemy: ShooterEnemy) -> void:
 
 func _add_pigment_pickup(
 	at: Vector2, hue: ShooterColor.Hue, amount: int, kind: ShooterPickup.Kind, heal_amount := 0
-) -> void:
+) -> ShooterPickup:
 	var pickup := ShooterPickup.new()
 	pickup.position = _pickups.to_local(at)
 	pickup.player = _player
@@ -386,6 +386,7 @@ func _add_pigment_pickup(
 	pickup.heal_amount = heal_amount
 	pickup.pigment_color = hue
 	_pickups.add_child(pickup)
+	return pickup
 
 
 func _collect_coins(amount: int) -> void:
@@ -417,7 +418,7 @@ func _spawn_projectile(
 
 func _spawn_weapon_projectile(
 	origin: Vector2, direction: Vector2, damage: float, hue: ShooterColor.Hue, speed: float, reach: float
-) -> void:
+) -> ShooterProjectile:
 	var projectile := _spawn_projectile(origin, direction, true, damage, hue, speed, reach)
 	if projectile != null and pigment_experiment:
 		var stats := _experiment_settings.weapon_stats[_player.weapon.kind]
@@ -429,13 +430,26 @@ func _spawn_weapon_projectile(
 		projectile.rainbow = _player.weapon.kind == ShooterWeapon.Kind.RAINBOW
 		projectile.hit_slow = stats.hit_slow
 		projectile.slow_time = stats.slow_time
+	return projectile
 
 
 func _update_weapon_hud() -> void:
 	_weapon_text.text = "武器  " + _player.weapon.title
 	var pickup := _player.nearby_weapon
 	_weapon_hint.visible = pickup != null
-	if pickup != null:
+	if pickup != null and _player.weapon_inventory:
+		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
+		if pickup.weapon.special:
+			_weapon_hint.text = "E 拿起特殊武器 %s  ·  单独占一格%s" % [configured.title,
+				"，手上的%s留在地上" % _player.player_state.special_weapon.title if _player.player_state.special_weapon != null else ""]
+			if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
+				_weapon_hint.text += "  ·  子弹自动变成克制目标的颜色"
+		elif _player.player_state.owned_weapon(pickup.weapon.kind) != null:
+			_weapon_hint.text = "%s 已在武器栏  ·  E 切过去" % configured.title
+		else:
+			_weapon_hint.text = "E 拿起 %s  ·  之后一直持有，按 %d 或 Tab 切换" % [configured.title,
+				_player.player_state.weapons.size() + 1]
+	elif pickup != null:
 		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
 		if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
 			_weapon_hint.text = "E 换为 %s  ·  子弹自动变成克制目标的颜色，扣那种颜料；打白色、黑色按白色算" % configured.title

@@ -120,11 +120,12 @@ func _ready() -> void:
 	_god.toggled.connect(god_toggled.emit)
 	content.add_child(_god)
 
-	var upgrades := HBoxContainer.new()
-	upgrades.add_theme_constant_override("separation", 12)
+	var upgrades := HFlowContainer.new()
+	upgrades.add_theme_constant_override("h_separation", 8)
+	upgrades.add_theme_constant_override("v_separation", 4)
 	content.add_child(upgrades)
 	var upgrade_label := Label.new()
-	upgrade_label.text = "直接添加强化（测试）"
+	upgrade_label.text = "直接添加能力（测试，金色为稀有）"
 	upgrades.add_child(upgrade_label)
 	for upgrade in upgrade_pool:
 		if upgrade == null:
@@ -133,6 +134,9 @@ func _ready() -> void:
 		button.name = "Grant_" + String(upgrade.id)
 		button.text = upgrade.title
 		button.icon = upgrade.icon
+		button.add_theme_font_size_override("font_size", 12)
+		if upgrade.rarity == ShooterUpgrade.RARE:
+			button.add_theme_color_override("font_color", Color("#f2c14e"))
 		button.tooltip_text = upgrade.description
 		button.pressed.connect(upgrade_grant_requested.emit.bind(upgrade.id))
 		upgrades.add_child(button)

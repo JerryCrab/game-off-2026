@@ -26,6 +26,11 @@ var rainbow := false
 ## 命中减速（来自武器设置）。
 var hit_slow := 0.0
 var slow_time := 0.0
+## 「爆裂弹」：命中敌人后请求分裂出三色小弹（分裂出来的不再分裂）。
+signal burst_requested(at: Vector2, direction: Vector2, damage: float)
+var burst := false
+## 「剑气」：画成一道月牙。
+var wave := false
 var _time_left: float
 
 
@@ -63,6 +68,8 @@ func _physics_process(delta: float) -> void:
 				fighter.colored_knockback(direction * share, hit_stun, combat_color, volley, knockback_stack)
 			if hit_slow > 0.0 and fighter.has_method("apply_slow"):
 				fighter.call("apply_slow", hit_slow, slow_time)
+			if burst and from_player and not fighter is ShooterPlayer:
+				burst_requested.emit(hit.position, direction, damage)
 		queue_free()
 		return
 	global_position = destination
@@ -70,6 +77,18 @@ func _physics_process(delta: float) -> void:
 	_time_left -= step_time
 	if _time_left <= 0.0 or distance_left <= 0.0:
 		queue_free()
+
+
+## 被剑旋转弹开：变成玩家方的子弹，往 new_direction 飞，能打到敌人，不扣玩家颜料。
+func deflect(new_direction: Vector2) -> void:
+	from_player = true
+	shooter = null
+	splash_duration = 0.0
+	direction = new_direction.normalized()
+	launch_speed = maxf(launch_speed, ENEMY_SPEED) * 1.4
+	distance_left = 600.0
+	_time_left = lifetime
+	queue_redraw()
 
 
 ## 彩虹枪命中时的颜色：目标是彩色且玩家还有克制它的颜料时用克制色，否则用白色。
@@ -85,6 +104,11 @@ static func rainbow_hue(target: ShooterColor.Hue, player: ShooterPlayer) -> Shoo
 
 func _draw() -> void:
 	var color := ShooterColor.PALETTE[combat_color]
+	if wave:
+		var angle := direction.angle()
+		draw_arc(Vector2.ZERO, 22.0, angle - 1.1, angle + 1.1, 18, Color(color.lightened(0.3), 0.95), 5.0, true)
+		draw_arc(Vector2.ZERO, 16.0, angle - 0.9, angle + 0.9, 14, Color(color, 0.5), 3.0, true)
+		return
 	if rainbow:
 		for index in range(3):
 			var tint := ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]]

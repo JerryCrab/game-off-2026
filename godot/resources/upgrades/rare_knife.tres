@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rare_knife"
+title = "大人时代没变"
+description = "小刀一刀砍死 Boss 以外的远程敌人。"
+rarity = 1
+max_stacks = 1

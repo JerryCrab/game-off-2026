@@ -44,8 +44,9 @@ func _ready() -> void:
 		var hue := ShooterColor.PIGMENTS[index]
 		_pigment_labels.append(_panel_label("", 141 + index * 43, 20, 15,
 			ShooterColor.PALETTE[hue], "PlayerPigment%d" % index))
-	_stats = _panel_label("", 284, 138, 15, TEXT, "WeaponStats")
-	_statuses = _panel_label("", 430, 96, 15, GOLD, "CombatStatuses")
+	_stats = _panel_label("", 284, 148, 14, TEXT, "WeaponStats")
+	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_statuses = _panel_label("", 434, 92, 15, GOLD, "CombatStatuses")
 	_panel_label("强化与遗物", 541, 23, 15, DIM)
 	_empty_upgrades = _panel_label("暂无强化", 573, 26, 14, DIM)
 	var scroll := ScrollContainer.new()
@@ -129,7 +130,7 @@ func refresh_player(player: ShooterPlayer) -> void:
 	var interval := "攻击间隔  %s 秒" % _number(player.player_state.attack_interval(weapon))
 	if weapon.windup > 0.0:
 		interval += "\n攻击前摇  %s 秒" % _number(player.player_state.attack_windup(weapon))
-	_stats.text = "武器  %s\n%s\n%s\n%s" % [weapon.title, speed, damage, interval]
+	_stats.text = "%s\n%s\n%s\n%s" % [_weapon_line(player), speed, damage, interval]
 	var statuses := player.timed_combat_statuses()
 	var lines: PackedStringArray = []
 	for status in statuses:
@@ -159,6 +160,14 @@ func refresh_upgrades(inventory: ShooterUpgradeInventory) -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.add_child(icon)
+		if upgrade.icon == null:
+			var mark := Label.new()
+			mark.text = "稀" if upgrade.rarity == ShooterUpgrade.RARE else "能"
+			mark.size = Vector2(30, 22)
+			mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			mark.add_theme_color_override("font_color", GOLD if upgrade.rarity == ShooterUpgrade.RARE else TEXT)
+			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.add_child(mark)
 		var count := Label.new()
 		count.text = "×%d" % stacks[id]
 		count.position = Vector2(0, 20)
@@ -167,6 +176,18 @@ func refresh_upgrades(inventory: ShooterUpgradeInventory) -> void:
 		count.add_theme_font_size_override("font_size", 12)
 		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.add_child(count)
+
+
+## 武器栏：按格子编号列出，当前武器加方括号；没开武器栏时只显示手上的武器。
+static func _weapon_line(player: ShooterPlayer) -> String:
+	var slots := player.weapon_slots()
+	if not player.weapon_inventory or slots.is_empty():
+		return "武器  " + player.configured_weapon().title
+	var parts: PackedStringArray = []
+	for index in range(slots.size()):
+		var title := "%d %s" % [index + 1, slots[index].title]
+		parts.append("[%s]" % title if slots[index] == player.weapon else title)
+	return "武器 · 数字键 / Tab\n" + "  ".join(parts)
 
 
 static func _number(value: float) -> String:

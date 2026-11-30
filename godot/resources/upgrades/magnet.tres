@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"magnet"
+title = "吸收范围 +20%"
+description = "每层掉落物吸附半径 +20%。"
+max_stacks = 0
+magnet_scale = 0.2

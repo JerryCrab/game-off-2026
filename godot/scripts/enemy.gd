@@ -383,9 +383,12 @@ func _draw_skill_marks() -> void:
 func _draw_combat_backlight() -> void:
 	if not pigment_experiment or not is_instance_valid(target):
 		return
+	var color := ShooterColor.PALETTE[combat_color]
 	match ShooterColor.relation(target.combat_color, combat_color):
 		ShooterColor.Relation.ADVANTAGE:
-			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 64.0, Color(1.0, 1.0, 1.0, 0.60))
+			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 72.0,
+				Color(color.lightened(0.50), 0.72))
 		ShooterColor.Relation.DISADVANTAGE:
-			# 深色房间里用更宽的渐变显示阴影。
-			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 92.0, Color.BLACK)
+			# 加宽深色光晕，让暗场中的提示仍保留可见轮廓。
+			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 92.0,
+				Color(color.darkened(0.62), 0.90))

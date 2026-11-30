@@ -190,7 +190,7 @@ func _update_point_lights() -> void:
 			continue
 		var kind := _sources[target]
 		var tint := _glow_color(target)
-		var profile := _point_profile(kind)
+		var profile := Vector2(168.0, 0.56) if target is ShooterRogueBoss else _point_profile(kind)
 		light.position = to_local(target.global_position)
 		light.color = tint
 		light.energy = profile.y
@@ -250,8 +250,8 @@ func _draw() -> void:
 				diameter = 88.0
 				alpha = 0.17
 			Kind.ELITE:
-				diameter = 118.0
-				alpha = 0.17
+				diameter = 134.0 if source is ShooterRogueBoss else 118.0
+				alpha = 0.26 if source is ShooterRogueBoss else 0.17
 			Kind.ENEMY:
 				diameter = 72.0
 				alpha = 0.13

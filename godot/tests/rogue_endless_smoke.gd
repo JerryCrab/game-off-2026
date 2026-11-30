@@ -70,15 +70,16 @@ func _run() -> void:
 		_finish()
 		return
 	var telegraphed: Array = room.get("_pending").duplicate(true)
+	var arena := room.get("_rogue_arena") as RogueArena
+	var marks := arena.spawn_marks.duplicate()
+	var safe_position := _player().global_position
 	_player().global_position = telegraphed[0]["pos"]
-	var relocated := func() -> bool:
-		var pending: Array = room.get("_pending")
-		return not pending.is_empty() and pending != telegraphed
-	if not await _until(relocated):
-		_finish()
-		return
-	_check(_enemies().get_child_count() == 0 and int(room.get("_active_wave")) < 1,
-		"Entering a telegraphed cluster relocates that wave before any monsters spawn")
+	for frame in 20:
+		await physics_frame
+	_check(_enemies().get_child_count() == 0 and int(room.get("_active_wave")) < 1
+		and room.get("_pending") == telegraphed and arena.spawn_marks == marks,
+		"Standing on an advertised spawn delays the wave without moving its marks")
+	_player().global_position = safe_position
 	var first_boss: int
 	for step in 5:
 		room = current_scene
@@ -98,25 +99,37 @@ func _run() -> void:
 			if step == 1:
 				first_boss = boss.variant
 			if boss is ShooterRogueCoreBoss:
+				_player().global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(22, 0)
 				boss.phase = 2
 			boss.take_damage(boss.health)
-			var settled := func() -> bool: return _ready_to_leave(room)
-			if step == 4:
-				settled = func() -> bool: return Round.endless_stage == 2 and _in_scene(Game)
-			if not await _until(settled, true):
+			if not await _until(func() -> bool: return _ready_to_leave(room), true):
 				_finish()
 				return
+		if step == 4:
+			for frame in 20:
+				await physics_frame
+			var remains := is_instance_valid(room) and current_scene == room and _stage() == 1 and _step() == 4
+			_check(remains and (room.get("_rogue_arena") as RogueArena).exit_open,
+				"After the Core's rewards, stay in the cleared room with the exit open")
+			if not remains:
+				_finish()
+				return
+			_player().global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(120, 0)
+			await physics_frame
+			await physics_frame
+			_check(current_scene == room, "Stepping out of an occupied exit does not advance the stage")
+		_player().global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
+		await scene_changed
 		if step < 4:
-			_player().global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
-			await scene_changed
 			_check(_stage() == 1 and _step() == step + 1, "The exit advances one endless node")
 		else:
-			if not is_instance_valid(current_scene):
-				await scene_changed
 			_check(_stage() == 2 and _step() == 0 and _in_scene(Game),
-				"The fifth room advances to the next stage directly")
+				"Walking into the fifth room's exit advances to the next stage")
 	_check(first_boss in Rooms.MID_BOSS_CHOICES and _player().player_state.upgrades.stacks(&"attack") > 0,
 		"Stage transition preserves the build")
+	if not await _clear_combat():
+		_finish()
+		return
 	Round.god_mode = false
 	var dead := _player()
 	dead.player_state.upgrades.remove(ShooterUpgrade.RARE_REVIVE)
@@ -146,6 +159,9 @@ func _run() -> void:
 
 func _clear_combat() -> bool:
 	for wave in range(1, 4):
+		if _step() == 0 and ((_stage() == 1 and wave == 2) or (_stage() == 2 and wave == 3)):
+			if not await _test_moving_during_warning(wave):
+				return false
 		if not await _until(func() -> bool: return current_scene.get("_active_wave") == wave and _enemies().get_child_count() > 0, true):
 			return false
 		if _stage() == 1 and _step() == 0 and wave == 1:
@@ -156,6 +172,50 @@ func _clear_combat() -> bool:
 		for enemy: ShooterEnemy in _enemies().get_children():
 			enemy.take_damage(enemy.health)
 	return await _until(func() -> bool: return _ready_to_leave(current_scene), true)
+
+
+func _test_moving_during_warning(wave: int) -> bool:
+	var room := current_scene
+	var telegraphed := func() -> bool:
+		return room.get("_endless_planned_wave") == wave and not room.get("_pending").is_empty()
+	if not await _until(telegraphed, true):
+		return false
+	var arena := room.get("_rogue_arena") as RogueArena
+	var marks := arena.spawn_marks.duplicate()
+	var nearby := _find_position_near_warning(arena, room.get("_pending"))
+	_check(nearby != Vector2.INF, "Found room to move toward a warned cluster without standing on a mark")
+	if nearby == Vector2.INF:
+		return false
+	var spawned: Array[Vector2] = []
+	var capture := func(node: Node) -> void: spawned.append((node as Node2D).global_position)
+	_enemies().child_entered_tree.connect(capture)
+	var stage := _stage()
+	_player().global_position = nearby
+	var unchanged := true
+	for frame in 150:
+		if room.get("_active_wave") == wave:
+			break
+		unchanged = unchanged and arena.spawn_marks == marks
+		await physics_frame
+	_enemies().child_entered_tree.disconnect(capture)
+	_check(unchanged and spawned == marks, "Stage %d wave %d spawns exactly where its first warning appeared" % [stage, wave])
+	return room.get("_active_wave") == wave
+
+
+func _find_position_near_warning(arena: RogueArena, pending: Array) -> Vector2:
+	var centers: Array[Vector2] = []
+	for spec: Dictionary in pending:
+		var center: Vector2 = spec["cluster_center"]
+		if center in centers:
+			continue
+		centers.append(center)
+		for direction in 12:
+			var candidate := center + Vector2.from_angle(direction * TAU / 12.0) * 128.0
+			if RogueArena.ROOM.grow(-30).has_point(candidate) \
+					and arena.cover_boxes().all(func(box: Rect2) -> bool: return not box.grow(16).has_point(candidate)) \
+					and arena.spawn_marks.all(func(mark: Vector2) -> bool: return mark.distance_to(candidate) > 60.0):
+				return candidate
+	return Vector2.INF
 
 
 func _test_difficulty() -> void:

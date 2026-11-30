@@ -57,7 +57,7 @@ static func build_stage(seed: int, stage: int) -> Array[Dictionary]:
 			room["hud_intro"] = "击败本关的双色 Boss。"
 		else:
 			room["encounter"] = Rooms.Encounter.CORE
-			room["hud_intro"] = "击败虚色之核及剩余增援，进入下一大关。"
+			room["hud_intro"] = "击败虚色之核及剩余增援，领取奖励后从右侧出口进入下一大关。"
 		result.append(room)
 	return result
 
@@ -116,10 +116,11 @@ static func spawn_is_clear(arena: RogueArena, pending: Array, player_position: V
 	if pending.is_empty():
 		return false
 	for spec: Dictionary in pending:
-		var center: Vector2 = spec["cluster_center"]
 		var at: Vector2 = spec["pos"]
-		if center.distance_to(player_position) < PLAYER_CLEARANCE or not _body_is_clear(arena, at) \
-				or arena.route_to(player_position, at).is_empty():
+		var enemy_scale := float(Rooms.TYPES[spec["type"]].get("size", 1.0))
+		var collision_distance := ShooterArena.BODY_RADIUS * (1.0 + enemy_scale)
+		if at.distance_squared_to(player_position) < collision_distance * collision_distance \
+				or not _body_is_clear(arena, at):
 			return false
 	return true
 

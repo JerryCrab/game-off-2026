@@ -139,6 +139,7 @@ var _max_wave := 0
 var _waves: Dictionary = {}
 var _pending: Array = []
 var _cleared := false
+var _endless_exit_needs_reentry := false
 var _gate_shown := -1
 var _buckets_released: Dictionary = {}
 var _rogue_arena: RogueArena
@@ -612,9 +613,6 @@ func _physics_process(delta: float) -> void:
 		if _choice_paused:
 			return
 	if _cleared:
-		if endless_stage > 0 and run_step + 1 == endless_rooms.size():
-			_leave_room(false)
-			return
 		if _room["id"] == RogueRooms.FINAL_BOSS_ROOM:
 			_show_victory()
 			return
@@ -674,8 +672,12 @@ func _begin_wave(wave: int) -> void:
 
 func _spawn_pending_wave() -> void:
 	if _endless_planned_wave > 0:
-		if _pending.is_empty() or not EndlessRooms.spawn_is_clear(_rogue_arena, _pending, _player.global_position):
+		if _pending.is_empty():
 			_begin_wave(_endless_planned_wave)
+			return
+		if not EndlessRooms.spawn_is_clear(_rogue_arena, _pending, _player.global_position):
+			# A marked wave stays in place until the player clears its spawn positions.
+			_wave_timer.start(0.25)
 			return
 		_wave = _endless_planned_wave
 		_endless_planned_wave = 0
@@ -1217,7 +1219,12 @@ func _room_cleared() -> void:
 		if is_instance_valid(pickup):
 			_collect_ability(pickup)
 	var text := "房间清空！走进右边的绿色出口进入下一个房间"
-	if _room["id"] == RogueRooms.FINAL_BOSS_ROOM or (endless_stage > 0 and run_step + 1 == endless_rooms.size()):
+	if endless_stage > 0 and run_step + 1 == endless_rooms.size():
+		_endless_exit_needs_reentry = _player_at_exit()
+		text = "房间清空！走进右边的绿色出口进入下一大关"
+		if _endless_exit_needs_reentry:
+			text = "房间清空！先离开门口，再走进绿色出口"
+	elif _room["id"] == RogueRooms.FINAL_BOSS_ROOM:
 		text = "最后一个房间清空！"
 	if _rogue_arena.branch_hidden:
 		text += "。上方墙上好像有道裂缝"
@@ -1512,14 +1519,21 @@ func _attract_leftovers() -> void:
 		leftovers[index].attract(0.15 + minf(index * 0.05, 0.6))
 
 
+func _player_at_exit() -> bool:
+	var reach := ShooterArena.BODY_RADIUS + 6.0
+	return RogueArena.EXIT_DOOR.grow(reach).has_point(_player.global_position)
+
+
 func _check_doors() -> void:
 	if _leaving or _player.health <= 0.0:
 		return
+	if _player_at_exit():
+		if not _endless_exit_needs_reentry:
+			_leave_room(false)
+		return
+	_endless_exit_needs_reentry = false
 	var reach := ShooterArena.BODY_RADIUS + 6.0
-	var at := _player.global_position
-	if RogueArena.EXIT_DOOR.grow(reach).has_point(at):
-		_leave_room(false)
-	elif _rogue_arena.branch_open() and RogueArena.BRANCH_DOOR.grow(reach).has_point(at):
+	if _rogue_arena.branch_open() and RogueArena.BRANCH_DOOR.grow(reach).has_point(_player.global_position):
 		_leave_room(true)
 
 

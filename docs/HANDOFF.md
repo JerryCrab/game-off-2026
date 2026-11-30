@@ -1,4 +1,4 @@
-# 交接说明（2026-12-01，v0.6.40）
+# 交接说明（2026-12-01，v0.6.41）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -41,7 +41,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `rogue_display_menu.gd` | 标题与暂停菜单共享的窗口尺寸、全屏预览和本机显示偏好 |
 | `front_page.gd` | 逐字战斗色荧光标题、显示设置入口和最终房间自动触发的通关页面 |
 | `rogue_rooms.gd` | 敌人类型数值、主线房间数据和路线 |
-| `endless_rooms.gd` / `endless_difficulty.gd` | 无尽五房间路线、按种子生成三波怪群、战斗数值与招式数量成长上限 |
+| `endless_rooms.gd` / `endless_difficulty.gd` | 无尽五房间路线、按种子生成三波怪群、预警位置锁定与出生占位检查、战斗数值与招式数量成长上限 |
 | `rogue_boss.gd` | 赤焰三角与潮汐圆环的招式，Boss 共用阶段、冷却和攻击清理逻辑 |
 | `rogue_boss_field.gd` / `rogue_boss_bubble.gd` | 地火、水墙、漩涡和可击破的追踪泡泡 |
 | `rogue_vine_boss.gd` / `rogue_vine_field.gd` | 藤蔓方阵的九格碰撞、双色连发、藤蔓阻挡玩家与我方弹幕，激光共享预警绘制 |

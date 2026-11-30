@@ -220,7 +220,7 @@ func open(current: int, hint_enabled: bool, god_enabled: bool, carry_enabled: bo
 		endless_stage: int = 0, endless_seed: int = 0) -> void:
 	_current = current
 	_in_endless = endless_stage > 0
-	_instructions.text = "清空前四小关后走右侧出口，第五小关结算完奖励后自动进入下一大关。" if _in_endless else \
+	_instructions.text = "清空房间并领取奖励后走右侧出口，第五小关的出口通往下一大关。" if _in_endless else \
 		"正常流程：清空房间后走进出口进入下一个房间。下面的房间按钮用来直接跳过去测试，开启继承时带着当前生命、颜料和武器。"
 	_campaign_rooms.visible = not _in_endless
 	_encounter_row.visible = not _in_endless

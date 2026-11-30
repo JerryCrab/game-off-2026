@@ -1,5 +1,7 @@
 extends Control
 
+signal continue_requested
+
 const RogueRound := preload("res://scripts/rogue_round.gd")
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const GAME_SCENE := "res://scenes/rogue_demo.tscn"
@@ -14,6 +16,7 @@ const TITLE_HUES: Array[ShooterColor.Hue] = [
 ]
 
 @export var victory := false
+var allow_endless := false
 
 var _actions: VBoxContainer
 var _buttons: VBoxContainer
@@ -59,8 +62,8 @@ func _ready() -> void:
 
 	if victory:
 		var first := _button("ReturnToTitle", "回到标题界面", _return_to_title)
-		if RogueRound.endless_offer_available:
-			first = _button("ContinuePlaying", "继续游玩", _continue_endless)
+		if allow_endless:
+			first = _button("ContinuePlaying", "继续游玩", continue_requested.emit)
 			_buttons.move_child(first, 0)
 		first.grab_focus()
 		_button("PlayAgain", "再来一把", _play)
@@ -180,16 +183,13 @@ func _button(id: String, caption: String, action: Callable) -> Button:
 
 func _play() -> void:
 	RogueRound.prepare_new_run()
-	get_tree().change_scene_to_file(GAME_SCENE)
-
-
-func _continue_endless() -> void:
-	RogueRound.prepare_endless_run()
+	get_tree().paused = false
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
 func _return_to_title() -> void:
 	RogueRound.prepare_new_run()
+	get_tree().paused = false
 	get_tree().change_scene_to_file(TITLE_SCENE)
 
 

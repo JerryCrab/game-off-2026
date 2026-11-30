@@ -113,19 +113,19 @@
 
 | 行 | 位置 | 当前中文原文 |
 | --- | --- | --- |
-| [40](../../godot/scripts/front_page.gd#L40) | _ready | `感谢游玩` |
-| [6](../../godot/scripts/front_page.gd#L6) | TITLE | `COLORFORT` |
-| [40](../../godot/scripts/front_page.gd#L40) | _ready | `无尽挑战结束` |
-| [47](../../godot/scripts/front_page.gd#L47) | _ready | `到达第 %d 大关 · 第 %d/5 小关` |
-| [61](../../godot/scripts/front_page.gd#L61) | _ready | `回到标题界面` |
-| [63](../../godot/scripts/front_page.gd#L63) | _ready | `继续游玩` |
-| [66](../../godot/scripts/front_page.gd#L66) | _ready | `再来一把` |
-| [70](../../godot/scripts/front_page.gd#L70) | _ready | `进入游戏` |
-| [71](../../godot/scripts/front_page.gd#L71) | _ready | `设置` |
-| [72](../../godot/scripts/front_page.gd#L72) | _ready | `退出游戏` |
-| [67](../../godot/scripts/front_page.gd#L67) | _ready | `制作人名单` |
-| [104](../../godot/scripts/front_page.gd#L104) | _build_credits | `制作人名单` |
-| [109](../../godot/scripts/front_page.gd#L109) | _build_credits | `返回` |
+| [43](../../godot/scripts/front_page.gd#L43) | _ready | `感谢游玩` |
+| [8](../../godot/scripts/front_page.gd#L8) | TITLE | `COLORFORT` |
+| [43](../../godot/scripts/front_page.gd#L43) | _ready | `无尽挑战结束` |
+| [50](../../godot/scripts/front_page.gd#L50) | _ready | `到达第 %d 大关 · 第 %d/5 小关` |
+| [64](../../godot/scripts/front_page.gd#L64) | _ready | `回到标题界面` |
+| [66](../../godot/scripts/front_page.gd#L66) | _ready | `继续游玩` |
+| [69](../../godot/scripts/front_page.gd#L69) | _ready | `再来一把` |
+| [73](../../godot/scripts/front_page.gd#L73) | _ready | `进入游戏` |
+| [74](../../godot/scripts/front_page.gd#L74) | _ready | `设置` |
+| [75](../../godot/scripts/front_page.gd#L75) | _ready | `退出游戏` |
+| [70](../../godot/scripts/front_page.gd#L70) | _ready | `制作人名单` |
+| [107](../../godot/scripts/front_page.gd#L107) | _build_credits | `制作人名单` |
+| [112](../../godot/scripts/front_page.gd#L112) | _build_credits | `返回` |
 
 ## [credits.tres](../../godot/resources/credits.tres)
 

@@ -1,4 +1,4 @@
-# 交接说明（2026-12-01，v0.6.43）
+# 交接说明（2026-12-01，v0.6.44）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -39,7 +39,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `rogue_round.gd` | 肉鸽测试：路线推进、存档点、武器栏进度（`run_weapons`）、特殊武器遗落、波次、清房吸收、能力掉落、强化二选一及进房／存档快照、Esc 菜单 |
 | `rogue_hud.gd` | 路线与房间波次、玩家状态及武器实时读数、Boss 血条和强化图标、层数、悬浮说明。强化区紧跟实际战斗状态高度并使用左栏余下空间 |
 | `rogue_display_menu.gd` | 标题与暂停菜单共享的窗口尺寸、全屏预览和本机显示偏好 |
-| `front_page.gd` | 逐字战斗色荧光标题、显示设置、带房间定格的结算页和从 `godot/resources/credits.tres` 读取的制作人名单 |
+| `front_page.gd` | 逐字战斗色荧光标题、显示设置、叠在暂停房间上的主线结算页和从 `godot/resources/credits.tres` 读取的制作人名单。主线继续按钮由 `rogue_round.gd` 接收并打开无尽出口 |
 | `rogue_rooms.gd` | 敌人类型数值、主线房间数据和路线 |
 | `endless_rooms.gd` / `endless_difficulty.gd` | 无尽五房间路线、按遭遇类型抽取右侧占位说明、按种子生成三波怪群、预警位置锁定与出生占位检查、战斗数值与招式数量成长上限 |
 | `rogue_boss.gd` | 赤焰三角与潮汐圆环的招式，Boss 共用阶段、冷却和攻击清理逻辑 |

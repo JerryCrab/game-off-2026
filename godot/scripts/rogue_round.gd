@@ -51,7 +51,6 @@ static var room_index := 0
 static var endless_stage := 0
 static var endless_seed := 0
 static var endless_rooms: Array[Dictionary] = []
-static var endless_offer_available := false
 static var end_screen_frame: ImageTexture
 static var shift_hint_enabled := true
 static var god_mode := false
@@ -140,7 +139,9 @@ var _max_wave := 0
 var _waves: Dictionary = {}
 var _pending: Array = []
 var _cleared := false
-var _endless_exit_needs_reentry := false
+var _exit_needs_reentry := false
+var _victory_continued := false
+var _victory_overlay: Control
 var _gate_shown := -1
 var _buckets_released: Dictionary = {}
 var _rogue_arena: RogueArena
@@ -616,8 +617,9 @@ func _physics_process(delta: float) -> void:
 		if _choice_paused:
 			return
 	if _cleared:
-		if _room["id"] == RogueRooms.FINAL_BOSS_ROOM:
-			_show_victory()
+		if _is_campaign_final_room() and not _victory_continued:
+			if _pickups.get_child_count() == 0 and _ability_drops.is_empty():
+				_show_victory()
 			return
 		_reveal_branch()
 		_check_doors()
@@ -1215,7 +1217,7 @@ func _alive_count() -> int:
 func _room_cleared() -> void:
 	_cleared = true
 	var granted := _collect_offered_weapons()
-	_rogue_arena.exit_open = true
+	_rogue_arena.exit_open = not _is_campaign_final_room()
 	_rogue_arena.queue_redraw()
 	_spawn_clear_reward()
 	_attract_leftovers()
@@ -1224,9 +1226,9 @@ func _room_cleared() -> void:
 			_collect_ability(pickup)
 	var text := "房间清空！走进右边的绿色出口进入下一个房间"
 	if endless_stage > 0 and run_step + 1 == endless_rooms.size():
-		_endless_exit_needs_reentry = _player_at_exit()
+		_exit_needs_reentry = _player_at_exit()
 		text = "房间清空！走进右边的绿色出口进入下一大关"
-		if _endless_exit_needs_reentry:
+		if _exit_needs_reentry:
 			text = "房间清空！先离开门口，再走进绿色出口"
 	elif _room["id"] == RogueRooms.FINAL_BOSS_ROOM:
 		text = "最后一个房间清空！"
@@ -1523,6 +1525,10 @@ func _attract_leftovers() -> void:
 		leftovers[index].attract(0.15 + minf(index * 0.05, 0.6))
 
 
+func _is_campaign_final_room() -> bool:
+	return endless_stage == 0 and _room["id"] == RogueRooms.FINAL_BOSS_ROOM
+
+
 func _player_at_exit() -> bool:
 	var reach := ShooterArena.BODY_RADIUS + 6.0
 	return RogueArena.EXIT_DOOR.grow(reach).has_point(_player.global_position)
@@ -1532,10 +1538,10 @@ func _check_doors() -> void:
 	if _leaving or _player.health <= 0.0:
 		return
 	if _player_at_exit():
-		if not _endless_exit_needs_reentry:
+		if not _exit_needs_reentry:
 			_leave_room(false)
 		return
-	_endless_exit_needs_reentry = false
+	_exit_needs_reentry = false
 	var reach := ShooterArena.BODY_RADIUS + 6.0
 	if _rogue_arena.branch_open() and RogueArena.BRANCH_DOOR.grow(reach).has_point(_player.global_position):
 		_leave_room(true)
@@ -1553,6 +1559,10 @@ func _leave_room(branch: bool) -> void:
 			claimed_upgrade_rooms.clear()
 		_load_room(RogueRooms.index_of(endless_rooms[run_step]["base_room_id"]), "carry")
 		return
+	if _victory_continued:
+		prepare_endless_run()
+		_load_room(room_index, "carry")
+		return
 	if branch:
 		in_branch = true
 		_load_room(RogueRooms.index_of(RogueRooms.BRANCH_ROOM), "carry")
@@ -1568,28 +1578,48 @@ func _leave_room(branch: bool) -> void:
 
 
 func _show_victory() -> void:
-	_leaving = true
-	carried_state = _capture_player_state()
-	endless_offer_available = true
-	_open_end_screen()
+	await _freeze_end_frame()
+	var scene := load("res://scenes/victory_screen.tscn") as PackedScene
+	_victory_overlay = scene.instantiate() as Control
+	_victory_overlay.set("allow_endless", true)
+	_victory_overlay.connect(&"continue_requested", _resume_after_victory)
+	$HUD.add_child(_victory_overlay)
 
 
-func _open_end_screen() -> void:
+func _resume_after_victory() -> void:
+	_victory_overlay.hide()
+	_victory_overlay.queue_free()
+	_victory_overlay = null
+	_victory_continued = true
+	_leaving = false
+	_exit_needs_reentry = _player_at_exit()
+	_rogue_arena.exit_open = true
+	var hint := "先离开门口，再走进绿色出口开启无尽模式" if _exit_needs_reentry else "走进右边的绿色出口开启无尽模式"
+	_show_banner(hint, true)
+	set_process_input(true)
+	_player.resume_input()
+	get_tree().paused = false
+
+
+func _freeze_end_frame() -> void:
+	set_process_input(false)
+	get_tree().paused = true
 	if DisplayServer.get_name() != "headless":
-		set_process_input(false)
-		get_tree().paused = true
 		await RenderingServer.frame_post_draw
 		var frame := get_viewport().get_texture().get_image()
 		if frame != null and not frame.is_empty():
 			end_screen_frame = ImageTexture.create_from_image(frame)
-		get_tree().paused = false
+
+
+func _open_end_screen() -> void:
+	await _freeze_end_frame()
+	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/victory_screen.tscn")
 
 
 static func prepare_endless_run(seed: Variant = null, stage: int = 1) -> void:
 	endless_stage = maxi(1, stage)
 	endless_seed = randi() if seed == null else int(seed)
-	endless_offer_available = false
 	in_branch = false
 	claimed_upgrade_rooms.clear()
 	_build_endless_stage()
@@ -1608,7 +1638,6 @@ static func prepare_new_run() -> void:
 	endless_stage = 0
 	endless_seed = 0
 	endless_rooms.clear()
-	endless_offer_available = false
 	_new_run()
 	room_index = run_rooms[0]
 	next_load = "fresh"

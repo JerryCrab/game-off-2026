@@ -36,23 +36,53 @@ func _run() -> void:
 	var equipped := hero.weapon
 	hero._set_pigment(ShooterColor.Hue.RED, 32.0)
 	hero.combat_color = ShooterColor.Hue.RED
+	var campaign_room := current_scene
+	var campaign_arena := campaign_room.get("_rogue_arena") as RogueArena
+	var door := RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
+	hero.global_position = door
+	var late_loot := campaign_room.call("_add_pigment_pickup", RogueArena.ROOM.get_center(),
+		ShooterColor.Hue.WHITE, 11, ShooterPickup.Kind.HEALTH) as ShooterPickup
+	late_loot.attract(1.7)
 	var core := current_scene.get("_boss") as ShooterRogueCoreBoss
 	core.phase = 2
 	core.take_damage(core.health)
-	if not await _until(func() -> bool: return _in_scene(Victory), true):
+	if not await _until(func() -> bool: return campaign_room.get("_cleared") and not paused, true):
 		_finish()
 		return
-	_test_victory_credits()
+	_check(is_instance_valid(late_loot) and campaign_room.get_node_or_null("HUD/VictoryScreen") == null
+		and not campaign_arena.exit_open, "Final rewards can be chosen while the room still absorbs loot")
+	if not await _until(func() -> bool: return campaign_room.get_node_or_null("HUD/VictoryScreen") != null, true):
+		_finish()
+		return
+	_check(not is_instance_valid(late_loot) and (campaign_room.get("_pickups") as Node).get_child_count() == 0
+		and hero.health >= 74.0 and paused, "Victory freezes the room only after all loot was absorbed")
+	_test_victory_credits(campaign_room.get_node("HUD/VictoryScreen"))
 	var next := current_scene.find_child("ContinuePlaying", true, false) as Button
 	_check(next != null and next.is_visible_in_tree(), "Campaign victory offers to continue")
 	if next == null:
 		_finish()
 		return
 	next.pressed.emit()
-	await scene_changed
+	for frame in 20:
+		await physics_frame
+	_check(current_scene == campaign_room and not paused and campaign_arena.exit_open and Round.endless_stage == 0,
+		"Continuing opens the exit without advancing while standing in its trigger")
+	Input.action_press("move_left")
+	for frame in 25:
+		await physics_frame
+	Input.action_release("move_left")
+	_check(hero.global_position.x < door.x - 40.0 and not campaign_room.call("_player_at_exit"),
+		"The same player can move out of the door after continuing")
+	var campaign_id := campaign_room.get_instance_id()
+	Input.action_press("move_right")
+	var entered_endless := await _until(func() -> bool: return _in_scene(Game) and current_scene.get_instance_id() != campaign_id)
+	Input.action_release("move_right")
+	if not entered_endless:
+		_finish()
+		return
 	var hud := _hud()
 	_check(_stage() == 1 and _step() == 0 and (hud.get("_route") as Array).size() == 5,
-		"Continuing enters the first room of the five-node endless route")
+		"Walking into the exit enters the first room of the five-node endless route")
 	hero = _player()
 	_check(hero.health >= 63.0 and hero.player_state.upgrades.stacks(&"attack") > 0,
 		"Continuing retains health and upgrades")
@@ -185,12 +215,12 @@ func _run() -> void:
 	_finish()
 
 
-func _test_victory_credits() -> void:
-	var shade := current_scene.get_node("VictoryShade") as ColorRect
-	_check(shade.color.a > 0.0 and shade.color.a < 1.0 and not paused,
+func _test_victory_credits(overlay: Node) -> void:
+	var shade := overlay.get_node("VictoryShade") as ColorRect
+	_check(shade.color.a > 0.0 and shade.color.a < 1.0 and paused,
 		"The result has a translucent shade and its controls are active")
 	if DisplayServer.get_name() != "headless":
-		var snapshot := current_scene.get_node_or_null("FrozenRoom") as TextureRect
+		var snapshot := overlay.get_node_or_null("FrozenRoom") as TextureRect
 		_check(snapshot != null and snapshot.texture is ImageTexture and snapshot.texture.get_width() > 0,
 			"The native result holds a still image of the previous viewport")
 		if snapshot != null and snapshot.texture != null:
@@ -200,8 +230,8 @@ func _test_victory_credits() -> void:
 				for y in range(1, 10):
 					colors[image.get_pixel(image.get_width() * x / 10, image.get_height() * y / 10)] = true
 			_check(colors.size() > 4, "The captured frame contains rendered room content")
-	var credits := current_scene.find_child("Credits", true, false) as Button
-	var page := current_scene.find_child("CreditsPage", true, false) as VBoxContainer
+	var credits := overlay.find_child("Credits", true, false) as Button
+	var page := overlay.find_child("CreditsPage", true, false) as VBoxContainer
 	credits.pressed.emit()
 	var names: Array[String] = []
 	for child in page.get_children():

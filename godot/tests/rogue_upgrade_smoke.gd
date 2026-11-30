@@ -7,6 +7,7 @@ const AUTOMATIC := preload("res://resources/weapons/automatic.tres")
 const SHOTGUN := preload("res://resources/weapons/shotgun.tres")
 const SWORD := preload("res://resources/weapons/sword.tres")
 const ROOMS := preload("res://scripts/rogue_rooms.gd")
+const CFG := preload("res://scripts/rogue_settings.gd")
 
 var _round: Node2D
 var _player: ShooterPlayer
@@ -28,6 +29,10 @@ func _run() -> void:
 	await scene_changed
 	_bind()
 	_check_default_pool()
+	await _check_default_knife_attack()
+	# Keep normal and elite random drops separate from the room-choice scenarios.
+	CFG.current()["globals"]["ability_drop"] = 0.0
+	CFG.current()["globals"]["elite_ability_drop"] = 0.0
 	await _clear_room([ATTACK, SPEED])
 	var picks := _pickups()
 	_check(picks.size() == 2, "Normal wave completion drops exactly two upgrades")
@@ -72,8 +77,11 @@ func _run() -> void:
 	_bind()
 	_round.call("_grant_test_upgrade", SPEED.id)
 	await _clear_room([ATTACK, SPEED])
+	var first_attack := _stacks(ATTACK)
+	var first_rate := _stacks(SPEED)
+	_check(first_attack + first_rate == 3, "The Boss grants one common ability in addition to the room choice")
 	await _take(ATTACK.id)
-	_check(_stacks(ATTACK) == 2 and _stacks(SPEED) == 1, "Room rewards stack after previous grants")
+	_check(_stacks(ATTACK) == first_attack + 1 and _stacks(SPEED) == first_rate, "Room rewards stack after previous grants")
 	_player.take_damage(_player.health)
 	_round.call("_respawn_at_checkpoint")
 	await scene_changed
@@ -82,8 +90,10 @@ func _run() -> void:
 		"Death restores the checkpoint inventory")
 	await _clear_room([ATTACK, SPEED])
 	_check(_pickups().size() == 2, "Checkpoint rollback restores reward eligibility")
+	var carried_attack := _stacks(ATTACK)
+	var carried_rate := _stacks(SPEED) + 1
 	await _take(SPEED.id)
-	_check(_stacks(SPEED) == 1 and _stacks(ATTACK) == 1, "Both reward types can be picked and coexist")
+	_check(_stacks(SPEED) == carried_rate and _stacks(ATTACK) == carried_attack, "Both reward types can be picked and coexist")
 	_round.call("_choose_room", ROOMS.index_of("4"))
 	await scene_changed
 	_bind()
@@ -91,12 +101,12 @@ func _run() -> void:
 	_player.global_position = RogueArena.BRANCH_DOOR.get_center()
 	await scene_changed
 	_bind()
-	_check(_round.get("room_index") == ROOMS.index_of("S") and _stacks(SPEED) == 1 and _stacks(ATTACK) == 1,
+	_check(_round.get("room_index") == ROOMS.index_of("S") and _stacks(SPEED) == carried_rate and _stacks(ATTACK) == carried_attack,
 		"Entering the hidden branch carries the upgrades")
 	await _clear_room([SPEED, MOVE])
 	_check(_pickups().size() == 2, "Clearing the optional vault also offers a reward")
 	await _take(MOVE.id)
-	_check(_stacks(MOVE) == 1 and _stacks(SPEED) == 1, "Picking move speed only adds the selected upgrade")
+	_check(_stacks(MOVE) == 1 and _stacks(SPEED) == carried_rate, "Picking move speed only adds the selected upgrade")
 	_check(_round.get_node("HUD/RogueHUD/UpgradeInventory").find_child("move_speed", true, false) != null,
 		"Move speed reward shows its HUD icon")
 	_player.global_position = RogueArena.EXIT_DOOR.get_center()
@@ -131,6 +141,44 @@ func _run() -> void:
 	_check(_pickups().size() == 2, "New run resets claimed-room markers")
 	print("Rogue upgrade smoke checks: %d total, %d failed" % [_checks, _failed])
 	quit(1 if _failed else 0)
+
+
+func _check_default_knife_attack() -> void:
+	var enemies := _round.get("_enemies") as Node2D
+	for frame in 90:
+		if enemies.get_child_count() > 0:
+			break
+		await physics_frame
+	if enemies.get_child_count() == 0:
+		_check(false, "The tutorial spawns a target for the default knife")
+		return
+	var target := enemies.get_child(0) as ShooterEnemy
+	var previous_player_position := _player.global_position
+	var previous_health := target.health
+	_player.global_position = target.global_position - Vector2(48, 0)
+	var pointer := target.global_position + Vector2(ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = pointer
+	click.global_position = pointer
+	click.pressed = true
+	_round.call("_input", click)
+	Input.action_press("shoot")
+	await physics_frame
+	await physics_frame
+	click.pressed = false
+	_round.call("_input", click)
+	Input.action_release("shoot")
+	var knife := _player.configured_weapon()
+	var projectiles := _round.get("_projectiles") as Node2D
+	var sweep_direction: Vector2 = _player.get("_swing_direction")
+	_check(knife.projectile_count == 0 and projectiles.get_child_count() == 0 and target.health < previous_health,
+		"Clicking with the configured default knife damages a target without spawning a projectile")
+	_check(float(_player.get("_swing_left")) > 0.0 and is_equal_approx(float(_player.get("_swing_reach")), knife.reach)
+		and is_equal_approx(float(_player.get("_swing_half_angle")), deg_to_rad(knife.sweep_degrees) * 0.5)
+		and sweep_direction.dot(Vector2.RIGHT) > 0.99, "The visible knife arc uses the clicked direction and attack geometry")
+	_player.global_position = previous_player_position
+	target.health = previous_health
 
 
 func _check_inventory() -> void:

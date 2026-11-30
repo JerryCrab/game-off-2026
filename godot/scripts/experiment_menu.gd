@@ -278,17 +278,18 @@ func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
 		"hit_slow": ["命中减速比例（0.5 为移速减半，0 为不减速）", 0, 0.9, 0.05],
 		"slow_time": ["减速持续（秒）", 0, 10, 0.1],
 	}
-	if weapon.projectile_count == 0:
+	var melee := weapon.kind in [ShooterWeapon.Kind.KNIFE, ShooterWeapon.Kind.SWORD]
+	if melee:
 		options["sweep_degrees"] = ["扫击角（度）", 1, 360, 1]
 	if weapon.kind == ShooterWeapon.Kind.SWORD:
 		options["spin_max_time"] = ["按住旋转：最长转几秒（0 为不能转）", 0, 60, 0.1]
-		options["spin_ramp_time"] = ["旋转加速到最快的时间（秒）", 0.01, 30, 0.1]
+		options["spin_ramp_time"] = ["旋转加速到最快的时间（秒）", 0.01, 30, 0.01]
 		options["spin_start_turns"] = ["刚开始的转速（圈 / 秒）", 0, 20, 0.05]
 		options["spin_max_turns"] = ["最快转速（圈 / 秒）", 0.05, 20, 0.05]
 		options["spin_damage_scale"] = ["旋转每次扫中的伤害倍率（乘基础伤害）", 0, 10, 0.05]
 		options["spin_pigment_rate"] = ["彩色旋转每秒额外消耗颜料", 0, 100, 0.1]
 		options["spin_dizzy_time"] = ["转完眩晕（秒，提前松开按转过的时长折算）", 0, 10, 0.1]
-	else:
+	if not melee:
 		options["projectile_count"] = ["子弹数", 1, 30, 1]
 		options["projectile_speed"] = ["子弹速度（px/s）", 1, 5000, 1]
 		options["spread_degrees"] = ["散布角（度）", 0, 180, 1]

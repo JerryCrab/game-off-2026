@@ -40,6 +40,10 @@ func _bind() -> void:
 	_round = current_scene as Node2D
 	_world = _round.get_node("BattleViewport/World")
 	_player = _world.get_node("Player")
+	# Isolate Boss mechanics from randomized ability bonuses and pigment-drop healing.
+	var no_upgrades: Array[ShooterUpgrade] = []
+	_round.set("upgrade_pool", no_upgrades)
+	CFG.current()["globals"]["boss_shed_step"] = 0.0
 	_boss = _round.get("_boss")
 
 
@@ -59,9 +63,10 @@ func _test_route() -> void:
 	_bind()
 	var rolled := _boss.variant
 	var arena := _world.get_node("Arena") as RogueArena
+	var entry_health := maxf(73.0, ceilf(_player.max_health * CFG.value("boss_entry_heal") / 100.0))
 	_check(rolled in ROOMS.MID_BOSS_CHOICES and _round.get("room_index") == ROOMS.index_of("3")
-		and arena.cover_boxes().is_empty() and not arena.exit_open and _player.health == 73.0,
-		"Main route enters its rolled stage-three Boss with carried health and a locked exit")
+		and arena.cover_boxes().is_empty() and not arena.exit_open and _player.health == entry_health,
+		"Main route enters its rolled stage-three Boss with the configured entry healing and a locked exit")
 	_round.call("_respawn_at_checkpoint")
 	await scene_changed
 	_bind()
@@ -469,7 +474,8 @@ func _test_vine() -> void:
 	boss._choose_move()
 	_check(boss.state == State.WARNING and boss.active_move == Move.SWEEP, "Vine can select the sweep at close range")
 	await _until_state(State.REST, 55)
-	_check(_player.health == 82.0 and _player.player_state.push_left > 0.0 and _player.player_state.stagger_left == 0.0
+	var sweep_damage := float(boss.settings["sweep_damage"]) * float(damage_table[GREEN][WHITE])
+	_check(is_equal_approx(_player.health, 100.0 - sweep_damage) and _player.player_state.push_left > 0.0 and _player.player_state.stagger_left == 0.0
 		and boss.time_left == 0.0 and boss._move_cooldowns[Move.SWEEP] == 7.0,
 		"Sweep knocks the player back and starts a long cooldown with zero Boss recovery")
 	boss.take_damage(boss.health - boss.max_health * 0.5)
@@ -528,7 +534,10 @@ func _test_vine_lasers(boss: ShooterRogueVineBoss, first_hue: ShooterColor.Hue) 
 	var cell_position := boss.to_global(ShooterRogueVineBoss.CELLS[first_cell])
 	_check(cell_position.distance_to(first.start) < 0.6, "Laser activates from the rotating emitter's current position")
 	await _ticks(3)
-	_check(_player.health == 78.0 and attacks.get_child_count() == 1, "The locked laser deals one hit")
+	var damage_table := _player.experiment_settings.damage_multipliers
+	var laser_damage := float(boss.settings["laser_damage"])
+	var after_first := 100.0 - laser_damage * float(damage_table[first_hue][WHITE])
+	_check(is_equal_approx(_player.health, after_first) and attacks.get_child_count() == 1, "The locked laser deals one hit")
 	_player.global_position = boss.to_global(Vector2(-240, 165))
 	if boss.phase == 2:
 		await _until_state(State.WARNING, 35)
@@ -541,7 +550,8 @@ func _test_vine_lasers(boss: ShooterRogueVineBoss, first_hue: ShooterColor.Hue) 
 		_player.global_position = second.start.lerp(second.end, 0.5)
 		await _until_state(State.LASER_FIRE, 55)
 		await _ticks(3)
-		_check(_player.health == 56.0, "The second laser fires along its own warned path")
+		var after_second := after_first - laser_damage * float(damage_table[second_hue][WHITE])
+		_check(is_equal_approx(_player.health, after_second), "The second laser fires along its own warned path")
 	await _until_state(State.REST, 40)
 	var cooldown := 4.5 if boss.phase == 1 else 4.5 * 0.65
 	_check(attacks.get_child_count() == 0 and is_equal_approx(boss._move_cooldowns[Move.LASER] - boss.time_left, cooldown),
@@ -567,7 +577,8 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 	var collision := _player.move_and_collide(-normal * 90.0)
 	_check(collision != null and collision.get_collider() == vine._barrier, "Active vine blocks the player")
 	await _ticks(6)
-	_check(_player.health == 82.0, "Touching a solid vine deals one tick of color damage")
+	var vine_damage := float(boss.settings["vine_damage"]) * float(_player.experiment_settings.damage_multipliers[GREEN][WHITE])
+	_check(is_equal_approx(_player.health, 100.0 - vine_damage), "Touching a solid vine deals one tick of color damage")
 	var shot := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
 		true, 10.0, WHITE) as ShooterProjectile
 	shot.set_physics_process(false)
@@ -634,6 +645,8 @@ func _test_config() -> void:
 	var field := menu.find_child("Rogue_boss_triangle_dash_damage", true, false) as SpinBox
 	_check(field != null and field.value == float(CFG.boss_stats("triangle")["dash_damage"]), "Boss controls load default values")
 	field.value = 38.0
+	var ramp := menu.find_child("Weapon1_spin_ramp_time", true, false) as SpinBox
+	ramp.value = ramp.min_value
 	var settings: Dictionary = menu.call("read_rogue")
 	_check(settings["bosses"]["triangle"]["dash_damage"] == 38.0, "Boss controls populate live settings")
 	var repo := ProjectSettings.globalize_path("res://../")
@@ -642,14 +655,17 @@ func _test_config() -> void:
 	var export_path := temp_dir.path_join("boss-smoke-%d.json" % OS.get_process_id())
 	var saved: String = menu.call("_save_rogue", export_path)
 	field.value = 27.0
+	ramp.value = 3.0
 	var loaded: String = menu.call("_load_rogue_file", export_path)
-	_check(saved.begins_with("已导出") and loaded.begins_with("肉鸽测试配置已导入") and field.value == 38.0,
-		"Boss tuning round-trips through exported JSON")
+	_check(saved.begins_with("已导出") and loaded.begins_with("肉鸽测试配置已导入") and field.value == 38.0
+		and is_equal_approx(ramp.value, 0.01), "Boss tuning and the minimum sword spin ramp round-trip through exported JSON")
 	var default_path := repo.path_join("rogue-config.json")
 	loaded = menu.call("_load_rogue_file", default_path)
-	_check(loaded.begins_with("肉鸽测试配置已导入") and not loaded.contains("缺") and field.value == 24.0,
+	var defaults: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(default_path))
+	var default_dash_damage: float = defaults["rogue"]["Rogue_boss_triangle_dash_damage"]
+	_check(loaded.begins_with("肉鸽测试配置已导入") and not loaded.contains("缺") and field.value == default_dash_damage,
 		"Checked-in team config provides every default")
-	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(default_path))
+	var old := defaults.duplicate(true)
 	var old_rogue: Dictionary = old["rogue"]
 	for key: String in old_rogue.keys():
 		if key.begins_with("Rogue_boss_") or key.begins_with("Rogue_room_3_"):

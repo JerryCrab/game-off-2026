@@ -51,19 +51,21 @@ func _inspect_hud() -> void:
 		and _round.call("battle_pointer_position", field.end) == RogueArena.ROOM.end, "Both board corners map into world coordinates")
 	var stats := _hud.get_node("WeaponStats") as Label
 	_check(stats.text.contains("小刀"), "Initial weapon appears in HUD")
-	_player.weapon = SWORD
+	# 教学房默认只持有小刀和手枪，模拟之后取得其他常驻武器。
+	_player.player_state.weapons.append_array([SWORD, SHOTGUN, AUTOMATIC])
+	_player.equip_slot(_player.weapon_slots().find(SWORD))
 	await process_frame
 	await process_frame
 	var sword := _player.configured_weapon()
 	_check(stats.text.contains("剑") and stats.text.contains("攻击前摇  %s" % ShooterRogueHUD._number(sword.windup)),
 		"Sword shows configured windup")
-	_player.weapon = SHOTGUN
+	_player.equip_slot(_player.weapon_slots().find(SHOTGUN))
 	await process_frame
 	await process_frame
 	var shotgun := _player.configured_weapon()
 	_check(stats.text.contains("%s / 颗 · %d 颗" % [ShooterRogueHUD._number(shotgun.damage), shotgun.projectile_count]),
 		"Shotgun shows damage per pellet and count")
-	_player.weapon = AUTOMATIC
+	_player.equip_slot(_player.weapon_slots().find(AUTOMATIC))
 	_player.player_state.weakness_left = 1.8
 	_player.player_state.splash_left = 1.25
 	await process_frame
@@ -141,7 +143,7 @@ func _inspect_color_wheel() -> void:
 
 
 func _inspect_route() -> void:
-	_check(_hud.room_label.text.contains("1/5 波") and not _hud._route_branch,
+	_check(_hud.room_label.text.contains("1/6 波") and not _hud._route_branch,
 		"Initially spawned tutorial wave 0 appears as the first real wave")
 	_round.call("_choose_room", ROOMS.index_of("4"))
 	await scene_changed

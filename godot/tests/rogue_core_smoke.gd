@@ -273,7 +273,7 @@ func _test_fire_and_summons() -> void:
 	_player.global_position = CENTER + Vector2(46.0, 0.0)
 	_core._contact_left = 0.0
 	await _ticks(3)
-	var expected_damage := 12.0 * float(_player.experiment_settings.damage_multipliers[Hue.BLACK][Hue.WHITE])
+	var expected_damage := float(_core.settings["contact_damage"]) * float(_player.experiment_settings.damage_multipliers[Hue.BLACK][Hue.WHITE])
 	_check(is_equal_approx(_player.health, 100.0 - expected_damage) and _player.splash_time_left() > 0.0
 		and _player.combat_color in ShooterColor.PIGMENTS, "Black phase-two contact splashes a random primary pigment")
 	_player.global_position = CENTER + Vector2(250.0, 120.0)

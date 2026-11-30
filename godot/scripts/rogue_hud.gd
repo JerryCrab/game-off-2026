@@ -1,6 +1,8 @@
 class_name ShooterRogueHUD
 extends Control
 
+const WeaponThumbnail := preload("res://scripts/weapon_thumbnail.gd")
+
 const PANEL := Color("#142128")
 const BORDER := Color("#405b64")
 const GOLD := Color("#f2c14e")
@@ -13,7 +15,10 @@ const PANEL_BOUNDS := Rect2(20, BOARD_POSITION.y, BOARD_POSITION.x - 40, RogueAr
 const PANEL_PADDING := 14.0
 const PANEL_CONTENT_WIDTH := PANEL_BOUNDS.size.x - 2.0 * PANEL_PADDING
 const ROUTE_BOUNDS := Rect2(BOARD_POSITION.x, 4, RogueArena.ROOM.size.x, 51)
-const ROOM_TITLE_BOUNDS := Rect2(BOARD_POSITION.x, 55, RogueArena.ROOM.size.x, 23)
+const SIDE_BOUNDS := Rect2(BOARD_POSITION.x + RogueArena.ROOM.size.x + 44, BOARD_POSITION.y,
+	BOARD_POSITION.x - 64, RogueArena.ROOM.size.y)
+const FOOTER_BOUNDS := Rect2(BOARD_POSITION + Vector2(0, RogueArena.ROOM.size.y + 4),
+	Vector2(RogueArena.ROOM.size.x, DESIGN_SIZE.y - BOARD_POSITION.y - RogueArena.ROOM.size.y - 4))
 const BOSS_BOUNDS := Rect2(BOARD_POSITION.x, 80, RogueArena.ROOM.size.x, 22)
 
 var room_label: Label
@@ -24,6 +29,11 @@ var _statuses: Label
 var _upgrade_icons: GridContainer
 var _empty_upgrades: Label
 var _boss_label: Label
+var _room_details: Label
+var _room_phase: Label
+var _weapon_slots: GridContainer
+var _shown_weapons: Array[ShooterWeapon] = []
+var _equipped_weapon: ShooterWeapon
 var _boss_progress := -1.0
 var _health_ratio := 0.0
 var _ratios: Array[float] = [0.0, 0.0, 0.0]
@@ -44,9 +54,16 @@ func _ready() -> void:
 		var hue := ShooterColor.PIGMENTS[index]
 		_pigment_labels.append(_panel_label("", 141 + index * 43, 20, 15,
 			ShooterColor.PALETTE[hue], "PlayerPigment%d" % index))
-	_stats = _panel_label("", 284, 148, 14, TEXT, "WeaponStats")
+	_panel_label("武器", 278, 19, 15, TEXT)
+	_weapon_slots = GridContainer.new()
+	_weapon_slots.name = "WeaponThumbnails"
+	_weapon_slots.columns = 6
+	_weapon_slots.add_theme_constant_override("h_separation", 1)
+	_weapon_slots.position = PANEL_BOUNDS.position + Vector2(PANEL_PADDING, 303)
+	add_child(_weapon_slots)
+	_stats = _panel_label("", 348, 107, 14, TEXT, "WeaponStats")
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_statuses = _panel_label("", 434, 92, 15, GOLD, "CombatStatuses")
+	_statuses = _panel_label("", 461, 74, 15, GOLD, "CombatStatuses")
 	_panel_label("强化与遗物", 541, 23, 15, DIM)
 	_empty_upgrades = _panel_label("暂无强化", 573, 26, 14, DIM)
 	var scroll := ScrollContainer.new()
@@ -58,8 +75,16 @@ func _ready() -> void:
 	_upgrade_icons = GridContainer.new()
 	_upgrade_icons.columns = 4
 	scroll.add_child(_upgrade_icons)
-	room_label = _label("", ROOM_TITLE_BOUNDS.position, ROOM_TITLE_BOUNDS.size, 19, TEXT, "RoomStatus")
-	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var room_info := VBoxContainer.new()
+	room_info.position = SIDE_BOUNDS.position + Vector2(12, 15)
+	room_info.size = SIDE_BOUNDS.size - Vector2(24, 27)
+	room_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room_info.add_theme_constant_override("separation", 12)
+	add_child(room_info)
+	room_label = _side_label(room_info, 19, TEXT, "RoomStatus")
+	_room_phase = _side_label(room_info, 15, GOLD, "RoomPhase")
+	_room_phase.hide()
+	_room_details = _side_label(room_info, 15, TEXT, "RoomDetails")
 	_boss_label = _label("", BOSS_BOUNDS.position + Vector2(9, 1),
 		Vector2(BOSS_BOUNDS.size.x - 18, 20), 14, TEXT, "BossStatus")
 	_boss_label.hide()
@@ -84,6 +109,13 @@ func _label(value: String, at: Vector2, extent: Vector2, font_size: int, tint: C
 	return label
 
 
+func _side_label(column: VBoxContainer, font_size: int, tint: Color, id: String) -> Label:
+	var label := _label("", Vector2.ZERO, Vector2.ZERO, font_size, tint, id)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.reparent(column, false)
+	return label
+
+
 func set_route(rooms: Array[Dictionary], step: int, branch: bool, branch_completed: bool) -> void:
 	_route = rooms
 	_route_step = step
@@ -92,10 +124,16 @@ func set_route(rooms: Array[Dictionary], step: int, branch: bool, branch_complet
 	queue_redraw()
 
 
+func set_room_description(text: String) -> void:
+	_room_details.text = text
+
+
 func set_boss(name_text: String, health: float, maximum: float, phase: String) -> void:
 	_boss_progress = clampf(health / maximum, 0.0, 1.0) if maximum > 0.0 else -1.0
 	_boss_label.visible = _boss_progress >= 0.0
-	_boss_label.text = "%s   %s / %s   %s" % [name_text, _number(health), _number(maximum), phase]
+	_boss_label.text = "%s   %s / %s" % [name_text, _number(health), _number(maximum)]
+	_room_phase.text = "%s · %s" % [name_text, phase] if _boss_progress >= 0.0 else ""
+	_room_phase.visible = _boss_progress >= 0.0
 	queue_redraw()
 
 
@@ -130,7 +168,8 @@ func refresh_player(player: ShooterPlayer) -> void:
 	var interval := "攻击间隔  %s 秒" % _number(player.player_state.attack_interval(weapon))
 	if weapon.windup > 0.0:
 		interval += "\n攻击前摇  %s 秒" % _number(player.player_state.attack_windup(weapon))
-	_stats.text = "%s\n%s\n%s\n%s" % [_weapon_line(player), speed, damage, interval]
+	_refresh_weapon_icons(player)
+	_stats.text = "%s\n%s\n%s" % [speed, damage, interval]
 	var statuses := player.timed_combat_statuses()
 	var lines: PackedStringArray = []
 	for status in statuses:
@@ -178,16 +217,37 @@ func refresh_upgrades(inventory: ShooterUpgradeInventory) -> void:
 		badge.add_child(count)
 
 
-## 武器栏：按格子编号列出，当前武器加方括号；没开武器栏时只显示手上的武器。
-static func _weapon_line(player: ShooterPlayer) -> String:
+func _refresh_weapon_icons(player: ShooterPlayer) -> void:
 	var slots := player.weapon_slots()
-	if not player.weapon_inventory or slots.is_empty():
-		return "武器  " + player.configured_weapon().title
-	var parts: PackedStringArray = []
-	for index in range(slots.size()):
-		var title := "%d %s" % [index + 1, slots[index].title]
-		parts.append("[%s]" % title if slots[index] == player.weapon else title)
-	return "武器 · 数字键 / Tab\n" + "  ".join(parts)
+	if slots.is_empty():
+		slots.append(player.weapon)
+	if slots == _shown_weapons and player.weapon == _equipped_weapon:
+		return
+	_shown_weapons = slots
+	_equipped_weapon = player.weapon
+	for old in _weapon_slots.get_children():
+		_weapon_slots.remove_child(old)
+		old.queue_free()
+	for index in slots.size():
+		var weapon := slots[index]
+		var equipped := weapon == _equipped_weapon
+		var cell := Control.new()
+		cell.name = "WeaponSlot%d" % (index + 1)
+		cell.tooltip_text = weapon.title
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.custom_minimum_size = Vector2(27, 39)
+		_weapon_slots.add_child(cell)
+		cell.draw.connect(_draw_weapon_icon.bind(cell, weapon, equipped, index + 1))
+
+
+func _draw_weapon_icon(cell: Control, weapon: ShooterWeapon, equipped: bool, index: int) -> void:
+	var tint := GOLD if weapon.special else TEXT
+	var box := Rect2(0.0, 0.0, cell.size.x, 27.0)
+	cell.draw_rect(box, Color("#253943") if equipped else Color("#101c23"))
+	cell.draw_rect(box, tint if equipped else BORDER, false, 2.0 if equipped else 1.0)
+	WeaponThumbnail.draw(cell, weapon, box.get_center(), 23.0, tint)
+	cell.draw_string(ThemeDB.fallback_font, Vector2(0, 38), str(index),
+		HORIZONTAL_ALIGNMENT_CENTER, cell.size.x, 11, tint)
 
 
 static func _number(value: float) -> String:
@@ -195,6 +255,8 @@ static func _number(value: float) -> String:
 
 
 func _draw() -> void:
+	draw_rect(SIDE_BOUNDS, PANEL)
+	draw_rect(SIDE_BOUNDS, BORDER, false, 1.0)
 	draw_rect(PANEL_BOUNDS, PANEL)
 	draw_rect(PANEL_BOUNDS, BORDER, false, 1.0)
 	var content_left := PANEL_BOUNDS.position.x + PANEL_PADDING

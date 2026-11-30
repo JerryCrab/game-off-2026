@@ -10,6 +10,7 @@ static var _remembered_size := Vector2i.ZERO
 static var _fullscreen := false
 
 var visual_preview := false
+var embedded := false
 
 var _mode: OptionButton
 var _width: SpinBox
@@ -22,27 +23,35 @@ var _size_dirty := false
 
 func _ready() -> void:
 	hide()
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	color = Color(0.035, 0.056, 0.07, 0.86)
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 540
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#142128")
-	style.border_color = Color("#587780")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 20
-	style.content_margin_top = 16
-	style.content_margin_right = 20
-	style.content_margin_bottom = 16
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
+	var parent: Control = self
+	if embedded:
+		color = Color.TRANSPARENT
+		custom_minimum_size.y = 230
+	else:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		color = Color(0.035, 0.056, 0.07, 0.86)
+		var center := CenterContainer.new()
+		add_child(center)
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size.x = 540
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#142128")
+		style.border_color = Color("#587780")
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(8)
+		style.content_margin_left = 20
+		style.content_margin_top = 16
+		style.content_margin_right = 20
+		style.content_margin_bottom = 16
+		panel.add_theme_stylebox_override("panel", style)
+		center.add_child(panel)
+		parent = panel
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
-	panel.add_child(content)
+	parent.add_child(content)
+	if embedded:
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_label(content, "显示设置").add_theme_font_size_override("font_size", 24)
 	var controls := GridContainer.new()
 	controls.columns = 2
@@ -64,7 +73,8 @@ func _ready() -> void:
 	var apply := _button(actions, "应用并预览", "ApplyDisplay")
 	apply.pressed.connect(_apply_edits)
 	apply.disabled = visual_preview
-	_button(actions, "返回", "BackDisplay").pressed.connect(back_requested.emit)
+	if not embedded:
+		_button(actions, "返回", "BackDisplay").pressed.connect(back_requested.emit)
 	_save_timer = Timer.new()
 	_save_timer.one_shot = true
 	_save_timer.wait_time = 0.45

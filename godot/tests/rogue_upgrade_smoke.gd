@@ -57,7 +57,7 @@ func _run() -> void:
 	_check(_round.get("room_index") == ROOMS.index_of("2") and _stacks(ATTACK) == 1,
 		"Taking the exit advances and preserves upgrades with ordinary carry off")
 	var speed_button := _round.get_node("HUD/RogueMenu").find_child("Grant_attack_rate", true, false) as Button
-	_round.call("_open_menu")
+	_round.call("_open_test_menu")
 	speed_button.pressed.emit()
 	_round.call("_close_menu")
 	_check(_stacks(SPEED) == 1, "Esc debug button grants the same inventory resource")
@@ -115,7 +115,7 @@ func _run() -> void:
 	_check(_round.get("room_index") == ROOMS.index_of("5") and _stacks(MOVE) == 1,
 		"Vault reward carries to the final boss")
 	var move_button := _round.get_node("HUD/RogueMenu").find_child("Grant_move_speed", true, false) as Button
-	_round.call("_open_menu")
+	_round.call("_open_test_menu")
 	move_button.pressed.emit()
 	_round.call("_close_menu")
 	_player.weapon = AUTOMATIC
@@ -249,6 +249,8 @@ func _check_effective_stats() -> void:
 
 func _bind() -> void:
 	_round = current_scene as Node2D
+	var no_rare: Array[ShooterUpgrade] = []
+	_round.set("rare_pool", no_rare)
 	_round.set("god_mode", true)
 	_player = _round.get_node("BattleViewport/World/Player")
 

@@ -43,6 +43,7 @@ func _bind() -> void:
 	# Isolate Boss mechanics from randomized ability bonuses and pigment-drop healing.
 	var no_upgrades: Array[ShooterUpgrade] = []
 	_round.set("upgrade_pool", no_upgrades)
+	_round.set("rare_pool", no_upgrades)
 	CFG.current()["globals"]["boss_shed_step"] = 0.0
 	_boss = _round.get("_boss")
 

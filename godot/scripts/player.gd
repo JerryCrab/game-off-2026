@@ -210,6 +210,17 @@ func equip_slot(index: int) -> bool:
 	return true
 
 
+## 按持有槽位循环切换，沿用装备入口的出招限制。
+func cycle_weapon_slots(direction: int) -> bool:
+	var slots := weapon_slots()
+	if not weapon_inventory or slots.size() <= 1 or wheel_open() or weapon_wheel_open():
+		return false
+	var index := slots.find(weapon)
+	if index < 0:
+		return equip_slot(0 if direction > 0 else slots.size() - 1)
+	return equip_slot(posmod(index + direction, slots.size()))
+
+
 ## 运行时注册武器切换按键（Tab、数字键 1–9），用输入动作判断，按下和松开落在同一帧时也不会漏掉一次单击。
 static func _ensure_weapon_actions() -> void:
 	if InputMap.has_action(&"weapon_cycle"):

@@ -3,6 +3,8 @@ extends CanvasLayer
 ## 长按 Tab 呼出的全屏武器轮盘：武器栏里每把武器一格，鼠标指向选择，松开 Tab 确认。
 ## 和换色轮盘一样，呼出期间由玩家设置 Engine.time_scale 进入子弹时间；轮盘自身按真实时间绘制。
 
+const WeaponThumbnail := preload("res://scripts/weapon_thumbnail.gd")
+
 const INNER_RADIUS := 104.0
 const OUTER_RADIUS := 250.0
 const POP_OUT := 18.0
@@ -83,9 +85,12 @@ func _draw_wheel() -> void:
 		_canvas.draw_polyline(points, edge, 4.0 if active else (3.0 if current else 1.5), true)
 		var label_at := center + shift + Vector2.from_angle((start + end) * 0.5) * (INNER_RADIUS + outer) * 0.5
 		var text_color := Color("#101219") if active else Color(1, 1, 1, 0.95)
-		_canvas.draw_string(font, label_at + Vector2(-60.0, -2.0), weapon.title, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 24, text_color)
+		var icon_at := label_at + Vector2(0, -9)
+		if current:
+			_canvas.draw_arc(icon_at, 34, 0.0, TAU, 32, text_color, 2.5, true)
+		WeaponThumbnail.draw(_canvas, weapon, icon_at, 55.0, text_color)
 		var detail := "%d%s" % [index + 1, " · 特殊" if weapon.special else ""]
-		_canvas.draw_string(font, label_at + Vector2(-60.0, 22.0), detail, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 16, text_color)
+		_canvas.draw_string(font, label_at + Vector2(-60.0, 45.0), detail, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 16, text_color)
 	_canvas.draw_circle(center, INNER_RADIUS - 8.0, Color(0.04, 0.06, 0.08, 0.9), true, -1.0, true)
 	var title_text := "保持当前武器"
 	if selected >= 0:

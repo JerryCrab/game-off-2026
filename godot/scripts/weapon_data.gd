@@ -6,6 +6,7 @@ extends Resource
 enum Kind { KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW }
 
 @export var title: String
+@export var thumbnail: Texture2D
 ## 特殊武器（彩虹枪）：不进常驻武器栏，单独占最后一格；拿到另一把特殊武器时旧的留在地上，阵亡时掉在原地。
 @export var special := false
 @export var kind: Kind

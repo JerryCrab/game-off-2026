@@ -8,7 +8,6 @@ signal hint_toggled(enabled: bool)
 signal god_toggled(enabled: bool)
 signal skip_requested
 signal settings_requested
-signal display_requested
 signal carry_toggled(enabled: bool)
 signal new_run_requested
 signal upgrade_grant_requested(id: StringName)
@@ -52,7 +51,7 @@ func _ready() -> void:
 	content.add_theme_constant_override("separation", 12)
 	panel.add_child(content)
 	var title := Label.new()
-	title.text = "肉鸽房间测试"
+	title.text = "测试配置"
 	title.add_theme_font_size_override("font_size", 26)
 	content.add_child(title)
 	var note := Label.new()
@@ -145,23 +144,6 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 10)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	content.add_child(row)
-	var help := AcceptDialog.new()
-	help.title = "操作说明"
-	help.dialog_text = "WASD 移动\n鼠标瞄准，左键攻击\nE 换装，F 选择清房强化\n左 Shift 单击换色、双击回白、长按打开轮盘\nEsc 暂停或返回\n阵亡后按 R 回到存档点"
-	help.min_size = Vector2i(360, 220)
-	add_child(help)
-	var controls := Button.new()
-	controls.name = "ControlsHelp"
-	controls.text = "操作说明"
-	controls.custom_minimum_size = Vector2(100, 38)
-	controls.pressed.connect(func() -> void: help.popup_centered())
-	row.add_child(controls)
-	var display := Button.new()
-	display.name = "DisplaySettings"
-	display.text = "显示设置"
-	display.custom_minimum_size = Vector2(100, 38)
-	display.pressed.connect(display_requested.emit)
-	row.add_child(display)
 	var settings := Button.new()
 	settings.text = "参数设置"
 	settings.tooltip_text = "玩家、武器、敌人、房间规则等全部参数，可导入导出配置"
@@ -191,7 +173,7 @@ func _ready() -> void:
 	next.pressed.connect(func() -> void: room_chosen.emit((_current + 1) % RogueRooms.ROOMS.size()))
 	row.add_child(next)
 	var resume := Button.new()
-	resume.text = "继续"
+	resume.text = "返回玩家设置"
 	resume.custom_minimum_size = Vector2(108.0, 38.0)
 	resume.pressed.connect(resume_requested.emit)
 	row.add_child(resume)

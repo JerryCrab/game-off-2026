@@ -3,6 +3,7 @@ extends Control
 
 const ROUND := preload("res://scripts/round.gd")
 const ROOMS := preload("res://scripts/rogue_rooms.gd")
+const PauseMenu := preload("res://scripts/rogue_pause_menu.gd")
 const MENU := preload("res://scripts/rogue_menu.gd")
 const SETTINGS_MENU := preload("res://scripts/rogue_settings_menu.gd")
 const MAIN := preload("res://scenes/main.tscn")
@@ -42,7 +43,8 @@ var _grid: GridContainer
 var _hud_menu: Control
 var _settings_menu: ShooterExperimentMenu
 var _wheel: ShooterColorWheel
-var _display_menu: ShooterRogueDisplayMenu
+var _pause_menu: PauseMenu
+var _weapon_wheel: ShooterWeaponWheel
 var _result: Control
 var _settings := ShooterExperimentSettings.new()
 
@@ -106,8 +108,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_wheel.close()
 		elif is_instance_valid(_result) and _result.visible:
 			_result.hide()
-		elif is_instance_valid(_display_menu) and _display_menu.visible:
-			_display_menu.hide()
+		elif is_instance_valid(_weapon_wheel) and _weapon_wheel.visible:
+			_weapon_wheel.close()
+		elif is_instance_valid(_pause_menu) and _pause_menu.visible:
+			_pause_menu.hide()
 		elif is_instance_valid(_settings_menu) and _settings_menu.visible:
 			_settings_menu.hide()
 		elif is_instance_valid(_hud_menu) and _hud_menu.visible:
@@ -665,6 +669,9 @@ func _build_hud(scroll: ScrollContainer) -> void:
 	_arena_preview(room, true)
 	var player := _player(room, Vector2(266, 375), BLUE)
 	player.health = 52.0
+	player.weapon_inventory = true
+	player.player_state.weapons.assign(WEAPONS.slice(0, 5))
+	player.player_state.special_weapon = WEAPONS[5]
 	player.weapon = WEAPONS[4]
 	player.player_state.weakness_left = 2.4
 	player.player_state.push_left = 0.1
@@ -679,16 +686,23 @@ func _build_hud(scroll: ScrollContainer) -> void:
 		{"id": "5", "type": "boss"},
 	]
 	hud.set_route(route, 2, false, false)
-	hud.room_label.text = "第 3 关 · 双色 Boss    1/1 波"
+	hud.room_label.text = "第 3 关 · 双色 Boss\n1/1 波"
+	hud.set_room_description("这是潮汐圆环 Boss 的关卡和阶段介绍")
 	hud.set_boss("潮汐圆环", 231.0, 420.0, "阶段 1")
 	hud.refresh_player(player)
 	hud.refresh_upgrades(player.player_state.upgrades)
-	_label(room, "接近武器按 E 交换", 19).position = Vector2(428, 580)
-	_label(room, "Shift · 试试切换克制色", 19).position = Vector2(407, 615)
-	_label(room, "到达存档点", 19).position = Vector2(456, 112)
+	var footer := VBoxContainer.new()
+	footer.position = ShooterRogueHUD.FOOTER_BOUNDS.position
+	footer.size = ShooterRogueHUD.FOOTER_BOUNDS.size
+	stage.add_child(footer)
+	for caption in ["接近武器按 E 交换", "Shift · 试试切换克制色", "到达存档点"]:
+		var line := _label(footer, caption, 16)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.modulate = Color("#f2c14e")
 	_button(buttons, "换色轮盘", func() -> void: _show_wheel(player))
-	_button(buttons, "Esc 房间菜单", _show_room_menu)
-	_button(buttons, "参数设置", _show_settings)
+	_button(buttons, "武器轮盘", func() -> void: _show_weapon_wheel(player))
+	_button(buttons, "Esc 暂停", _show_room_menu)
+	_button(buttons, "测试配置", _show_test_menu)
 	_button(buttons, "显示设置", _show_display)
 	_button(buttons, "结算提示", _show_result)
 
@@ -701,15 +715,38 @@ func _show_wheel(player: ShooterPlayer) -> void:
 	_wheel.open()
 
 
+func _show_weapon_wheel(player: ShooterPlayer) -> void:
+	if not is_instance_valid(_weapon_wheel):
+		_weapon_wheel = ShooterWeaponWheel.new()
+		add_child(_weapon_wheel)
+	_weapon_wheel.player = player
+	_weapon_wheel.open(player.weapon_slots())
+
+
 func _show_room_menu() -> void:
+	if not is_instance_valid(_pause_menu):
+		_pause_menu = PauseMenu.new()
+		_pause_menu.visual_preview = true
+		_pause_menu.test_tools_enabled = true
+		_pause_menu.z_index = 10
+		add_child(_pause_menu)
+		_pause_menu.resume_requested.connect(_pause_menu.hide)
+		_pause_menu.test_requested.connect(func() -> void:
+			_pause_menu.hide()
+			_show_test_menu())
+	_pause_menu.open()
+
+
+func _show_test_menu() -> void:
 	if not is_instance_valid(_hud_menu):
 		_hud_menu = MENU.new()
 		_hud_menu.upgrade_pool = UPGRADES
 		_hud_menu.z_index = 10
 		add_child(_hud_menu)
-		_hud_menu.resume_requested.connect(_hud_menu.hide)
+		_hud_menu.resume_requested.connect(func() -> void:
+			_hud_menu.hide()
+			_show_room_menu())
 		_hud_menu.settings_requested.connect(_show_settings)
-		_hud_menu.display_requested.connect(_show_display)
 	_hud_menu.open(2, true, false, true, ROOMS.Encounter.NORMAL)
 	_hud_menu.set_route("1 → 2 → [3] → 4（岔路 S）→ 5 → 通关")
 
@@ -724,13 +761,8 @@ func _show_settings() -> void:
 
 
 func _show_display() -> void:
-	if not is_instance_valid(_display_menu):
-		_display_menu = ShooterRogueDisplayMenu.new()
-		_display_menu.visual_preview = true
-		_display_menu.z_index = 11
-		add_child(_display_menu)
-		_display_menu.back_requested.connect(_display_menu.hide)
-	_display_menu.open()
+	_show_room_menu()
+	_pause_menu.show_display()
 
 
 func _show_result() -> void:

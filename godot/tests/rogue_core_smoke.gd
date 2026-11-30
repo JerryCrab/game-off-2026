@@ -28,6 +28,8 @@ func _run() -> void:
 	_round.call("_choose_room", Rooms.index_of("5"))
 	await scene_changed
 	_round = current_scene
+	var no_rare: Array[ShooterUpgrade] = []
+	_round.set("rare_pool", no_rare)
 	_core = _round.get("_boss")
 	_player = _round.find_child("Player", true, false)
 	var arena := _round.find_child("Arena", true, false) as RogueArena

@@ -24,6 +24,7 @@ func _run() -> void:
 	_bind()
 	await _inspect_hud()
 	await _inspect_input()
+	_inspect_pause_and_weapon_scroll()
 	_inspect_color_wheel()
 	await _inspect_route()
 	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
@@ -44,20 +45,20 @@ func _inspect_hud() -> void:
 	_check(field.get_center() == Vector2(root.content_scale_size) * 0.5, "The actual battle map is centered on both axes")
 	_check(ShooterRogueHUD.PANEL_BOUNDS.end.x < field.position.x
 		and ShooterRogueHUD.PANEL_BOUNDS.size.x < 220.0, "The left panel fits beside the centered map")
-	_check(ShooterRogueHUD.ROUTE_BOUNDS.end.y <= ShooterRogueHUD.ROOM_TITLE_BOUNDS.position.y
-		and ShooterRogueHUD.ROOM_TITLE_BOUNDS.end.y <= ShooterRogueHUD.BOSS_BOUNDS.position.y
-		and ShooterRogueHUD.BOSS_BOUNDS.end.y < field.position.y, "Compact top HUD rows stay outside the arena")
+	_check(ShooterRogueHUD.BOSS_BOUNDS.end.y < field.position.y
+		and ShooterRogueHUD.SIDE_BOUNDS.position.x > field.end.x
+		and ShooterRogueHUD.FOOTER_BOUNDS.position.y > field.end.y, "Combat information stays beyond the arena edges")
 	_check(_round.call("battle_pointer_position", field.position) == RogueArena.ROOM.position
 		and _round.call("battle_pointer_position", field.end) == RogueArena.ROOM.end, "Both board corners map into world coordinates")
 	var stats := _hud.get_node("WeaponStats") as Label
-	_check(stats.text.contains("小刀"), "Initial weapon appears in HUD")
+	_check(_hud.get_node("WeaponThumbnails/WeaponSlot1").tooltip_text == "小刀", "Initial weapon thumbnail identifies the knife")
 	# 教学房默认只持有小刀和手枪，模拟之后取得其他常驻武器。
 	_player.player_state.weapons.append_array([SWORD, SHOTGUN, AUTOMATIC])
 	_player.equip_slot(_player.weapon_slots().find(SWORD))
 	await process_frame
 	await process_frame
 	var sword := _player.configured_weapon()
-	_check(stats.text.contains("剑") and stats.text.contains("攻击前摇  %s" % ShooterRogueHUD._number(sword.windup)),
+	_check(_hud.get_node("WeaponThumbnails/WeaponSlot3").tooltip_text == "剑" and stats.text.contains("攻击前摇  %s" % ShooterRogueHUD._number(sword.windup)),
 		"Sword shows configured windup")
 	_player.equip_slot(_player.weapon_slots().find(SHOTGUN))
 	await process_frame
@@ -87,8 +88,16 @@ func _inspect_hud() -> void:
 		and statuses.text.is_empty(), "Expired effects clear and restore normal output")
 	_check(not _hud.get_node("BossStatus").visible, "Ordinary rooms keep boss row empty")
 	_hud.set_boss("测试目标", 35.0, 70.0, "阶段 2")
-	_check(_hud.get_node("BossStatus").text.contains("35 / 70") and _hud.get_node("BossStatus").visible,
-		"Independent boss row accepts name, health and phase")
+	var phase := _hud.find_child("RoomPhase", true, false) as Label
+	_check(_hud.get_node("BossStatus").text.contains("35 / 70") and _hud.get_node("BossStatus").visible
+		and phase.text.contains("阶段 2") and phase.visible, "Boss health is above the map and phase is in the right column")
+	var previous_title := _hud.room_label.text
+	_hud.room_label.text = "第 3 关 · 双色 Boss\n1/1 波"
+	await process_frame
+	await process_frame
+	_check(_hud.room_label.get_line_count() >= 3 and _hud.room_label.get_rect().end.y < phase.position.y,
+		"A wrapped room title does not overlap the phase text")
+	_hud.room_label.text = previous_title
 	_hud.set_boss("", 0.0, 0.0, "")
 
 
@@ -132,6 +141,32 @@ func _inspect_input() -> void:
 	await _ticks(2)
 
 
+func _inspect_pause_and_weapon_scroll() -> void:
+	var slots := _player.weapon_slots()
+	var field: Rect2 = _round.call("playfield_canvas_rect")
+	var scroll := InputEventMouseButton.new()
+	scroll.pressed = true
+	scroll.position = field.get_center()
+	scroll.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	_round.call("_input", scroll)
+	_check(_player.weapon == slots[0], "Wheel down from the last slot wraps to the first")
+	scroll.button_index = MOUSE_BUTTON_WHEEL_UP
+	_round.call("_input", scroll)
+	_check(_player.weapon == slots.back(), "Wheel up from the first slot wraps to the last")
+	_round.call("_open_menu")
+	var menu := _round.get_node("HUD/RoguePauseMenu") as Control
+	var display := menu.find_child("RogueDisplayMenu", true, false) as Control
+	var help := menu.find_child("ControlsPage", true, false) as Control
+	_check(paused and menu.visible and help.visible and not display.visible, "Esc opens the shared pause window on controls")
+	(menu.find_child("DisplaySettings", true, false) as Button).pressed.emit()
+	_check(paused and menu.visible and display.visible and not help.visible, "Display settings switch pages in one window")
+	_round.call("_input", scroll)
+	_check(_player.weapon == slots.back(), "A menu wheel event never changes the weapon")
+	(menu.find_child("TestConfiguration", true, false) as Button).pressed.emit()
+	_check(paused and not menu.visible and _round.get_node("HUD/RogueMenu").visible, "Test controls have a separate entry")
+	_round.call("_close_menu")
+
+
 func _inspect_color_wheel() -> void:
 	_player._open_wheel()
 	_check(_player.wheel_open() and _player._wheel.get_viewport() == root
@@ -153,6 +188,8 @@ func _inspect_route() -> void:
 	await _ticks(90)
 	_check(_hud.room_label.text.contains("1/3 波"), "The HUD counts wave one after the enemies spawn")
 	var arena := _round.find_child("Arena", true, false) as RogueArena
+	var no_rare: Array[ShooterUpgrade] = []
+	_round.set("rare_pool", no_rare)
 	_check(arena.branch_hidden and not arena.branch_open(), "Black Tide starts with its secret entrance hidden")
 	_round.set("god_mode", true)
 	for wave in range(3):
@@ -168,6 +205,15 @@ func _inspect_route() -> void:
 	await _ticks(66)
 	_round.call("_kill_all_enemies")
 	await _ticks(4)
+	var choice := _round.get_node("HUD/RareAbilityChoice") as Control
+	var first := choice.find_child("RareChoice1", true, false) as Button
+	var second := choice.find_child("RareChoice2", true, false) as Button
+	_check(paused and choice.visible and first != null and second != null and first.text != second.text,
+		"Vault defeat opens a paused choice with distinct abilities")
+	if first != null:
+		first.pressed.emit()
+		await process_frame
+	_check(not paused and not choice.visible, "Taking the rare ability resumes gameplay")
 	var rewards := get_nodes_in_group(&"shooter_weapon_pickups")
 	_check(rewards.any(func(node: Node) -> bool:
 		return node is ShooterWeaponPickup and (node as ShooterWeaponPickup).weapon.kind == ShooterWeapon.Kind.RAINBOW),

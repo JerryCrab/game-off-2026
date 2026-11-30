@@ -7,6 +7,8 @@ extends "res://scripts/round.gd"
 ## Esc 菜单可以直接跳到任意房间（测试用）。
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
+const RoguePauseMenu := preload("res://scripts/rogue_pause_menu.gd")
+const RareAbilityChoice := preload("res://scripts/rare_ability_choice.gd")
 const RogueMenu := preload("res://scripts/rogue_menu.gd")
 const RogueSettings := preload("res://scripts/rogue_settings.gd")
 const RogueSettingsMenu := preload("res://scripts/rogue_settings_menu.gd")
@@ -92,7 +94,7 @@ static var defaults_loaded := false
 	preload("res://resources/upgrades/knockback.tres"),
 	preload("res://resources/upgrades/magnet.tres"),
 ]
-## 稀有能力池：精英、Boss 倒下时掉两个二选一（按 F）。只能拿一次的，持有时不会再掉。
+## 稀有能力池：符合掉率的精英和 Boss 倒下后打开选择窗口。持有上限已满的能力不再入选。
 @export var rare_pool: Array[ShooterUpgrade] = [
 	preload("res://resources/upgrades/rare_clone.tres"),
 	preload("res://resources/upgrades/rare_shockwave.tres"),
@@ -110,7 +112,10 @@ const CHAIN_RADIUS := 100.0
 const CHAIN_DAMAGE := 15.0
 const CHAIN_DELAY := 0.12
 const BURST_SCALE := 0.3
-var _rare_pickups: Array[ShooterUpgradePickup] = []
+var _pending_rare := 0
+var _rare_choice: RareAbilityChoice
+var _rare_options: Array[ShooterUpgrade] = []
+var _rare_paused := false
 var _clone: ShooterPlayerClone
 var _ability_drops: Array[ShooterUpgradePickup] = []
 
@@ -130,7 +135,8 @@ var _rogue_arena: RogueArena
 var _wave_timer: Timer
 var _menu: RogueMenu
 var _settings_menu: RogueSettingsMenu
-var _display_menu: ShooterRogueDisplayMenu
+var _rogue_pause_menu: RoguePauseMenu
+var _test_tools_enabled := false
 var _rogue_hud: ShooterRogueHUD
 var _battle_viewport: SubViewport
 var _status: Label
@@ -174,7 +180,7 @@ func _ready() -> void:
 		checkpoint_branch = in_branch
 
 	_rogue_arena = _arena as RogueArena
-	_rogue_arena.build_room(_room["cover"], _room.get("labels", []), _room.get("branch", false),
+	_rogue_arena.build_room(_room["cover"], [], _room.get("branch", false),
 		_room.get("branch_hidden", false))
 	_rogue_arena.exit_open = _room.get("exit_open", false)
 	_spawn_timer.stop()
@@ -409,15 +415,29 @@ func _build_hud() -> void:
 	_rogue_hud.set_route(nodes, run_step, in_branch, branch_completed)
 	_rogue_hud.refresh_player(_player)
 	_rogue_hud.refresh_upgrades(_player.player_state.upgrades)
-	_banner = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 80.0), Vector2(936.0, 30.0), 21, Color("#f2f5ff"))
-	_shift_label = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 600.0), Vector2(936.0, 36.0), 24, Color("#f2c14e"))
+	_rogue_hud.set_room_description(str(_room.get("hud_intro", "")))
+	var footer := VBoxContainer.new()
+	footer.name = "RoomMessages"
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.position = ShooterRogueHUD.FOOTER_BOUNDS.position
+	footer.size = ShooterRogueHUD.FOOTER_BOUNDS.size
+	footer.add_theme_constant_override("separation", 0)
+	hud.add_child(footer)
+	var tutorial := _footer_label(footer, "RoomTutorial", 13, Color("#9fb4bd"))
+	var tutorial_text := PackedStringArray()
+	for entry in _room.get("labels", []):
+		tutorial_text.append(str(entry[2]))
+	tutorial.text = " · ".join(tutorial_text)
+	tutorial.visible = not tutorial.text.is_empty()
+	_banner = _footer_label(footer, "RoomBanner", 16, Color("#f2f5ff"))
+	_notice = _footer_label(footer, "RoomNotice", 14, Color("#f2c14e"))
+	_shift_label = _footer_label(footer, "ShiftHint", 14, Color("#f2c14e"))
 	_shift_label.hide()
-	_notice = _hud_label(hud, BATTLE_OFFSET + Vector2(44.0, 112.0), Vector2(936.0, 26.0), 17, Color("#f2c14e"))
-	_weapon_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	_weapon_hint.position = BATTLE_OFFSET + Vector2(44, 643)
-	_weapon_hint.size = Vector2(936, 36)
-	hud.move_child(_weapon_hint, -1)
+	_weapon_hint.reparent(footer, false)
+	_weapon_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_weapon_hint.add_theme_font_size_override("font_size", 14)
 	hud.move_child($HUD/EndScreen, -1)
+	_test_tools_enabled = ProjectSettings.get_setting("application/config/enable_test_tools", OS.is_debug_build()) == true
 	_menu = RogueMenu.new()
 	_menu.name = "RogueMenu"
 	var test_pool: Array[ShooterUpgrade] = upgrade_pool.duplicate()
@@ -427,12 +447,11 @@ func _build_hud() -> void:
 	_menu.room_chosen.connect(_choose_room)
 	_menu.encounter_chosen.connect(_choose_encounter)
 	_menu.carry_toggled.connect(func(enabled: bool) -> void: carry_enabled = enabled)
-	_menu.resume_requested.connect(_close_menu)
+	_menu.resume_requested.connect(_open_menu)
 	_menu.hint_toggled.connect(_set_shift_hint)
 	_menu.god_toggled.connect(func(enabled: bool) -> void: god_mode = enabled)
 	_menu.skip_requested.connect(_kill_all_enemies)
 	_menu.settings_requested.connect(_open_settings)
-	_menu.display_requested.connect(_open_display)
 	_menu.new_run_requested.connect(_start_new_run)
 	_menu.upgrade_grant_requested.connect(_grant_test_upgrade)
 	_settings_menu = RogueSettingsMenu.new()
@@ -442,10 +461,16 @@ func _build_hud() -> void:
 	_settings_menu.clear_enemies_requested.connect(_kill_all_enemies)
 	_settings_menu.clear_drops_requested.connect(_clear_drops)
 	_settings_menu.refill_requested.connect(_player.refill_pigments)
-	_display_menu = ShooterRogueDisplayMenu.new()
-	_display_menu.name = "RogueDisplayMenu"
-	hud.add_child(_display_menu)
-	_display_menu.back_requested.connect(_close_display)
+	_rogue_pause_menu = RoguePauseMenu.new()
+	_rogue_pause_menu.name = "RoguePauseMenu"
+	_rogue_pause_menu.test_tools_enabled = _test_tools_enabled
+	hud.add_child(_rogue_pause_menu)
+	_rogue_pause_menu.resume_requested.connect(_close_menu)
+	_rogue_pause_menu.test_requested.connect(_open_test_menu)
+	_rare_choice = RareAbilityChoice.new()
+	_rare_choice.name = "RareAbilityChoice"
+	hud.add_child(_rare_choice)
+	_rare_choice.chosen.connect(_grant_rare_choice)
 
 
 func _build_battle_viewport() -> void:
@@ -484,23 +509,20 @@ func _on_viewport_resize() -> void:
 
 func _process(_delta: float) -> void:
 	_rogue_hud.refresh_player(_player)
-	## 横幅有第二行时（如「房间清空…」下面的「靠近强化按 F 二选一」），黄色提示往下让一行，不压字。
-	_notice.position.y = _banner.position.y + 32.0 + _banner.text.count("\n") * 28.0
+	_banner.visible = _banner.modulate.a > 0.0 and not _banner.text.is_empty()
+	_notice.visible = _notice.modulate.a > 0.0 and not _notice.text.is_empty()
 
 
-func _hud_label(parent: Node, at: Vector2, extent: Vector2, font_size: int, tint: Color) -> Label:
+func _footer_label(parent: Control, id: String, font_size: int, tint: Color) -> Label:
 	var label := Label.new()
+	label.name = id
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", tint)
-	label.add_theme_color_override("font_outline_color", Color("#0b1116"))
-	label.add_theme_constant_override("outline_size", 6)
 	parent.add_child(label)
-	label.position = at
-	label.size = extent
 	return label
-
 
 func _place_items() -> void:
 	for entry in _room.get("weapons", []):
@@ -558,7 +580,13 @@ func _physics_process(delta: float) -> void:
 	_update_shift_hint(delta)
 	_track_lost_weapons()
 	_update_ability_drops()
-	_update_rare_pickups()
+	if _pending_rare > 0:
+		if not _cleared and _wave >= _max_wave and _alive_count() == 0 and not _summon_pending:
+			_release_buckets(_wave)
+			_room_cleared()
+		_present_rare_choice()
+		if _rare_paused:
+			return
 	if _cleared:
 		_update_upgrade_pickups()
 		_reveal_branch()
@@ -701,6 +729,7 @@ func _update_boss_hud() -> void:
 	if _boss.variant == RogueRooms.Encounter.CORE and _boss.state == ShooterRogueBoss.State.TRANSITION:
 		stage = "转场 · 无敌"
 	_rogue_hud.set_boss(title, _boss.health, _boss.max_health, stage)
+	_rogue_hud.set_room_description("这是%s Boss 的关卡和阶段介绍" % title)
 
 
 func _core_interlude_started() -> void:
@@ -988,17 +1017,21 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 
 
 ## 敌人掉能力（教学房不掉）：普通怪按「普通怪掉普通能力%」掉一个普通能力；精英必掉普通能力，
-## 再按「精英掉稀有能力%」掉一个稀有能力；Boss 普通、稀有各掉一个。走过去自动拾取，清房时自动收下。
+## 普通能力走过去自动拾取，清房时自动收下。精英按稀有率登记选项，Boss 必定登记。
 func _drop_abilities(enemy: ShooterEnemy, boss: bool) -> void:
 	if _is_tutorial():
 		return
 	var common := 100.0 if boss else (RogueSettings.value("elite_ability_drop") if enemy.elite else RogueSettings.value("ability_drop"))
-	var rare := 100.0 if boss else (RogueSettings.value("elite_rare_drop") if enemy.elite else 0.0)
+	var rare := 0.0
+	if boss or enemy is ShooterRogueWeaponMaster:
+		rare = 100.0
+	elif enemy.elite:
+		rare = RogueSettings.value("elite_rare_drop")
 	var at := enemy.global_position
 	if _loot_rng.randf() * 100.0 < common:
 		_spawn_ability(at + Vector2(-22.0, 0.0), _draw_ability(upgrade_pool))
 	if _loot_rng.randf() * 100.0 < rare:
-		_spawn_rare_choice(at)
+		_pending_rare += 1
 
 
 func _draw_ability(pool: Array[ShooterUpgrade]) -> ShooterUpgrade:
@@ -1035,7 +1068,7 @@ func _collect_ability(pickup: ShooterUpgradePickup) -> void:
 	if _player.player_state.upgrades.grant(pickup.upgrade):
 		var rare := pickup.upgrade.rarity == ShooterUpgrade.RARE
 		var text := ("稀有 · " if rare else "") + pickup.upgrade.title
-		## 同一帧捡到好几个（清场自动收、Boss 一次掉两个）时合成一条提示，不互相覆盖。
+		## 同一帧收下多个普通能力时合成一条提示。
 		var frame := Engine.get_process_frames()
 		if frame == _ability_notice_frame:
 			_ability_notice += "　＋　" + text
@@ -1201,65 +1234,56 @@ func _apply_magnet() -> void:
 		1.0 + _player.player_state.upgrades.modifier(ShooterUpgrade.MAGNET_SCALE))
 
 
-## 精英、Boss 倒下：在原地掉两个稀有能力，按 F 二选一（只剩一个可拿时就掉一个）。没选的离开房间就没了。
-func _spawn_rare_choice(at: Vector2) -> void:
+## 每个待选奖励按授予上限重新筛选池，再显示一到两个选项。
+func _present_rare_choice() -> void:
+	if _pending_rare <= 0:
+		_close_rare_choice()
+		return
 	var candidates: Array[ShooterUpgrade] = []
+	var seen: Dictionary[StringName, bool] = {}
 	for upgrade in rare_pool:
-		if _player.player_state.upgrades.can_grant(upgrade) and not _rare_pickups.any(
-				func(pickup: ShooterUpgradePickup) -> bool: return is_instance_valid(pickup) and pickup.upgrade == upgrade):
+		if upgrade != null and upgrade.id not in seen and _player.player_state.upgrades.can_grant(upgrade):
+			seen[upgrade.id] = true
 			candidates.append(upgrade)
 	if candidates.is_empty():
+		_pending_rare = 0
+		_close_rare_choice()
 		return
-	candidates.shuffle()
-	var count := mini(2, candidates.size())
-	for index in range(count):
-		var pickup := ShooterUpgradePickup.new()
-		pickup.upgrade = candidates[index]
-		## 放在倒下位置下方一点，免得和同一处掉的彩虹枪、颜料叠在一起。
-		var offset := Vector2((index - (count - 1) * 0.5) * 96.0, 64.0)
-		pickup.position = (at + offset).clamp(RogueArena.ROOM.position + Vector2(40.0, 40.0),
-			RogueArena.ROOM.end - Vector2(40.0, 40.0))
-		_world.add_child.call_deferred(pickup)
-		_rare_pickups.append(pickup)
-	var titles := PackedStringArray()
-	for index in range(count):
-		titles.append(candidates[index].title)
-	## 清房时自动收下普通能力的提示会在同一帧出现，稀有掉落的提示晚一点再出，免得被盖掉。
-	var notice := "稀有能力掉落：%s（靠近按 F %s）" % ["  /  ".join(titles), "二选一" if count > 1 else "拿起"]
-	_show_notice(notice)
-	get_tree().create_timer(1.2, false).timeout.connect(_repeat_rare_notice.bind(notice))
+	for index in range(candidates.size() - 1, 0, -1):
+		var other := _loot_rng.randi_range(0, index)
+		var upgrade := candidates[index]
+		candidates[index] = candidates[other]
+		candidates[other] = upgrade
+	candidates.resize(mini(2, candidates.size()))
+	_rare_options = candidates
+	_rare_paused = true
+	get_tree().paused = true
+	_player.resume_input()
+	_rare_choice.open(_rare_options)
 
 
-func _repeat_rare_notice(notice: String) -> void:
-	if _finished or not is_inside_tree():
+func _grant_rare_choice(upgrade: ShooterUpgrade) -> void:
+	if not _rare_paused or upgrade not in _rare_options:
 		return
-	for pickup in _rare_pickups:
-		if is_instance_valid(pickup):
-			_show_notice(notice)
-			return
+	_rare_options.clear()
+	if _player.player_state.upgrades.grant(upgrade):
+		_pending_rare -= 1
+		_show_notice("获得稀有能力 · %s" % upgrade.title)
+	_present_rare_choice.call_deferred()
 
 
-func _update_rare_pickups() -> void:
-	if _rare_pickups.is_empty():
+func _close_rare_choice() -> void:
+	if not _rare_paused:
 		return
-	var reached: ShooterUpgradePickup
-	for pickup in _rare_pickups:
-		if not is_instance_valid(pickup) or not pickup.is_inside_tree():
-			continue
-		pickup.in_reach = (_player.global_position.distance_to(pickup.global_position) <= pickup.REACH
-			and _player.has_clear_shot(pickup.global_position))
-		if pickup.in_reach:
-			reached = pickup
-	if reached == null or not Input.is_action_just_pressed("collect_upgrade"):
-		return
-	if not _player.player_state.upgrades.grant(reached.upgrade):
-		_show_notice("这项能力已经有了")
-		return
-	_show_notice("获得稀有能力 · %s：%s" % [reached.upgrade.title, reached.upgrade.description])
-	for pickup in _rare_pickups:
-		if is_instance_valid(pickup):
-			pickup.queue_free()
-	_rare_pickups.clear()
+	_rare_paused = false
+	_rare_choice.hide()
+	_player.resume_input()
+	get_tree().paused = false
+
+
+func _exit_tree() -> void:
+	if _rare_paused:
+		get_tree().paused = false
 
 
 ## 「分身」：有这项能力就在玩家身边放一个分身；分身被打死时能力也失去（之后才可能再掉）。
@@ -1619,7 +1643,7 @@ func _update_spawn_status() -> void:
 		wave_text = "%d/%d 波" % [started, _waves.size()]
 	if _cleared:
 		wave_text += " · 已清空"
-	_status.text = "%s · %s    %s" % [_room["id"], _room["name"], wave_text]
+	_status.text = "%s · %s\n%s" % [_room["id"], _room["name"], wave_text]
 
 
 func _show_banner(text: String, stay := false) -> void:
@@ -1733,30 +1757,52 @@ func _start_new_run() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _rare_paused:
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouse:
 		var active := not get_tree().paused and not _finished and not _leaving
-		_player.set_board_pointer(battle_pointer_position(event.position),
-			active and playfield_canvas_rect().has_point(event.position), event)
+		var on_board := active and playfield_canvas_rect().has_point(event.position)
+		_player.set_board_pointer(battle_pointer_position(event.position), on_board, event)
+		if on_board and event is InputEventMouseButton and event.pressed:
+			match event.button_index:
+				MOUSE_BUTTON_WHEEL_UP:
+					_player.cycle_weapon_slots(-1)
+				MOUSE_BUTTON_WHEEL_DOWN:
+					_player.cycle_weapon_slots(1)
+				_:
+					return
+			get_viewport().set_input_as_handled()
 		return
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
-	if _display_menu.visible:
-		if not _display_menu.close_popup():
-			_close_display()
-	elif _settings_menu.visible:
+	if _settings_menu.visible:
 		if not _settings_menu.close_spawn_choices():
 			_settings_menu.hide()
-			_open_menu()
+			_open_test_menu()
 	elif _menu.visible:
 		if not _menu.close_encounter_choices():
+			_open_menu()
+	elif _rogue_pause_menu.visible:
+		if not _rogue_pause_menu.display.visible or not _rogue_pause_menu.display.close_popup():
 			_close_menu()
 	else:
-		get_tree().paused = true
 		_open_menu()
 
 
 func _open_menu() -> void:
+	_menu.hide()
+	get_tree().paused = true
+	_rogue_pause_menu.open()
+
+
+func _open_test_menu() -> void:
+	if not _test_tools_enabled or _rare_paused:
+		return
+	get_tree().paused = true
+	_rogue_pause_menu.hide()
 	_menu.set_route(_route_text())
 	_menu.open(room_index, shift_hint_enabled, god_mode, carry_enabled, mid_boss_override)
 
@@ -1764,7 +1810,7 @@ func _open_menu() -> void:
 func _close_menu() -> void:
 	_menu.hide()
 	_settings_menu.hide()
-	_display_menu.hide()
+	_rogue_pause_menu.hide()
 	_player.resume_input()
 	get_tree().paused = false
 
@@ -1789,18 +1835,10 @@ func _clear_drops() -> void:
 
 
 func _open_settings() -> void:
+	if not _test_tools_enabled:
+		return
 	_menu.hide()
 	_settings_menu.open_rogue(_experiment_settings, _status.text)
-
-
-func _open_display() -> void:
-	_menu.hide()
-	_display_menu.open()
-
-
-func _close_display() -> void:
-	_display_menu.hide()
-	_open_menu()
 
 
 ## 继续：玩家、武器、倍率、掉落和行为参数立即生效；肉鸽敌人数值和房间规则在重开房间后生效。

@@ -1,4 +1,4 @@
-# 交接说明（2026-11-30，v0.6.28）
+# 交接说明（2026-11-30，v0.6.29）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -24,8 +24,11 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `combat_color.gd` | 颜色枚举、克制关系、伤害倍率表、击退倍率表 |
 | `fighter.gd` | 玩家和敌人的基类：受伤、`colored_knockback`（按颜色表结算击退）、「顶住」/免疫提示 |
 | `fighter_state.gd` / `player_state.gd` | 玩家当前状态、基础数值和叠加强化后的有效数值 |
-| `player.gd` | 移动（惯性）、拖尾、换色、武器栏切换（数字键 / Tab / 轮盘）、武器攻击、剑旋转与眩晕、破韧、溅色、被击退、吸收光环 |
-| `weapon_wheel.gd` | 长按 Tab 的武器轮盘（子弹时间，鼠标指向、松开确认），特殊武器金色 |
+| `player.gd` | 移动（惯性）、拖尾、换色、武器栏切换（数字键 / 滚轮 / Tab 轮盘）、武器攻击、剑旋转与眩晕、破韧、溅色、被击退、吸收光环 |
+| `weapon_wheel.gd` | 长按 Tab 的武器轮盘（子弹时间，鼠标指向、松开确认），武器缩略图、当前装备高亮与特殊武器金色 |
+| `weapon_thumbnail.gd` | 左栏和轮盘共享的武器缩略图绘制，武器资源可填专用图 |
+| `rogue_pause_menu.gd` / `rogue_display_menu.gd` / `rogue_menu.gd` | 玩家设置同窗分页、显示偏好、独立测试配置入口 |
+| `rare_ability_choice.gd` | 稀有能力的暂停选择窗口，房间管理待选奖励和授予状态 |
 | `enemy_body_frames.gd` | 缓存敌人轮廓和 Boss 明暗网格。实时战斗色和现有命中分色由各敌人脚本提供 |
 | `enemy.gd` | 敌人：攻击、被击退与停顿、体积推挤让位、精英外圈和颜色克制背光 |
 | `enemy_behavior.gd` | 敌人状态机：追击、冲刺、变色、受击反应（近战反扑 / 远程找掩体） |
@@ -52,11 +55,11 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `ring_fx.gd` | 一圈扩散的光环特效（冲击波、连锁反应爆炸） |
 | `projectile.gd` | 子弹，带击退、叠加编号；`deflect()` 被剑旋转弹开后变成玩家方子弹 |
 
-武器默认值在 `godot/resources/weapons/*.tres`，`special = true` 的武器（彩虹枪）不进常驻武器栏，单独占最后一格；彩虹枪 v0.6.23 起以自动枪为模板（按住连射、散布随连射增长）。能力定义位于 `godot/resources/upgrades/`，`rarity` 分普通 / 稀有：普通的加到 `rogue_round.gd` 的 `upgrade_pool`（清房二选一、敌人掉普通能力、Esc 测试入口共用），稀有的加到 `rare_pool`（精英和 Boss 倒下时掉两个、按 F 二选一）。v0.6.27 起普通池 10 项、稀有池 11 项，清单和数值见 [v0.6.27 日志](../dev_log/2026-11-30_v0.6.27_肉鸽能力池.md)。加普通能力：在 `upgrade.gd` 加一个 `@export` 数值字段并放进 `STATS`，在用到的地方读 `upgrades.modifier(...)`（玩家数值多在 `player_state.gd`），新建 `.tres` 填 `id` 和每层数值，加进 `upgrade_pool`。加稀有能力：在 `upgrade.gd` 加 `RARE_*` id，效果里用 `player_state.has_rare(id)` 判断，新建 `.tres`（`rarity = 1`，只能拿一次的 `max_stacks = 1`），加进 `rare_pool`。能力变化后会调 `player.refresh_upgrade_stats()`（生命上限、克制加成）和 `rogue_round._on_upgrades_changed()`（吸收范围、分身）。`rare_placeholder.tres` 已不用。池内要有至少两项不同且可授予的强化。层数及房间领取记录随本局快照，参数导入导出只包含配置。
+武器默认值在 `godot/resources/weapons/*.tres`，`special = true` 的武器（彩虹枪）不进常驻武器栏，单独占最后一格；彩虹枪 v0.6.23 起以自动枪为模板（按住连射、散布随连射增长）。能力定义位于 `godot/resources/upgrades/`，`rarity` 分普通 / 稀有：普通的加到 `rogue_round.gd` 的 `upgrade_pool`（清房二选一、敌人掉普通能力、Esc 测试入口共用），稀有的加到 `rare_pool`（精英和 Boss 触发暂停选择窗口，按名称与效果二选一）。v0.6.27 起普通池 10 项、稀有池 11 项，清单和数值见 [v0.6.27 日志](../dev_log/2026-11-30_v0.6.27_肉鸽能力池.md)。加普通能力：在 `upgrade.gd` 加一个 `@export` 数值字段并放进 `STATS`，在用到的地方读 `upgrades.modifier(...)`（玩家数值多在 `player_state.gd`），新建 `.tres` 填 `id` 和每层数值，加进 `upgrade_pool`。加稀有能力：在 `upgrade.gd` 加 `RARE_*` id，效果里用 `player_state.has_rare(id)` 判断，新建 `.tres`（`rarity = 1`，只能拿一次的 `max_stacks = 1`），加进 `rare_pool`。能力变化后会调 `player.refresh_upgrade_stats()`（生命上限、克制加成）和 `rogue_round._on_upgrades_changed()`（吸收范围、分身）。`rare_placeholder.tres` 已不用。池内要有至少两项不同且可授予的强化。层数及房间领取记录随本局快照，参数导入导出只包含配置。
 
 ## 参数与配置
 
-- 所有可调参数都在游戏内 Esc →「参数设置」。新增参数要做到：①设置菜单里有控件；②控件 `register` 进配置文件；③更新根目录的 `rogue-config.json`（团队共享的默认配置）。
+- 肉鸽调试参数位于 Esc →「测试配置」→「参数设置」。玩家的操作说明和显示设置共用同一暂停窗口。测试入口默认在调试构建启用，可通过 `application/config/enable_test_tools` 覆盖。新增参数要做到：①设置菜单里有控件；②控件 `register` 进配置文件；③更新根目录的 `rogue-config.json`（团队共享的默认配置）。
 - 导入旧配置时，缺少的新参数会用当前值补上并提示缺了几项，所以加参数不会让队友的旧文件失效。
 - 策划自己调过的一份配置在 `godot/test.json`（颜料上限 30、剑和散弹击退 150、冲刺开启等），调手感时可以导入它对比。
 - 显示偏好保存在 `user://rogue-display.cfg`。肉鸽场景的 `BattleViewport/World` 在 1024×720 的独立视口中计算战斗，实际 936×624 地图在 1408×840 画布正中。`ShooterRogueHUD` 提供统一画布和地图位置，`rogue_round.gd` 的 `battle_pointer_position()` 按同一偏移映射瞄准坐标。

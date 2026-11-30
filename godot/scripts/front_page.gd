@@ -3,10 +3,19 @@ extends Control
 const RogueRound := preload("res://scripts/rogue_round.gd")
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const GAME_SCENE := "res://scenes/rogue_demo.tscn"
+const TITLE := "COLORFORT"
+const TITLE_FONT_SIZE := 112
+const TITLE_GLOW := preload("res://resources/vfx/light-particle-pack-v1/radial_soft_256.png")
+const TITLE_HUES: Array[ShooterColor.Hue] = [
+	ShooterColor.Hue.RED, ShooterColor.Hue.GREEN, ShooterColor.Hue.BLUE,
+	ShooterColor.Hue.WHITE, ShooterColor.Hue.BLACK, ShooterColor.Hue.RED,
+	ShooterColor.Hue.BLUE, ShooterColor.Hue.GREEN, ShooterColor.Hue.WHITE,
+]
 
 @export var victory := false
 
 var _actions: VBoxContainer
+var _buttons: VBoxContainer
 var _settings: ShooterRogueDisplayMenu
 var _settings_button: Button
 
@@ -17,16 +26,24 @@ func _ready() -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_actions = VBoxContainer.new()
-	_actions.custom_minimum_size.x = 260.0
-	_actions.add_theme_constant_override("separation", 14)
+	_actions.add_theme_constant_override("separation", 28)
 	center.add_child(_actions)
 
-	var title := Label.new()
-	title.name = "PageTitle"
-	title.text = "感谢游玩" if victory else "COLORFORT"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 52)
-	_actions.add_child(title)
+	if victory:
+		var title := Label.new()
+		title.name = "PageTitle"
+		title.text = "感谢游玩"
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.add_theme_font_size_override("font_size", 92)
+		_actions.add_child(title)
+	else:
+		_actions.add_child(_wordmark())
+
+	_buttons = VBoxContainer.new()
+	_buttons.custom_minimum_size.x = 440.0
+	_buttons.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_buttons.add_theme_constant_override("separation", 16)
+	_actions.add_child(_buttons)
 
 	if victory:
 		_button("ReturnToTitle", "回到标题界面", _return_to_title).grab_focus()
@@ -41,12 +58,47 @@ func _ready() -> void:
 		add_child(_settings)
 
 
+func _wordmark() -> HBoxContainer:
+	var letters := HBoxContainer.new()
+	letters.name = "PageTitle"
+	letters.add_theme_constant_override("separation", 5)
+	var font := FontVariation.new()
+	font.base_font = ThemeDB.fallback_font
+	font.variation_embolden = 0.75
+	for index in TITLE.length():
+		var hue := TITLE_HUES[index]
+		var color := ShooterColor.PALETTE[hue]
+		var letter := Label.new()
+		letter.text = TITLE[index]
+		letter.add_theme_font_override("font", font)
+		letter.add_theme_font_size_override("font_size", TITLE_FONT_SIZE)
+		letter.add_theme_color_override("font_color", color)
+		if hue == ShooterColor.Hue.BLACK:
+			letter.add_theme_color_override("font_outline_color", Color("#c4cad6"))
+			letter.add_theme_constant_override("outline_size", 4)
+		letters.add_child(letter)
+		var glow := TextureRect.new()
+		glow.texture = TITLE_GLOW
+		glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		glow.mouse_filter = MOUSE_FILTER_IGNORE
+		glow.z_index = -1
+		glow.self_modulate = Color(color.lightened(0.45), 0.38)
+		letter.add_child(glow)
+		glow.set_anchors_and_offsets_preset(PRESET_CENTER)
+		glow.offset_left = -89.0
+		glow.offset_top = -73.0
+		glow.offset_right = 89.0
+		glow.offset_bottom = 81.0
+	return letters
+
+
 func _button(id: String, caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.name = id
 	button.text = caption
-	button.custom_minimum_size.y = 42.0
-	_actions.add_child(button)
+	button.custom_minimum_size.y = 66.0
+	button.add_theme_font_size_override("font_size", 26)
+	_buttons.add_child(button)
 	button.pressed.connect(action)
 	return button
 

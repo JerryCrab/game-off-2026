@@ -111,10 +111,10 @@
 
 | 行 | 位置 | 当前中文原文 |
 | --- | --- | --- |
-| [26](../../godot/scripts/front_page.gd#L26) | _ready | `感谢游玩` |
-| [26](../../godot/scripts/front_page.gd#L26) | _ready | `COLORFORT` |
-| [32](../../godot/scripts/front_page.gd#L32) | _ready | `回到标题界面` |
-| [33](../../godot/scripts/front_page.gd#L33) | _ready | `再来一把` |
-| [35](../../godot/scripts/front_page.gd#L35) | _ready | `进入游戏` |
-| [36](../../godot/scripts/front_page.gd#L36) | _ready | `设置` |
-| [37](../../godot/scripts/front_page.gd#L37) | _ready | `退出游戏` |
+| [35](../../godot/scripts/front_page.gd#L35) | _ready | `感谢游玩` |
+| [6](../../godot/scripts/front_page.gd#L6) | TITLE | `COLORFORT` |
+| [49](../../godot/scripts/front_page.gd#L49) | _ready | `回到标题界面` |
+| [50](../../godot/scripts/front_page.gd#L50) | _ready | `再来一把` |
+| [52](../../godot/scripts/front_page.gd#L52) | _ready | `进入游戏` |
+| [53](../../godot/scripts/front_page.gd#L53) | _ready | `设置` |
+| [54](../../godot/scripts/front_page.gd#L54) | _ready | `退出游戏` |

@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resources/upgrades/rare_regen.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -10,3 +11,4 @@ description = "每层：三色颜料每秒各自然恢复 1 点。"
 rarity = 1
 max_stacks = 0
 pigment_regen = 1.0
+icon = ExtResource("2")

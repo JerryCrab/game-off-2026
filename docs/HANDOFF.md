@@ -1,4 +1,4 @@
-# 交接说明（2026-12-01，v0.6.32）
+# 交接说明（2026-12-01，v0.6.33）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -55,7 +55,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `ring_fx.gd` | 一圈扩散的光环特效（冲击波、连锁反应爆炸） |
 | `projectile.gd` | 子弹，带击退、叠加编号；`deflect()` 被剑旋转弹开后变成玩家方子弹 |
 
-武器默认值在 `godot/resources/weapons/*.tres`，`special = true` 的武器（彩虹枪）不进常驻武器栏，单独占最后一格；彩虹枪 v0.6.23 起以自动枪为模板（按住连射、散布随连射增长）。能力定义位于 `godot/resources/upgrades/`，`rarity` 分普通 / 稀有：普通的加到 `rogue_round.gd` 的 `DEFAULT_UPGRADE_POOL`（清房二选一、敌人掉普通能力、Esc 测试入口共用），稀有的加到 `DEFAULT_RARE_POOL`（精英和 Boss 触发暂停选择窗口，按名称与效果二选一）。视觉展示关也按这两个默认池陈列当前图标。v0.6.27 起普通池 10 项、稀有池 11 项，清单和数值见 [v0.6.27 日志](../dev_log/2026-11-30_v0.6.27_肉鸽能力池.md)。加普通能力：在 `upgrade.gd` 加一个 `@export` 数值字段并放进 `STATS`，在用到的地方读 `upgrades.modifier(...)`（玩家数值多在 `player_state.gd`），新建 `.tres` 填 `id` 和每层数值，加进 `DEFAULT_UPGRADE_POOL`。加稀有能力：在 `upgrade.gd` 加 `RARE_*` id，效果里用 `player_state.has_rare(id)` 判断，新建 `.tres`（`rarity = 1`，只能拿一次的 `max_stacks = 1`），加进 `DEFAULT_RARE_POOL`。能力变化后会调 `player.refresh_upgrade_stats()`（生命上限、克制加成）和 `rogue_round._on_upgrades_changed()`（吸收范围、分身）。`rare_placeholder.tres` 已不用。池内要有至少两项不同且可授予的强化。层数及房间领取记录随本局快照，参数导入导出只包含配置。
+武器默认值在 `godot/resources/weapons/*.tres`，`special = true` 的武器（彩虹枪）不进常驻武器栏，单独占最后一格；彩虹枪 v0.6.23 起以自动枪为模板（按住连射、散布随连射增长）。能力定义位于 `godot/resources/upgrades/`，`rarity` 分普通 / 稀有：普通的加到 `rogue_round.gd` 的 `DEFAULT_UPGRADE_POOL`（清房二选一、敌人掉普通能力、Esc 测试入口共用），稀有的加到 `DEFAULT_RARE_POOL`（精英和 Boss 触发暂停选择窗口，按名称与效果二选一）。视觉展示关也按这两个默认池陈列当前图标。绘制、导入和多处 UI 的验收方法见[强化图标绘制指南](强化图标绘制指南.md)。v0.6.27 起普通池 10 项、稀有池 11 项，清单和数值见 [v0.6.27 日志](../dev_log/2026-11-30_v0.6.27_肉鸽能力池.md)。加普通能力：在 `upgrade.gd` 加一个 `@export` 数值字段并放进 `STATS`，在用到的地方读 `upgrades.modifier(...)`（玩家数值多在 `player_state.gd`），新建 `.tres` 填 `id` 和每层数值，加进 `DEFAULT_UPGRADE_POOL`。加稀有能力：在 `upgrade.gd` 加 `RARE_*` id，效果里用 `player_state.has_rare(id)` 判断，新建 `.tres`（`rarity = 1`，只能拿一次的 `max_stacks = 1`），加进 `DEFAULT_RARE_POOL`。能力变化后会调 `player.refresh_upgrade_stats()`（生命上限、克制加成）和 `rogue_round._on_upgrades_changed()`（吸收范围、分身）。`rare_placeholder.tres` 已不用。池内要有至少两项不同且可授予的强化。层数及房间领取记录随本局快照，参数导入导出只包含配置。
 
 ## 参数与配置
 

@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resources/upgrades/rare_endless_spin.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -9,3 +10,4 @@ title = "永远不会停下你"
 description = "剑可以一直转：不限时间，不额外耗颜料，颜料用完也不停，松手才停（松手眩晕最多 2 秒）。"
 rarity = 1
 max_stacks = 1
+icon = ExtResource("2")

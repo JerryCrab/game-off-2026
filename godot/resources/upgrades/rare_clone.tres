@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resources/upgrades/rare_clone.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -9,3 +10,4 @@ title = "分身"
 description = "身边跟一个半透明分身，和你同色、同步出招，伤害 50%，生命是你上限的 50%。分身被打死后这项能力消失，之后才可能再掉。"
 rarity = 1
 max_stacks = 1
+icon = ExtResource("2")

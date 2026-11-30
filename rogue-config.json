@@ -299,6 +299,7 @@
 		"Rogue_boss_vine_sweep_range": 150.0,
 		"Rogue_boss_vine_sweep_warning": 0.6,
 		"Rogue_boss_vine_vine_damage": 12.0,
+		"Rogue_boss_vine_vine_health": 60.0,
 		"Rogue_boss_vine_vine_interval": 0.9,
 		"Rogue_boss_vine_vine_time": 8.0,
 		"Rogue_boss_vine_vine_warning": 1.0,

@@ -72,6 +72,10 @@ func _physics_process(delta: float) -> void:
 				fighter.call("apply_slow", hit_slow, slow_time)
 			if burst and from_player and not fighter is ShooterPlayer:
 				burst_requested.emit(hit.position, direction, damage)
+		elif from_player and hit.collider is StaticBody2D:
+			var vine := (hit.collider as StaticBody2D).get_parent() as ShooterRogueVineField
+			if vine != null:
+				vine.take_player_damage(damage, hit.position)
 		queue_free()
 		return
 	global_position = destination

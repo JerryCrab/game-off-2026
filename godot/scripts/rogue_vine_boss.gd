@@ -187,6 +187,7 @@ func _prepare_vines() -> void:
 		var field := _line_field(RogueArena.ray_to_room_edge(point, -axis), RogueArena.ray_to_room_edge(point, axis), radius,
 			_seconds("vine_damage"), _seconds("vine_time"))
 		field.blocks_player = true
+		field.max_health = _seconds("vine_health")
 		field.damage_interval = _seconds("vine_interval")
 		attack_root.add_child(field)
 

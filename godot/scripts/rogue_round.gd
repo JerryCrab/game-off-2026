@@ -52,6 +52,7 @@ static var endless_stage := 0
 static var endless_seed := 0
 static var endless_rooms: Array[Dictionary] = []
 static var endless_offer_available := false
+static var end_screen_frame: ImageTexture
 static var shift_hint_enabled := true
 static var god_mode := false
 ## 跨房间继承玩家状态（生命、颜料、武器、当前颜色）。
@@ -1570,6 +1571,18 @@ func _show_victory() -> void:
 	_leaving = true
 	carried_state = _capture_player_state()
 	endless_offer_available = true
+	_open_end_screen()
+
+
+func _open_end_screen() -> void:
+	if DisplayServer.get_name() != "headless":
+		set_process_input(false)
+		get_tree().paused = true
+		await RenderingServer.frame_post_draw
+		var frame := get_viewport().get_texture().get_image()
+		if frame != null and not frame.is_empty():
+			end_screen_frame = ImageTexture.create_from_image(frame)
+		get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/victory_screen.tscn")
 
 
@@ -1777,7 +1790,7 @@ func _finish() -> void:
 	if endless_stage > 0:
 		_finished = true
 		_leaving = true
-		get_tree().change_scene_to_file.call_deferred("res://scenes/victory_screen.tscn")
+		_open_end_screen.call_deferred()
 		return
 	var dropped := ""
 	var special: ShooterWeapon = _player.player_state.special_weapon

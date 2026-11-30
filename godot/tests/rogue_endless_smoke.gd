@@ -42,6 +42,7 @@ func _run() -> void:
 	if not await _until(func() -> bool: return _in_scene(Victory), true):
 		_finish()
 		return
+	_test_victory_credits()
 	var next := current_scene.find_child("ContinuePlaying", true, false) as Button
 	_check(next != null and next.is_visible_in_tree(), "Campaign victory offers to continue")
 	if next == null:
@@ -182,6 +183,34 @@ func _run() -> void:
 	await scene_changed
 	_check(_in_scene(Game) and _stage() == 0 and _step() == 0, "The title starts a fresh campaign")
 	_finish()
+
+
+func _test_victory_credits() -> void:
+	var shade := current_scene.get_node("VictoryShade") as ColorRect
+	_check(shade.color.a > 0.0 and shade.color.a < 1.0 and not paused,
+		"The result has a translucent shade and its controls are active")
+	if DisplayServer.get_name() != "headless":
+		var snapshot := current_scene.get_node_or_null("FrozenRoom") as TextureRect
+		_check(snapshot != null and snapshot.texture is ImageTexture and snapshot.texture.get_width() > 0,
+			"The native result holds a still image of the previous viewport")
+		if snapshot != null and snapshot.texture != null:
+			var image := snapshot.texture.get_image()
+			var colors := {}
+			for x in range(1, 10):
+				for y in range(1, 10):
+					colors[image.get_pixel(image.get_width() * x / 10, image.get_height() * y / 10)] = true
+			_check(colors.size() > 4, "The captured frame contains rendered room content")
+	var credits := current_scene.find_child("Credits", true, false) as Button
+	var page := current_scene.find_child("CreditsPage", true, false) as VBoxContainer
+	credits.pressed.emit()
+	var names: Array[String] = []
+	for child in page.get_children():
+		if child is Label:
+			names.append(child.text)
+	_check(page.is_visible_in_tree() and not credits.is_visible_in_tree()
+		and names == ["制作人名单", "余乃风辰紫是也", "亦凛"], "Credits shows the two names from the resource")
+	(page.get_node("Back") as Button).pressed.emit()
+	_check(not page.is_visible_in_tree() and credits.is_visible_in_tree(), "Back restores the result actions")
 
 
 func _test_description_pools() -> void:

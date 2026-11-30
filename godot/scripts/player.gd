@@ -731,6 +731,7 @@ func spin_strike_from(origin: Vector2, from: float, sweep: float, scale: float, 
 			sword.hit_stun)
 		if sword.hit_slow > 0.0 and enemy.has_method("apply_slow"):
 			enemy.call("apply_slow", sword.hit_slow, sword.slow_time)
+	_strike_vines(origin, blade, sword.reach, sweep * 0.5, damage, hits, now)
 	return dealt
 
 
@@ -879,6 +880,7 @@ func strike_from(origin: Vector2, aim: Vector2, damage: float, hue: ShooterColor
 				enemy.colored_knockback(direction * melee_weapon.knockback * push_scale, melee_weapon.hit_stun, hue)
 		if melee_weapon != null and melee_weapon.hit_slow > 0.0 and enemy.has_method("apply_slow"):
 			enemy.call("apply_slow", melee_weapon.hit_slow, melee_weapon.slow_time)
+	_strike_vines(origin, aim, reach, half_angle, damage)
 	if knife:
 		for node in get_tree().get_nodes_in_group(&"shooter_projectiles"):
 			var projectile := node as ShooterProjectile
@@ -886,6 +888,18 @@ func strike_from(origin: Vector2, aim: Vector2, damage: float, hue: ShooterColor
 				projectile.set_physics_process(false)
 				projectile.queue_free()
 	return dealt
+
+
+func _strike_vines(origin: Vector2, aim: Vector2, reach: float, half_angle: float, damage: float,
+		hits: Dictionary = {}, now := 0.0) -> void:
+	for vine: ShooterRogueVineField in get_tree().get_nodes_in_group(ShooterRogueVineField.DAMAGEABLE_GROUP):
+		var id := vine.get_instance_id()
+		if not vine.can_take_damage() or now - float(hits.get(id, -INF)) < SPIN_REHIT:
+			continue
+		var impact := vine.melee_contact(origin, aim, reach, half_angle)
+		if impact.is_finite() and _clear_between(origin, impact):
+			hits[id] = now
+			vine.take_player_damage(damage, impact)
 
 
 func _knife_kills(enemy: ShooterFighter) -> bool:

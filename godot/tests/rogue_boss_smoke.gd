@@ -579,6 +579,7 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 	warning_shot._physics_process(0.14)
 	_check(not warning_shot.is_queued_for_deletion() and (warning_shot.global_position - midpoint).dot(normal) < 0.0,
 		"Player projectiles pass through the warning before the vine becomes solid")
+	_check(is_equal_approx(vine.health, 60.0), "Warning vines start at full health")
 	warning_shot.queue_free()
 	_player.global_position = midpoint + normal * 45.0
 	await _until_state(State.REST, 80)
@@ -592,6 +593,7 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 	shot.set_physics_process(false)
 	shot._physics_process(0.14)
 	_check(shot.is_queued_for_deletion(), "The solid vine intercepts a player projectile")
+	_check(is_equal_approx(vine.health, 50.0), "The first projectile damages the vine without removing it")
 	_player.global_position = midpoint + normal * 120.0
 	await _ticks(2)
 	var hostile := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
@@ -609,6 +611,22 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 		var wall_collision := _player.move_and_collide(Vector2(90, 0), true)
 		_check(wall_collision != null and wall_collision.get_collider() == vine._barrier,
 			"Walking next to the room wall cannot bypass the vine endpoint")
+
+
+func _test_vine_destruction(vine: ShooterRogueVineField) -> void:
+	var midpoint := vine.to_global((vine.start + vine.end) * 0.5)
+	var normal := vine.start.direction_to(vine.end).orthogonal()
+	_player.global_position = midpoint + normal * 45.0
+	_player.strike_from(_player.global_position, -normal, 15.0, WHITE, 50.0, 0.6, null, true)
+	_check(is_equal_approx(vine.health, 35.0), "A melee swing also damages the vine")
+	var final_shot := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
+		true, 35.0, WHITE) as ShooterProjectile
+	final_shot.set_physics_process(false)
+	final_shot._physics_process(0.14)
+	_check(vine.is_queued_for_deletion() and final_shot.is_queued_for_deletion(), "A lethal hit destroys the vine")
+	await _ticks(2)
+	_check(not is_instance_valid(vine) and _player.move_and_collide(-normal * 90.0, true) == null,
+		"The destroyed vine no longer blocks movement")
 
 
 func _vine_spans_room(vine: ShooterRogueVineField) -> bool:
@@ -647,8 +665,10 @@ func _test_vine_seeds(boss: ShooterRogueVineBoss, sets: int) -> void:
 		and shots[7].is_equal_approx(player_directions[7]),
 		"Seeds re-aim on each wave and use one or two color sets by phase")
 	if sets == 1:
-		var vine := boss.attack_root.get_child(0) as ShooterRogueVineField
+		var vine := boss.attack_root.get_child(0) as ShooterRogueVineField if boss.attack_root.get_child_count() > 0 else null
 		_check(vine != null and vine.active_left > 5.0, "Vine remains solid through a later attack")
+		if vine != null:
+			await _test_vine_destruction(vine)
 	boss.projectile_requested.disconnect(observe)
 	boss.clear_attacks()
 	await _ticks(2)

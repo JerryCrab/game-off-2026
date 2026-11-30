@@ -6,6 +6,7 @@ const GAME_SCENE := "res://scenes/rogue_demo.tscn"
 const TITLE := "COLORFORT"
 const TITLE_FONT_SIZE := 112
 const TITLE_GLOW := preload("res://resources/vfx/light-particle-pack-v1/radial_soft_256.png")
+const CREDITS := preload("res://resources/credits.tres")
 const TITLE_HUES: Array[ShooterColor.Hue] = [
 	ShooterColor.Hue.RED, ShooterColor.Hue.GREEN, ShooterColor.Hue.BLUE,
 	ShooterColor.Hue.WHITE, ShooterColor.Hue.BLACK, ShooterColor.Hue.RED,
@@ -18,10 +19,14 @@ var _actions: VBoxContainer
 var _buttons: VBoxContainer
 var _settings: ShooterRogueDisplayMenu
 var _settings_button: Button
+var _credits_page: VBoxContainer
+var _credits_button: Button
 
 
 func _ready() -> void:
 	get_window().content_scale_size = ShooterRogueHUD.DESIGN_SIZE
+	if victory:
+		_build_victory_backdrop()
 	var center := CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -59,6 +64,8 @@ func _ready() -> void:
 			_buttons.move_child(first, 0)
 		first.grab_focus()
 		_button("PlayAgain", "再来一把", _play)
+		_credits_button = _button("Credits", "制作人名单", _open_credits)
+		_build_credits(center)
 	else:
 		_button("StartGame", "进入游戏", _play).grab_focus()
 		_settings_button = _button("Settings", "设置", _open_settings)
@@ -67,6 +74,63 @@ func _ready() -> void:
 		_settings.name = "DisplaySettings"
 		_settings.back_requested.connect(_close_settings)
 		add_child(_settings)
+
+
+func _build_victory_backdrop() -> void:
+	if RogueRound.end_screen_frame != null:
+		var snapshot := TextureRect.new()
+		snapshot.name = "FrozenRoom"
+		snapshot.texture = RogueRound.end_screen_frame
+		RogueRound.end_screen_frame = null
+		snapshot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		snapshot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		snapshot.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(snapshot)
+		snapshot.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.name = "VictoryShade"
+	shade.color = Color(0.025, 0.04, 0.055, 0.58)
+	shade.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+
+
+func _build_credits(center: CenterContainer) -> void:
+	_credits_page = VBoxContainer.new()
+	_credits_page.name = "CreditsPage"
+	_credits_page.add_theme_constant_override("separation", 20)
+	center.add_child(_credits_page)
+	_credits_page.hide()
+	_credit_line("制作人名单", 64)
+	for producer: String in CREDITS.data:
+		_credit_line(producer, 32)
+	var back := Button.new()
+	back.name = "Back"
+	back.text = "返回"
+	back.custom_minimum_size.y = 58.0
+	back.add_theme_font_size_override("font_size", 26)
+	back.pressed.connect(_close_credits)
+	_credits_page.add_child(back)
+
+
+func _credit_line(caption: String, font_size: int) -> void:
+	var label := Label.new()
+	label.text = caption
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	_credits_page.add_child(label)
+
+
+func _open_credits() -> void:
+	_actions.hide()
+	_credits_page.show()
+	(_credits_page.get_node("Back") as Button).grab_focus()
+
+
+func _close_credits() -> void:
+	_credits_page.hide()
+	_actions.show()
+	_credits_button.grab_focus()
 
 
 func _wordmark() -> HBoxContainer:
@@ -141,8 +205,12 @@ func _close_settings() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _settings == null or not _settings.visible or not event.is_action_pressed("ui_cancel"):
+	if not event.is_action_pressed("ui_cancel"):
 		return
-	if not _settings.close_popup():
-		_close_settings()
-	get_viewport().set_input_as_handled()
+	if _credits_page != null and _credits_page.visible:
+		_close_credits()
+		get_viewport().set_input_as_handled()
+	elif _settings != null and _settings.visible:
+		if not _settings.close_popup():
+			_close_settings()
+		get_viewport().set_input_as_handled()

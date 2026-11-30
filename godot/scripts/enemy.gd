@@ -389,6 +389,5 @@ func _draw_combat_backlight() -> void:
 			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 72.0,
 				Color(color.lightened(0.50), 0.72))
 		ShooterColor.Relation.DISADVANTAGE:
-			# 加宽深色光晕，让暗场中的提示仍保留可见轮廓。
-			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 92.0,
-				Color(color.darkened(0.62), 0.90))
+			# 加宽黑色光晕，让暗场中的提示仍保留可见轮廓。
+			ShooterVfx.centered(self, ShooterVfx.STATE_BACKLIGHT, Vector2.ZERO, Vector2.ONE * 92.0, Color.BLACK)

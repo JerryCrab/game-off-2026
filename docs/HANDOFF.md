@@ -1,4 +1,4 @@
-# 交接说明（2026-12-01，v0.6.35）
+# 交接说明（2026-12-01，v0.6.36）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -30,7 +30,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `rogue_pause_menu.gd` / `rogue_display_menu.gd` / `rogue_menu.gd` | 玩家设置同窗分页、显示偏好、独立测试配置入口 |
 | `rare_ability_choice.gd` | 普通清房与稀有能力共用的金色暂停选择窗口，房间管理待选奖励和授予状态 |
 | `enemy_body_frames.gd` | 缓存敌人轮廓和 Boss 明暗网格。实时战斗色和现有命中分色由各敌人脚本提供 |
-| `enemy.gd` | 敌人：攻击、被击退与停顿、体积推挤让位、精英外圈和按敌人本色区分深浅的克制背光 |
+| `enemy.gd` | 敌人：攻击、被击退与停顿、体积推挤让位、精英外圈和本色浅光／黑光克制背光 |
 | `enemy_behavior.gd` | 敌人状态机：追击、冲刺、变色、受击反应（近战反扑 / 远程找掩体） |
 | `rogue_enemy_behavior.gd` | 肉鸽房间的出场行为：巡逻、警戒、风筝、包抄、据守、静止 |
 | `arena.gd` / `rogue_arena.gd` | 场地、寻路、掩体查找；肉鸽房间 24×16 格、出口、岔路门和发光边框 |

@@ -700,7 +700,7 @@ func _build_status() -> void:
 			enemy.brace_flash = 0.18
 		else:
 			enemy.immune_flash = 0.25
-	var related := _card("克制背光 · 同色浅光 / 深光 / 无")
+	var related := _card("克制背光 · 同色浅光 / 黑光 / 无")
 	_fixture(related, RogueArena.new(), Vector2(-80, -125))
 	var observer := _hidden_target(related)
 	observer.combat_color = RED

@@ -49,8 +49,10 @@ func _physics_process(delta: float) -> void:
 	var distance := minf(distance_left, speed * step_time)
 	var destination := global_position + direction * distance
 	var targets := ShooterArena.ENEMY if from_player else ShooterArena.PLAYER
-	var ray := PhysicsRayQueryParameters2D.create(
-		global_position, destination, ShooterArena.WORLD | targets)
+	var collision_layers := ShooterArena.WORLD | targets
+	if from_player:
+		collision_layers |= ShooterArena.PLAYER_BARRIER
+	var ray := PhysicsRayQueryParameters2D.create(global_position, destination, collision_layers)
 	ray.hit_from_inside = true
 	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty():

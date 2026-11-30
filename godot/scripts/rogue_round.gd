@@ -8,7 +8,7 @@ extends "res://scripts/round.gd"
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 const RoguePauseMenu := preload("res://scripts/rogue_pause_menu.gd")
-const RareAbilityChoice := preload("res://scripts/rare_ability_choice.gd")
+const AbilityChoice := preload("res://scripts/rare_ability_choice.gd")
 const RogueMenu := preload("res://scripts/rogue_menu.gd")
 const RogueSettings := preload("res://scripts/rogue_settings.gd")
 const RogueSettingsMenu := preload("res://scripts/rogue_settings_menu.gd")
@@ -112,15 +112,16 @@ const CHAIN_RADIUS := 100.0
 const CHAIN_DAMAGE := 15.0
 const CHAIN_DELAY := 0.12
 const BURST_SCALE := 0.3
-var _pending_rare := 0
-var _rare_choice: RareAbilityChoice
-var _rare_options: Array[ShooterUpgrade] = []
-var _rare_paused := false
+enum RewardKind { RARE, ROOM_CLEAR }
+
+var _pending_choices: Array[RewardKind] = []
+var _ability_choice: AbilityChoice
+var _choice_options: Array[ShooterUpgrade] = []
+var _choice_paused := false
 var _clone: ShooterPlayerClone
 var _ability_drops: Array[ShooterUpgradePickup] = []
 
 var _entry_upgrades: Dictionary
-var _upgrade_pickups: Array[ShooterUpgradePickup] = []
 var _room: Dictionary
 var _rules: Dictionary
 var _wave := 0
@@ -200,7 +201,7 @@ func _ready() -> void:
 	_player.apply_experiment_settings(_experiment_settings, true)
 	_player.weapon_inventory = true
 	_apply_weapon_progress()
-	## 能力先恢复：生命上限等数值要在套用进房 / 继承状态之前算好。稀有能力不在二选一池里，两个池都要给。
+	## 能力先恢复：生命上限等数值要在套用进房 / 继承状态之前算好。稀有能力和普通能力使用各自的奖励池，恢复时载入两类资源。
 	var catalog: Array[ShooterUpgrade] = upgrade_pool.duplicate()
 	catalog.append_array(rare_pool)
 	_player.player_state.upgrades.restore(run_upgrades, catalog)
@@ -460,10 +461,10 @@ func _build_hud() -> void:
 	hud.add_child(_rogue_pause_menu)
 	_rogue_pause_menu.resume_requested.connect(_close_menu)
 	_rogue_pause_menu.test_requested.connect(_open_test_menu)
-	_rare_choice = RareAbilityChoice.new()
-	_rare_choice.name = "RareAbilityChoice"
-	hud.add_child(_rare_choice)
-	_rare_choice.chosen.connect(_grant_rare_choice)
+	_ability_choice = AbilityChoice.new()
+	_ability_choice.name = "AbilityChoice"
+	hud.add_child(_ability_choice)
+	_ability_choice.chosen.connect(_grant_ability_choice)
 
 
 func _build_battle_viewport() -> void:
@@ -573,15 +574,14 @@ func _physics_process(delta: float) -> void:
 	_update_shift_hint(delta)
 	_track_lost_weapons()
 	_update_ability_drops()
-	if _pending_rare > 0:
-		if not _cleared and _wave >= _max_wave and _alive_count() == 0 and not _summon_pending:
+	if not _pending_choices.is_empty():
+		if not _cleared and _wave_timer.is_stopped() and not _summon_pending and _wave >= _max_wave and _alive_count() == 0:
 			_release_buckets(_wave)
 			_room_cleared()
-		_present_rare_choice()
-		if _rare_paused:
+		_present_ability_choice()
+		if _choice_paused:
 			return
 	if _cleared:
-		_update_upgrade_pickups()
 		_reveal_branch()
 		_check_doors()
 		return
@@ -596,6 +596,7 @@ func _physics_process(delta: float) -> void:
 	if _wave >= _max_wave:
 		if alive == 0:
 			_room_cleared()
+			_present_ability_choice()
 		return
 	var threshold := int(_rules["next_wave"])
 	if alive > threshold:
@@ -1024,7 +1025,7 @@ func _drop_abilities(enemy: ShooterEnemy, boss: bool) -> void:
 	if _loot_rng.randf() * 100.0 < common:
 		_spawn_ability(at + Vector2(-22.0, 0.0), _draw_ability(upgrade_pool))
 	if _loot_rng.randf() * 100.0 < rare:
-		_pending_rare += 1
+		_pending_choices.append(RewardKind.RARE)
 
 
 func _draw_ability(pool: Array[ShooterUpgrade]) -> ShooterUpgrade:
@@ -1042,7 +1043,6 @@ func _spawn_ability(at: Vector2, upgrade: ShooterUpgrade) -> void:
 		return
 	var pickup := ShooterUpgradePickup.new()
 	pickup.upgrade = upgrade
-	pickup.auto_collect = true
 	pickup.position = at.clamp(RogueArena.ROOM.position + Vector2(30.0, 30.0), RogueArena.ROOM.end - Vector2(30.0, 30.0))
 	_world.add_child.call_deferred(pickup)
 	_ability_drops.append(pickup)
@@ -1169,55 +1169,12 @@ func _room_cleared() -> void:
 		text += "，上方黄色岔路通往%s" % branch["name"]
 	if _drop_reward_weapon():
 		text = "武器大师倒下了，掉出%s（按住连射，子弹自动变克制色）！走过去按 E 拿起，再走右边出口" % ROOM_WEAPONS[_room["reward_weapon"]].title
-	_spawn_upgrade_choices()
-	if not _upgrade_pickups.is_empty():
-		text += "\n靠近强化按 F 二选一"
+	if not claimed_upgrade_rooms.has(_room["id"]):
+		_pending_choices.append(RewardKind.ROOM_CLEAR)
 	if not granted.is_empty():
 		text += "\n没捡的武器已放进武器栏：%s（数字键或 Tab 切换）" % "、".join(granted)
 	_show_banner(text, true)
 	_update_spawn_status()
-
-
-func _spawn_upgrade_choices() -> void:
-	if claimed_upgrade_rooms.has(_room["id"]):
-		return
-	var pair := _player.player_state.upgrades.draw_pair(upgrade_pool)
-	if pair.is_empty():
-		return
-	var positions := _upgrade_positions()
-	for index in range(positions.size()):
-		var pickup := ShooterUpgradePickup.new()
-		pickup.upgrade = pair[index]
-		pickup.position = positions[index]
-		_world.add_child(pickup)
-		_upgrade_pickups.append(pickup)
-
-
-## 优先把两件强化放在玩家附近可直达的位置，避开墙体和门。
-func _upgrade_positions() -> Array[Vector2]:
-	var area := RogueArena.ROOM.grow(-55.0)
-	var candidates: Array[Vector2] = []
-	for x in range(ceili(area.position.x), floori(area.end.x), 24):
-		for y in range(ceili(area.position.y), floori(area.end.y), 24):
-			var at := Vector2(x, y)
-			if _rogue_arena.cover_boxes().any(func(box: Rect2) -> bool: return box.grow(24.0).has_point(at)):
-				continue
-			candidates.append(at)
-	var player_at := _player.global_position
-	var target := player_at.lerp(RogueArena.ROOM.get_center(), 0.24)
-	candidates.sort_custom(func(a: Vector2, b: Vector2) -> bool:
-		return a.distance_squared_to(target) < b.distance_squared_to(target))
-	for require_sight in [true, false]:
-		var positions: Array[Vector2] = []
-		for at in candidates:
-			if at.distance_to(player_at) < 48.0 or (require_sight and not _player.has_clear_shot(at)):
-				continue
-			if not positions.is_empty() and at.distance_to(positions[0]) < 108.0:
-				continue
-			positions.append(at)
-			if positions.size() == 2:
-				return positions
-	return []
 
 
 ## ===== 肉鸽能力（v0.6.27）=====
@@ -1228,54 +1185,58 @@ func _apply_magnet() -> void:
 
 
 ## 每个待选奖励按授予上限重新筛选池，再显示一到两个选项。
-func _present_rare_choice() -> void:
-	if _pending_rare <= 0:
-		_close_rare_choice()
-		return
+func _present_ability_choice() -> void:
+	while not _pending_choices.is_empty():
+		var rare := _pending_choices[0] == RewardKind.RARE
+		_choice_options = _draw_reward_options(rare_pool if rare else upgrade_pool)
+		if not _choice_options.is_empty():
+			_choice_paused = true
+			get_tree().paused = true
+			_player.resume_input()
+			_ability_choice.open(_choice_options, rare)
+			return
+		_pending_choices.pop_front()
+	_close_ability_choice()
+
+
+func _draw_reward_options(pool: Array[ShooterUpgrade]) -> Array[ShooterUpgrade]:
 	var candidates: Array[ShooterUpgrade] = []
 	var seen: Dictionary[StringName, bool] = {}
-	for upgrade in rare_pool:
+	for upgrade in pool:
 		if upgrade != null and upgrade.id not in seen and _player.player_state.upgrades.can_grant(upgrade):
 			seen[upgrade.id] = true
 			candidates.append(upgrade)
-	if candidates.is_empty():
-		_pending_rare = 0
-		_close_rare_choice()
-		return
-	for index in range(candidates.size() - 1, 0, -1):
-		var other := _loot_rng.randi_range(0, index)
-		var upgrade := candidates[index]
-		candidates[index] = candidates[other]
-		candidates[other] = upgrade
-	candidates.resize(mini(2, candidates.size()))
-	_rare_options = candidates
-	_rare_paused = true
-	get_tree().paused = true
-	_player.resume_input()
-	_rare_choice.open(_rare_options)
+	var options: Array[ShooterUpgrade] = []
+	for index in mini(2, candidates.size()):
+		var chosen := _loot_rng.randi_range(0, candidates.size() - 1)
+		options.append(candidates[chosen])
+		candidates.remove_at(chosen)
+	return options
 
 
-func _grant_rare_choice(upgrade: ShooterUpgrade) -> void:
-	if not _rare_paused or upgrade not in _rare_options:
+func _grant_ability_choice(upgrade: ShooterUpgrade) -> void:
+	if not _choice_paused or upgrade not in _choice_options:
 		return
-	_rare_options.clear()
+	_choice_options.clear()
 	if _player.player_state.upgrades.grant(upgrade):
-		_pending_rare -= 1
-		_show_notice("获得稀有能力 · %s" % upgrade.title)
-	_present_rare_choice.call_deferred()
+		var kind: RewardKind = _pending_choices.pop_front()
+		if kind == RewardKind.ROOM_CLEAR:
+			claimed_upgrade_rooms[_room["id"]] = true
+		_show_notice(("获得稀有能力 · " if kind == RewardKind.RARE else "获得强化 · ") + upgrade.title)
+	_present_ability_choice.call_deferred()
 
 
-func _close_rare_choice() -> void:
-	if not _rare_paused:
+func _close_ability_choice() -> void:
+	if not _choice_paused:
 		return
-	_rare_paused = false
-	_rare_choice.hide()
+	_choice_paused = false
+	_ability_choice.hide()
 	_player.resume_input()
 	get_tree().paused = false
 
 
 func _exit_tree() -> void:
-	if _rare_paused:
+	if _choice_paused:
 		get_tree().paused = false
 
 
@@ -1374,25 +1335,6 @@ func _spawn_sword_wave(origin: Vector2, direction: Vector2, damage: float, hue: 
 	wave.knockback = sword.knockback * 0.5 * _player.player_state.knockback_dealt_scale()
 	wave.hit_stun = sword.hit_stun
 
-
-func _update_upgrade_pickups() -> void:
-	var reached: ShooterUpgradePickup
-	for pickup in _upgrade_pickups:
-		pickup.in_reach = (_player.global_position.distance_to(pickup.global_position) <= pickup.REACH
-			and _player.has_clear_shot(pickup.global_position))
-		if pickup.in_reach:
-			reached = pickup
-	if reached == null or not Input.is_action_just_pressed("collect_upgrade"):
-		return
-	if not _player.player_state.upgrades.grant(reached.upgrade):
-		_show_notice("这项强化已达到叠加上限")
-		return
-	claimed_upgrade_rooms[_room["id"]] = true
-	_show_notice("获得强化 · " + reached.upgrade.title)
-	for pickup in _upgrade_pickups:
-		pickup.queue_free()
-	_upgrade_pickups.clear()
-	_banner.text = _banner.text.get_slice("\n", 0)
 
 
 func _on_upgrades_changed() -> void:
@@ -1750,7 +1692,7 @@ func _start_new_run() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _rare_paused:
+	if _choice_paused:
 		if event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
 		return
@@ -1792,7 +1734,7 @@ func _open_menu() -> void:
 
 
 func _open_test_menu() -> void:
-	if not _test_tools_enabled or _rare_paused:
+	if not _test_tools_enabled or _choice_paused:
 		return
 	get_tree().paused = true
 	_rogue_pause_menu.hide()

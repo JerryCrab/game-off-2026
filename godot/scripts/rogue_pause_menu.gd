@@ -42,7 +42,7 @@ func _ready() -> void:
 	_help.custom_minimum_size.y = 230
 	stack.add_child(_help)
 	var label := Label.new()
-	label.text = "WASD 移动 · 鼠标瞄准 · 左键攻击\nE 拾取武器 · F 选择普通清房能力\n数字键或滚轮切换武器 · 长按 Tab 打开武器轮盘\n左 Shift 单击换色、双击回白、长按打开换色轮盘\n阵亡后按 R 回到存档点"
+	label.text = "WASD 移动 · 鼠标瞄准 · 左键攻击\nE 拾取武器 · 在奖励弹窗中选择能力\n数字键或滚轮切换武器 · 长按 Tab 打开武器轮盘\n左 Shift 单击换色、双击回白、长按打开换色轮盘\n阵亡后按 R 回到存档点"
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_constant_override("line_spacing", 10)
 	_help.add_child(label)

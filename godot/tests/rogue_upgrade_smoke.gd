@@ -34,19 +34,19 @@ func _run() -> void:
 	CFG.current()["globals"]["ability_drop"] = 0.0
 	CFG.current()["globals"]["elite_ability_drop"] = 0.0
 	await _clear_room([ATTACK, SPEED])
-	var picks := _pickups()
-	_check(picks.size() == 2, "Normal wave completion drops exactly two upgrades")
+	var picks := _options()
+	_check(paused and picks.size() == 2, "Normal wave completion pauses with two upgrade options")
 	if picks.size() != 2:
 		quit(1)
 		return
-	_check(picks[0].upgrade.id != picks[1].upgrade.id, "Room offers have distinct IDs")
+	_check(picks[0].id != picks[1].id, "Room offers have distinct IDs")
 	_check(is_zero_approx(_player.player_state.upgrades.modifier(ShooterUpgrade.ATTACK_DAMAGE)),
 		"Offering an upgrade does not apply it")
-	await _press_collect()
-	_check(_pickups().size() == 2, "Remote selection is rejected")
+	var modal := _round.get_node("HUD/AbilityChoice") as Control
+	_check(modal.visible and _round.get("_cleared"), "Choice is presented after clear settlement")
 	await _take(ATTACK.id)
-	_check(_pickups().is_empty() and not is_instance_valid(picks[0]) and not is_instance_valid(picks[1]),
-		"Choosing one removes both pickups")
+	_check(_options().is_empty() and not paused and not modal.visible,
+		"Choosing one closes the modal and resumes")
 	_check(_stacks(ATTACK) == 1 and _stacks(SPEED) == 0, "Exactly one reward is granted")
 	_check(_round.get_node("HUD/RogueHUD/UpgradeInventory").find_child("attack", true, false) != null,
 		"Chosen reward shows its HUD icon")
@@ -71,7 +71,7 @@ func _run() -> void:
 	await scene_changed
 	_bind()
 	await _clear_room()
-	_check(_pickups().is_empty(), "Revisiting a claimed room cannot grant another choice")
+	_check(_options().is_empty(), "Revisiting a claimed room cannot grant another choice")
 	_round.call("_choose_room", ROOMS.index_of("3"))
 	await scene_changed
 	_bind()
@@ -89,7 +89,7 @@ func _run() -> void:
 	_check(_round.get("room_index") == ROOMS.index_of("3") and _stacks(ATTACK) == 1 and _stacks(SPEED) == 0,
 		"Death restores the checkpoint inventory")
 	await _clear_room([ATTACK, SPEED])
-	_check(_pickups().size() == 2, "Checkpoint rollback restores reward eligibility")
+	_check(_options().size() == 2, "Checkpoint rollback restores reward eligibility")
 	var carried_attack := _stacks(ATTACK)
 	var carried_rate := _stacks(SPEED) + 1
 	await _take(SPEED.id)
@@ -98,30 +98,36 @@ func _run() -> void:
 	await scene_changed
 	_bind()
 	await _clear_room()
+	var black_tide_options := _options()
+	if not black_tide_options.is_empty():
+		await _take(black_tide_options[0].id)
+	carried_attack = _stacks(ATTACK)
+	carried_rate = _stacks(SPEED)
+	var carried_move := _stacks(MOVE)
 	_player.global_position = RogueArena.BRANCH_DOOR.get_center()
 	await scene_changed
 	_bind()
 	_check(_round.get("room_index") == ROOMS.index_of("S") and _stacks(SPEED) == carried_rate and _stacks(ATTACK) == carried_attack,
 		"Entering the hidden branch carries the upgrades")
 	await _clear_room([SPEED, MOVE])
-	_check(_pickups().size() == 2, "Clearing the optional vault also offers a reward")
+	_check(_options().size() == 2, "Clearing the optional vault also offers a reward")
 	await _take(MOVE.id)
-	_check(_stacks(MOVE) == 1 and _stacks(SPEED) == carried_rate, "Picking move speed only adds the selected upgrade")
+	_check(_stacks(MOVE) == carried_move + 1 and _stacks(SPEED) == carried_rate, "Picking move speed only adds the selected upgrade")
 	_check(_round.get_node("HUD/RogueHUD/UpgradeInventory").find_child("move_speed", true, false) != null,
 		"Move speed reward shows its HUD icon")
 	_player.global_position = RogueArena.EXIT_DOOR.get_center()
 	await scene_changed
 	_bind()
-	_check(_round.get("room_index") == ROOMS.index_of("5") and _stacks(MOVE) == 1,
+	_check(_round.get("room_index") == ROOMS.index_of("5") and _stacks(MOVE) == carried_move + 1,
 		"Vault reward carries to the final boss")
 	var move_button := _round.get_node("HUD/RogueMenu").find_child("Grant_move_speed", true, false) as Button
 	_round.call("_open_test_menu")
 	move_button.pressed.emit()
 	_round.call("_close_menu")
 	_player.weapon = AUTOMATIC
-	var expected_speed := _player.move_speed * 1.1
-	_check(_stacks(MOVE) == 2 and is_equal_approx(_player.movement_speed_limit(false), expected_speed),
-		"The Esc button adds a second +5% stack")
+	var expected_speed := _player.move_speed * (1.0 + 0.05 * (carried_move + 2))
+	_check(_stacks(MOVE) == carried_move + 2 and is_equal_approx(_player.movement_speed_limit(false), expected_speed),
+		"The Esc button adds another +5% stack")
 	_check(is_equal_approx(_player.movement_speed_limit(true),
 		expected_speed * _player.configured_weapon().firing_move_scale),
 		"Firing applies the weapon multiplier to the boosted movement speed")
@@ -138,7 +144,7 @@ func _run() -> void:
 	_bind()
 	_check(_player.player_state.upgrades.snapshot().is_empty(), "New run starts without upgrades")
 	await _clear_room()
-	_check(_pickups().size() == 2, "New run resets claimed-room markers")
+	_check(_options().size() == 2, "New run resets claimed-room markers")
 	print("Rogue upgrade smoke checks: %d total, %d failed" % [_checks, _failed])
 	quit(1 if _failed else 0)
 
@@ -272,28 +278,20 @@ func _clear_room(pool: Array[ShooterUpgrade] = []) -> void:
 
 
 func _take(id: StringName) -> void:
-	for pick in _pickups():
-		if pick.upgrade.id == id:
-			_player.global_position = pick.global_position
-			await _press_collect()
+	var options := _options()
+	for index in options.size():
+		if options[index].id == id:
+			var modal := _round.get_node("HUD/AbilityChoice")
+			var choice := modal.find_child("AbilityChoice%d" % (index + 1), true, false) as Button
+			choice.pressed.emit()
+			await process_frame
+			await process_frame
 			return
 	_check(false, "Requested example should be offered")
 
 
-func _press_collect() -> void:
-	var key := InputEventKey.new()
-	key.physical_keycode = KEY_F
-	key.pressed = true
-	Input.parse_input_event(key)
-	await physics_frame
-	await physics_frame
-	key.pressed = false
-	Input.parse_input_event(key)
-	await physics_frame
-
-
-func _pickups() -> Array[ShooterUpgradePickup]:
-	return (_round.get("_upgrade_pickups") as Array[ShooterUpgradePickup]).duplicate()
+func _options() -> Array[ShooterUpgrade]:
+	return (_round.get("_choice_options") as Array[ShooterUpgrade]).duplicate()
 
 
 func _stacks(upgrade: ShooterUpgrade) -> int:

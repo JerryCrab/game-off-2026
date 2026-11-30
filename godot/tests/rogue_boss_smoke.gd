@@ -573,6 +573,13 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 	other.queue_free()
 	var midpoint := (vine.start + vine.end) * 0.5
 	var normal := vine.start.direction_to(vine.end).orthogonal()
+	var warning_shot := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
+		true, 10.0, WHITE) as ShooterProjectile
+	warning_shot.set_physics_process(false)
+	warning_shot._physics_process(0.14)
+	_check(not warning_shot.is_queued_for_deletion() and (warning_shot.global_position - midpoint).dot(normal) < 0.0,
+		"Player projectiles pass through the warning before the vine becomes solid")
+	warning_shot.queue_free()
 	_player.global_position = midpoint + normal * 45.0
 	await _until_state(State.REST, 80)
 	var collision := _player.move_and_collide(-normal * 90.0)
@@ -584,9 +591,16 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 		true, 10.0, WHITE) as ShooterProjectile
 	shot.set_physics_process(false)
 	shot._physics_process(0.14)
-	_check(not shot.is_queued_for_deletion() and (shot.global_position - midpoint).dot(normal) < 0.0,
-		"Player bullets pass through the same solid vine")
-	shot.queue_free()
+	_check(shot.is_queued_for_deletion(), "The solid vine intercepts a player projectile")
+	_player.global_position = midpoint + normal * 120.0
+	await _ticks(2)
+	var hostile := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
+		false, 10.0, WHITE) as ShooterProjectile
+	hostile.set_physics_process(false)
+	hostile._physics_process(90.0 / hostile.launch_speed)
+	_check(not hostile.is_queued_for_deletion() and (hostile.global_position - midpoint).dot(normal) < 0.0,
+		"Enemy bullets can still pass through the vine")
+	hostile.queue_free()
 	var walkable := RogueArena.ROOM.grow(-ShooterFighter.BODY_RADIUS - 0.25)
 	for wall_y in [walkable.position.y, walkable.end.y]:
 		var cross_at: Vector2 = Geometry2D.segment_intersects_segment(vine.start, vine.end,

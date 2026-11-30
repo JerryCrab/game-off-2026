@@ -1,4 +1,4 @@
-# 交接说明（2026-12-01，v0.6.30）
+# 交接说明（2026-12-01，v0.6.31）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -28,7 +28,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `weapon_wheel.gd` | 长按 Tab 的武器轮盘（子弹时间，鼠标指向、松开确认），武器缩略图、当前装备高亮与特殊武器金色 |
 | `weapon_thumbnail.gd` | 左栏和轮盘共享的武器缩略图绘制，武器资源可填专用图 |
 | `rogue_pause_menu.gd` / `rogue_display_menu.gd` / `rogue_menu.gd` | 玩家设置同窗分页、显示偏好、独立测试配置入口 |
-| `rare_ability_choice.gd` | 稀有能力的暂停选择窗口，房间管理待选奖励和授予状态 |
+| `rare_ability_choice.gd` | 普通清房与稀有能力共用的金色暂停选择窗口，房间管理待选奖励和授予状态 |
 | `enemy_body_frames.gd` | 缓存敌人轮廓和 Boss 明暗网格。实时战斗色和现有命中分色由各敌人脚本提供 |
 | `enemy.gd` | 敌人：攻击、被击退与停顿、体积推挤让位、精英外圈和颜色克制背光 |
 | `enemy_behavior.gd` | 敌人状态机：追击、冲刺、变色、受击反应（近战反扑 / 远程找掩体） |
@@ -41,7 +41,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `rogue_rooms.gd` | 敌人类型数值、房间数据、路线 `RUN` |
 | `rogue_boss.gd` | 赤焰三角与潮汐圆环的招式，Boss 共用阶段、冷却和攻击清理逻辑 |
 | `rogue_boss_field.gd` / `rogue_boss_bubble.gd` | 地火、水墙、漩涡和可击破的追踪泡泡 |
-| `rogue_vine_boss.gd` / `rogue_vine_field.gd` | 藤蔓方阵的九格碰撞、双色连发、玩家专属藤蔓碰撞层和激光 |
+| `rogue_vine_boss.gd` / `rogue_vine_field.gd` | 藤蔓方阵的九格碰撞、双色连发、藤蔓阻挡玩家与我方弹幕，激光共享预警绘制 |
 | `rogue_core_boss.gd` | 虚色之核的复合招式、半血无敌转场、二阶段火痕镀层及随机召唤 |
 | `weapon_master.gd` | 第 4.5 关的黑色精英「武器大师」：五种武器按距离组连招的状态机、预警和武器绘制 |
 | `rogue_boss_tuning.gd` | Boss 默认参数、输入精度和调整范围 |
@@ -50,7 +50,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `experiment_menu.gd` / `rogue_settings_menu.gd` | 设置菜单（肉鸽 7 页）及配置导入导出 |
 | `experiment_config_file.gd` / `rogue_config_file.gd` | 配置文件读写、校验、缺项补全 |
 | `pickup.gd` / `weapon_pickup.gd` | 颜料掉落、颜料桶、武器拾取（含「遗落」） |
-| `upgrade.gd` / `upgrade_inventory.gd` / `upgrade_pickup.gd` | 能力资源契约（14 个数值字段 + 稀有能力 `RARE_*` id）、按 ID 记层数与加总修正、场内二选一掉落 |
+| `upgrade.gd` / `upgrade_inventory.gd` / `upgrade_pickup.gd` | 能力资源契约（14 个数值字段 + 稀有能力 `RARE_*` id）、按 ID 记层数与加总修正、普通能力拾取与能力池抽取 |
 | `player_clone.gd` | 稀有能力「分身」：跟随玩家、同步挥砍 / 转剑（开枪由 `rogue_round.gd` 同步）、会被敌弹打死 |
 | `ring_fx.gd` | 一圈扩散的光环特效（冲击波、连锁反应爆炸） |
 | `projectile.gd` | 子弹，带击退、叠加编号；`deflect()` 被剑旋转弹开后变成玩家方子弹 |

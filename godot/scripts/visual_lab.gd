@@ -4,6 +4,7 @@ extends Control
 const ROUND := preload("res://scripts/round.gd")
 const ROOMS := preload("res://scripts/rogue_rooms.gd")
 const PauseMenu := preload("res://scripts/rogue_pause_menu.gd")
+const AbilityChoice := preload("res://scripts/rare_ability_choice.gd")
 const MENU := preload("res://scripts/rogue_menu.gd")
 const SETTINGS_MENU := preload("res://scripts/rogue_settings_menu.gd")
 const MAIN := preload("res://scenes/main.tscn")
@@ -44,6 +45,7 @@ var _hud_menu: Control
 var _settings_menu: ShooterExperimentMenu
 var _wheel: ShooterColorWheel
 var _pause_menu: PauseMenu
+var _ability_choice: AbilityChoice
 var _weapon_wheel: ShooterWeaponWheel
 var _result: Control
 var _settings := ShooterExperimentSettings.new()
@@ -108,6 +110,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_wheel.close()
 		elif is_instance_valid(_result) and _result.visible:
 			_result.hide()
+		elif is_instance_valid(_ability_choice) and _ability_choice.visible:
+			_ability_choice.hide()
 		elif is_instance_valid(_weapon_wheel) and _weapon_wheel.visible:
 			_weapon_wheel.close()
 		elif is_instance_valid(_pause_menu) and _pause_menu.visible:
@@ -261,12 +265,10 @@ func _build_icons() -> void:
 	nearby.weapon = WEAPONS[1]
 	_fixture(_card("可交换武器"), nearby, Vector2(155, 68))
 	for upgrade in UPGRADES:
-		var stage := _card(upgrade.title + " · 地面与拾取高亮")
-		for index in 2:
-			var reward := ShooterUpgradePickup.new()
-			reward.upgrade = upgrade
-			reward.in_reach = index == 1
-			_fixture(stage, reward, Vector2(94 + index * 122, 65))
+		var stage := _card(upgrade.title + " · 普通掉落")
+		var reward := ShooterUpgradePickup.new()
+		reward.upgrade = upgrade
+		_fixture(stage, reward, Vector2(155, 65))
 	var drops := _card("回血与金币")
 	_pickup(drops, Vector2(115, 70), ShooterPickup.Kind.HEALTH)
 	_pickup(drops, Vector2(195, 70), ShooterPickup.Kind.COIN)
@@ -701,6 +703,7 @@ func _build_hud(scroll: ScrollContainer) -> void:
 	_button(buttons, "Esc 暂停", _show_room_menu)
 	_button(buttons, "测试配置", _show_test_menu)
 	_button(buttons, "显示设置", _show_display)
+	_button(buttons, "能力二选一", _show_ability_choice)
 	_button(buttons, "结算提示", _show_result)
 
 
@@ -760,6 +763,16 @@ func _show_settings() -> void:
 func _show_display() -> void:
 	_show_room_menu()
 	_pause_menu.show_display()
+
+
+func _show_ability_choice() -> void:
+	if not is_instance_valid(_ability_choice):
+		_ability_choice = AbilityChoice.new()
+		_ability_choice.z_index = 12
+		add_child(_ability_choice)
+		_ability_choice.process_mode = Node.PROCESS_MODE_ALWAYS
+		_ability_choice.chosen.connect(func(_upgrade: ShooterUpgrade) -> void: _ability_choice.hide())
+	_ability_choice.open([UPGRADES[0], UPGRADES[1]], false)
 
 
 func _show_result() -> void:

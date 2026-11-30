@@ -176,7 +176,7 @@ func refresh_player(player: ShooterPlayer) -> void:
 	var damage := "攻击力  %s" % _number(player.weapon_output(weapon))
 	if weapon.projectile_count > 1:
 		damage += " / 颗 · %d 颗" % weapon.projectile_count
-	var interval := "攻击间隔  %s 秒" % _number(player.player_state.attack_interval(weapon))
+	var interval := "攻击间隔  %s s" % _number(player.player_state.attack_interval(weapon))
 	if weapon.windup > 0.0:
 		interval += "\n攻击前摇  %s 秒" % _number(player.player_state.attack_windup(weapon))
 	_refresh_weapon_icons(player)

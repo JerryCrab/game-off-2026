@@ -52,6 +52,7 @@ func _inspect_hud() -> void:
 		and _round.call("battle_pointer_position", field.end) == RogueArena.ROOM.end, "Both board corners map into world coordinates")
 	var stats := _hud.get_node("WeaponStats") as Label
 	_check(_hud.get_node("WeaponThumbnails/WeaponSlot1").tooltip_text == "小刀", "Initial weapon thumbnail identifies the knife")
+	_check(stats.text.contains("攻击间隔  0.3 s"), "Weapon attack interval uses the s unit")
 	# 教学房默认只持有小刀和手枪，模拟之后取得其他常驻武器。
 	_player.player_state.weapons.append_array([SWORD, SHOTGUN, AUTOMATIC])
 	_player.equip_slot(_player.weapon_slots().find(SWORD))
@@ -211,6 +212,7 @@ func _inspect_route() -> void:
 	var arena := _round.find_child("Arena", true, false) as RogueArena
 	var no_rare: Array[ShooterUpgrade] = []
 	_round.set("rare_pool", no_rare)
+	_round.set("upgrade_pool", no_rare)
 	_check(arena.branch_hidden and not arena.branch_open(), "Black Tide starts with its secret entrance hidden")
 	_round.set("god_mode", true)
 	for wave in range(3):
@@ -228,15 +230,23 @@ func _inspect_route() -> void:
 	await _ticks(66)
 	_round.call("_kill_all_enemies")
 	await _ticks(4)
-	var choice := _round.get_node("HUD/RareAbilityChoice") as Control
-	var first := choice.find_child("RareChoice1", true, false) as Button
-	var second := choice.find_child("RareChoice2", true, false) as Button
+	var choice := _round.get_node("HUD/AbilityChoice") as Control
+	var first := choice.find_child("AbilityChoice1", true, false) as Button
+	var second := choice.find_child("AbilityChoice2", true, false) as Button
 	_check(paused and choice.visible and first != null and second != null and first.text != second.text,
 		"Vault defeat opens a paused choice with distinct abilities")
 	if first != null:
 		first.pressed.emit()
 		await process_frame
-	_check(not paused and not choice.visible, "Taking the rare ability resumes gameplay")
+		await process_frame
+	var common := choice.find_child("AbilityChoice1", true, false) as Button
+	_check(paused and choice.visible and common != null and common != first,
+		"Taking the rare ability immediately opens an independent room-clear choice")
+	if common != null:
+		common.pressed.emit()
+		await process_frame
+		await process_frame
+	_check(not paused and not choice.visible, "Completing both choices resumes gameplay")
 	var rewards := get_nodes_in_group(&"shooter_weapon_pickups")
 	_check(rewards.any(func(node: Node) -> bool:
 		return node is ShooterWeaponPickup and (node as ShooterWeaponPickup).weapon.kind == ShooterWeapon.Kind.RAINBOW),

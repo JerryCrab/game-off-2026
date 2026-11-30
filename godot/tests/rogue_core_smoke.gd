@@ -329,11 +329,16 @@ func _test_fire_and_summons() -> void:
 	_check(not arena.exit_open and _round.call("_alive_count") == 3 and not _round.get("_summon_pending"),
 		"Core defeat cancels the pending summon and the three live melee enemies keep the exit closed")
 	_round.call("_kill_all_enemies")
-	await _ticks(4)
-	_check(arena.exit_open, "Defeating the remaining summons opens the exit")
-	_player.global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
 	await scene_changed
-	_check(current_scene.get("room_index") == Rooms.index_of("1"), "Final exit finishes the run and returns to the tutorial")
+	_check(current_scene.scene_file_path == "res://scenes/victory_screen.tscn",
+		"Clearing the final encounter automatically opens the victory page")
+	var replay := current_scene.find_child("PlayAgain", true, false) as Button
+	_check(replay != null and replay.is_visible_in_tree(), "The victory page offers a new run")
+	if replay == null:
+		return
+	replay.pressed.emit()
+	await scene_changed
+	_check(current_scene.get("room_index") == Rooms.index_of("1"), "Replay starts a fresh run in the tutorial")
 
 
 func _until(condition: Callable, limit: int) -> void:

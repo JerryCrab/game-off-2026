@@ -1,10 +1,10 @@
-# 交接说明（2026-12-01，v0.6.36）
+# 交接说明（2026-12-01，v0.6.37）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
 ## 项目是什么
 
-GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是换颜色：红克绿、绿克蓝、蓝克红，左 Shift 换色。Godot 4.7.2，GDScript（全部写类型）。当前主场景是肉鸽房间测试 `godot/scenes/rogue_demo.tscn`（F5）；原来的颜料实验是 `pigment_experiment.tscn`（在编辑器里打开后 F6）。
+GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是换颜色：红克绿、绿克蓝、蓝克红，左 Shift 换色。Godot 4.7.2，GDScript（全部写类型）。F5 打开 COLORFORT 标题页 `godot/scenes/title_screen.tscn`，肉鸽房间测试 `godot/scenes/rogue_demo.tscn` 也可单独用 F6 运行；原来的颜料实验是 `pigment_experiment.tscn`（在编辑器里打开后 F6）。
 
 UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器中按 F6 打开。展示样本使用实战脚本绘图，位置、时间和样本标签在 `visual_lab.gd` 里布置。[临时视觉盘点](临时视觉盘点.md)。项目内使用的 Brackeys 素材集中在 `godot/resources/vfx/brackeys/`，绘制入口见 `vfx.gd`，素材用途见 [v0.6.2 日志](../dev_log/2026-11-29_v0.6.2_战斗特效素材.md)。Boss 状态贴图使用 `godot/resources/vfx/light-particle-pack-v1/`，实线圆状态盘点见 [v0.6.4 日志](../dev_log/2026-11-29_v0.6.4_Boss状态特效.md)。水墙、玩家本体分别使用 `godot/resources/vfx/waterfall/` 和 `godot/resources/vfx/free-textures-of-light/` 的图集，来源见 [v0.6.7 日志](../dev_log/2026-11-29_v0.6.7_水墙与玩家光晕.md)。肉鸽房间纹理存放于 `godot/resources/textures/bat/`，由 `rogue_arena.gd` 按原有底色生成平铺贴图。藤蔓图集存放在 `godot/resources/vfx/alien-plant/`，由 `vfx.gd` 裁出中间 32×32 方块并去底后平铺。
 
@@ -38,7 +38,8 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 | `round.gd` | 颜料实验的回合逻辑，肉鸽回合的父类 |
 | `rogue_round.gd` | 肉鸽测试：路线推进、存档点、武器栏进度（`run_weapons`）、特殊武器遗落、波次、清房吸收、能力掉落、强化二选一及进房／存档快照、Esc 菜单 |
 | `rogue_hud.gd` | 路线与房间波次、玩家状态及武器实时读数、Boss 血条和强化图标、层数、悬浮说明 |
-| `rogue_display_menu.gd` | 窗口尺寸和全屏预览、显示器可用区域限制、本机显示偏好 |
+| `rogue_display_menu.gd` | 标题与暂停菜单共享的窗口尺寸、全屏预览和本机显示偏好 |
+| `front_page.gd` | 纯文字标题、显示设置入口和最终房间自动触发的通关页面 |
 | `rogue_rooms.gd` | 敌人类型数值、房间数据、路线 `RUN` |
 | `rogue_boss.gd` | 赤焰三角与潮汐圆环的招式，Boss 共用阶段、冷却和攻击清理逻辑 |
 | `rogue_boss_field.gd` / `rogue_boss_bubble.gd` | 地火、水墙、漩涡和可击破的追踪泡泡 |

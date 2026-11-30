@@ -588,6 +588,9 @@ func _physics_process(delta: float) -> void:
 		if _choice_paused:
 			return
 	if _cleared:
+		if _room["id"] == RogueRooms.FINAL_BOSS_ROOM:
+			_show_victory()
+			return
 		_reveal_branch()
 		_check_doors()
 		return
@@ -1166,8 +1169,8 @@ func _room_cleared() -> void:
 		if is_instance_valid(pickup):
 			_collect_ability(pickup)
 	var text := "房间清空！走进右边的绿色出口进入下一个房间"
-	if not in_branch and run_step + 1 >= run_rooms.size():
-		text = "最后一个房间清空！走进出口完成本局"
+	if _room["id"] == RogueRooms.FINAL_BOSS_ROOM:
+		text = "最后一个房间清空！"
 	if _rogue_arena.branch_hidden:
 		text += "。上方墙上好像有道裂缝"
 	elif _rogue_arena.has_branch:
@@ -1472,7 +1475,7 @@ func _check_doors() -> void:
 		_leave_room(true)
 
 
-## 走出房间：带着当前状态进入路线上的下一个房间，或进入岔路房间。走完路线后开始新的一局。
+## 走出房间后带着当前状态进入路线上的下一个房间，或进入岔路房间。
 func _leave_room(branch: bool) -> void:
 	_leaving = true
 	carried_state = _capture_player_state()
@@ -1484,12 +1487,24 @@ func _leave_room(branch: bool) -> void:
 		branch_completed = true
 	in_branch = false
 	if run_step + 1 >= run_rooms.size():
-		_new_run()
-		notice = "一局完成！已从头开始新的一局（路线重新抽取）"
-		_load_room(run_rooms[0], "fresh")
+		_show_victory()
 		return
 	run_step += 1
 	_load_room(run_rooms[run_step], "carry")
+
+
+func _show_victory() -> void:
+	_leaving = true
+	get_tree().change_scene_to_file("res://scenes/victory_screen.tscn")
+
+
+static func prepare_new_run() -> void:
+	_new_run()
+	room_index = run_rooms[0]
+	next_load = "fresh"
+	carried_state.clear()
+	entry_state.clear()
+	notice = ""
 
 
 ## 抽一条新路线：每一步从候选房间里随机选一个。存档点回到开头，遗落的武器清空。
@@ -1692,7 +1707,7 @@ func _respawn_at_checkpoint() -> void:
 
 
 func _start_new_run() -> void:
-	_new_run()
+	prepare_new_run()
 	notice = "新的一局：路线已重新抽取"
 	_load_room(run_rooms[0], "fresh")
 

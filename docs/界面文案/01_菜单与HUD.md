@@ -106,3 +106,15 @@
 | [92](../../godot/scripts/weapon_wheel.gd#L92) | _draw_wheel | ` · 特殊` |
 | [95](../../godot/scripts/weapon_wheel.gd#L95) | _draw_wheel | `保持当前武器` |
 | [99](../../godot/scripts/weapon_wheel.gd#L99) | _draw_wheel | `子弹时间 · 鼠标指向选择 · 松开 Tab 确认` |
+
+## [front_page.gd](../../godot/scripts/front_page.gd)
+
+| 行 | 位置 | 当前中文原文 |
+| --- | --- | --- |
+| [26](../../godot/scripts/front_page.gd#L26) | _ready | `感谢游玩` |
+| [26](../../godot/scripts/front_page.gd#L26) | _ready | `COLORFORT` |
+| [32](../../godot/scripts/front_page.gd#L32) | _ready | `回到标题界面` |
+| [33](../../godot/scripts/front_page.gd#L33) | _ready | `再来一把` |
+| [35](../../godot/scripts/front_page.gd#L35) | _ready | `进入游戏` |
+| [36](../../godot/scripts/front_page.gd#L36) | _ready | `设置` |
+| [37](../../godot/scripts/front_page.gd#L37) | _ready | `退出游戏` |

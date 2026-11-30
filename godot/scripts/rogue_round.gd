@@ -81,8 +81,7 @@ const REGULAR_WEAPONS: Array[ShooterWeapon.Kind] = [ShooterWeapon.Kind.KNIFE, Sh
 ## 第一次进入时加载团队默认配置（godot/config/rogue_default.json）。
 static var defaults_loaded := false
 
-## 普通能力池（v0.6.27，策划在能力池表里定的）：普通怪按概率掉、清房二选一、Esc 测试按钮共用。
-@export var upgrade_pool: Array[ShooterUpgrade] = [
+const DEFAULT_UPGRADE_POOL: Array[ShooterUpgrade] = [
 	preload("res://resources/upgrades/attack.tres"),
 	preload("res://resources/upgrades/attack_rate.tres"),
 	preload("res://resources/upgrades/counter.tres"),
@@ -94,8 +93,7 @@ static var defaults_loaded := false
 	preload("res://resources/upgrades/knockback.tres"),
 	preload("res://resources/upgrades/magnet.tres"),
 ]
-## 稀有能力池：符合掉率的精英和 Boss 倒下后打开选择窗口。持有上限已满的能力不再入选。
-@export var rare_pool: Array[ShooterUpgrade] = [
+const DEFAULT_RARE_POOL: Array[ShooterUpgrade] = [
 	preload("res://resources/upgrades/rare_clone.tres"),
 	preload("res://resources/upgrades/rare_shockwave.tres"),
 	preload("res://resources/upgrades/rare_chain.tres"),
@@ -108,6 +106,10 @@ static var defaults_loaded := false
 	preload("res://resources/upgrades/rare_regen.tres"),
 	preload("res://resources/upgrades/rare_revive.tres"),
 ]
+## 普通能力池（v0.6.27，策划在能力池表里定的）：普通怪按概率掉、清房二选一、Esc 测试按钮共用。
+@export var upgrade_pool: Array[ShooterUpgrade] = DEFAULT_UPGRADE_POOL.duplicate()
+## 稀有能力池：符合掉率的精英和 Boss 倒下后打开选择窗口。持有上限已满的能力不再入选。
+@export var rare_pool: Array[ShooterUpgrade] = DEFAULT_RARE_POOL.duplicate()
 const CHAIN_RADIUS := 100.0
 const CHAIN_DAMAGE := 15.0
 const CHAIN_DELAY := 0.12

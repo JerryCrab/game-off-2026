@@ -2,6 +2,7 @@ extends Control
 ## 独立视觉基准。每个样本拥有自己的视口，实战脚本的呈现代码直接在样本里运行。
 
 const ROUND := preload("res://scripts/round.gd")
+const ROGUE_ROUND := preload("res://scripts/rogue_round.gd")
 const ROOMS := preload("res://scripts/rogue_rooms.gd")
 const PauseMenu := preload("res://scripts/rogue_pause_menu.gd")
 const AbilityChoice := preload("res://scripts/rare_ability_choice.gd")
@@ -252,6 +253,8 @@ func _pickup(parent: Node, at: Vector2, kind: ShooterPickup.Kind, hue := RED) ->
 
 
 func _build_icons() -> void:
+	_showcase_upgrades(ROGUE_ROUND.DEFAULT_UPGRADE_POOL, "普通强化")
+	_showcase_upgrades(ROGUE_ROUND.DEFAULT_RARE_POOL, "稀有强化")
 	for weapon in WEAPONS:
 		var stage := _card(weapon.title)
 		var pickup := ShooterWeaponPickup.new()
@@ -264,11 +267,6 @@ func _build_icons() -> void:
 	var nearby := ShooterWeaponPickup.new()
 	nearby.weapon = WEAPONS[1]
 	_fixture(_card("可交换武器"), nearby, Vector2(155, 68))
-	for upgrade in UPGRADES:
-		var stage := _card(upgrade.title + " · 普通掉落")
-		var reward := ShooterUpgradePickup.new()
-		reward.upgrade = upgrade
-		_fixture(stage, reward, Vector2(155, 65))
 	var drops := _card("回血与金币")
 	_pickup(drops, Vector2(115, 70), ShooterPickup.Kind.HEALTH)
 	_pickup(drops, Vector2(195, 70), ShooterPickup.Kind.COIN)
@@ -280,6 +278,15 @@ func _build_icons() -> void:
 	var skills := _card("特殊指示 · 冲刺箭头 / 变色三点")
 	_skill(_enemy(skills, Vector2(105, 80), RED), ShooterEnemyBehavior.State.CHASE)
 	_skill(_enemy(skills, Vector2(214, 80), BLUE, true), ShooterEnemyBehavior.State.CHASE)
+
+
+func _showcase_upgrades(pool: Array[ShooterUpgrade], category: String) -> void:
+	for upgrade in pool:
+		var stage := _card("%s · %s" % [upgrade.title, category])
+		var reward := ShooterUpgradePickup.new()
+		reward.name = String(upgrade.id)
+		reward.upgrade = upgrade
+		_fixture(stage, reward, Vector2(155, 65))
 
 
 func _build_actors() -> void:

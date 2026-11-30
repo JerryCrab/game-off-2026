@@ -14,6 +14,14 @@ const BOARD_POSITION := (Vector2(DESIGN_SIZE) - RogueArena.ROOM.size) * 0.5
 const PANEL_BOUNDS := Rect2(20, BOARD_POSITION.y, BOARD_POSITION.x - 40, RogueArena.ROOM.size.y)
 const PANEL_PADDING := 14.0
 const PANEL_CONTENT_WIDTH := PANEL_BOUNDS.size.x - 2.0 * PANEL_PADDING
+const GROUP_GAP := 21.0
+const PIGMENT_BAR_TOP := 165.0
+const PIGMENT_ROW_HEIGHT := 43.0
+const PIGMENT_BAR_HEIGHT := 6.0
+const WEAPON_TITLE_TOP := PIGMENT_BAR_TOP + 2.0 * PIGMENT_ROW_HEIGHT + PIGMENT_BAR_HEIGHT + GROUP_GAP
+const UPGRADES_TOP := 541.0
+const FOOTER_TEXT_SIZE := 18
+const FOOTER_BANNER_SIZE := 20
 const ROUTE_BOUNDS := Rect2(BOARD_POSITION.x, 4, RogueArena.ROOM.size.x, 51)
 const SIDE_BOUNDS := Rect2(BOARD_POSITION.x + RogueArena.ROOM.size.x + 44, BOARD_POSITION.y,
 	BOARD_POSITION.x - 64, RogueArena.ROOM.size.y)
@@ -26,6 +34,7 @@ var _health: Label
 var _color: Label
 var _stats: Label
 var _statuses: Label
+var _status_scroll: ScrollContainer
 var _upgrade_icons: GridContainer
 var _empty_upgrades: Label
 var _boss_label: Label
@@ -40,8 +49,6 @@ var _ratios: Array[float] = [0.0, 0.0, 0.0]
 var _pigment_labels: Array[Label]
 var _route: Array[Dictionary]
 var _route_step := 0
-var _route_branch := false
-var _branch_completed := false
 var _displayed_color := -1
 
 
@@ -52,19 +59,24 @@ func _ready() -> void:
 	_color = _panel_label("", 104, 24, 17, TEXT, "PlayerColor")
 	for index in range(3):
 		var hue := ShooterColor.PIGMENTS[index]
-		_pigment_labels.append(_panel_label("", 141 + index * 43, 20, 15,
+		_pigment_labels.append(_panel_label("", 141 + index * PIGMENT_ROW_HEIGHT, 20, 15,
 			ShooterColor.PALETTE[hue], "PlayerPigment%d" % index))
-	_panel_label("武器", 278, 19, 15, TEXT)
+	_panel_label("武器", WEAPON_TITLE_TOP, 19, 15, TEXT, "WeaponHeading")
 	_weapon_slots = GridContainer.new()
 	_weapon_slots.name = "WeaponThumbnails"
 	_weapon_slots.columns = 6
 	_weapon_slots.add_theme_constant_override("h_separation", 1)
-	_weapon_slots.position = PANEL_BOUNDS.position + Vector2(PANEL_PADDING, 303)
+	_weapon_slots.position = PANEL_BOUNDS.position + Vector2(PANEL_PADDING, WEAPON_TITLE_TOP + 25.0)
 	add_child(_weapon_slots)
-	_stats = _panel_label("", 348, 107, 14, TEXT, "WeaponStats")
+	_stats = _panel_label("", 0, 0, 14, TEXT, "WeaponStats")
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_statuses = _panel_label("", 461, 74, 15, GOLD, "CombatStatuses")
-	_panel_label("强化与遗物", 541, 23, 15, DIM)
+	_status_scroll = ScrollContainer.new()
+	_status_scroll.name = "CombatStatusScroll"
+	_status_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_status_scroll)
+	_statuses = _side_label(_status_scroll, 15, GOLD, "CombatStatuses")
+	_statuses.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel_label("强化与遗物", UPGRADES_TOP, 23, 15, DIM, "UpgradeHeading")
 	_empty_upgrades = _panel_label("暂无强化", 573, 26, 14, DIM)
 	var scroll := ScrollContainer.new()
 	scroll.name = "UpgradeInventory"
@@ -109,18 +121,17 @@ func _label(value: String, at: Vector2, extent: Vector2, font_size: int, tint: C
 	return label
 
 
-func _side_label(column: VBoxContainer, font_size: int, tint: Color, id: String) -> Label:
+func _side_label(column: Control, font_size: int, tint: Color, id: String) -> Label:
 	var label := _label("", Vector2.ZERO, Vector2.ZERO, font_size, tint, id)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.reparent(column, false)
 	return label
 
 
-func set_route(rooms: Array[Dictionary], step: int, branch: bool, branch_completed: bool) -> void:
+## run_step stays on the parent room during a hidden encounter.
+func set_route(rooms: Array[Dictionary], step: int) -> void:
 	_route = rooms
 	_route_step = step
-	_route_branch = branch
-	_branch_completed = branch_completed
 	queue_redraw()
 
 
@@ -176,6 +187,35 @@ func refresh_player(player: ShooterPlayer) -> void:
 		if statuses[status] > 0.0:
 			lines.append("%s  %.1f 秒" % [status, ceilf(statuses[status] * 10.0) / 10.0])
 	_statuses.text = "\n".join(lines)
+	_layout_weapon_stats()
+
+
+func _layout_weapon_stats() -> void:
+	var stats_top := _weapon_slots.position.y + _weapon_slots.get_combined_minimum_size().y + GROUP_GAP
+	_stats.position.y = stats_top
+	_stats.size.y = _stats.get_minimum_size().y
+	var status_top := stats_top + _stats.size.y + GROUP_GAP
+	var status_height := maxf(0.0, PANEL_BOUNDS.position.y + UPGRADES_TOP - 6.0 - status_top)
+	_status_scroll.position = Vector2(_stats.position.x, status_top)
+	_status_scroll.size = Vector2(PANEL_CONTENT_WIDTH, status_height)
+	_status_scroll.visible = not _statuses.text.is_empty() and status_height > 0.0
+
+
+## Keep the map free of message text even when several messages wrap at once.
+static func make_room_footer(parent: Node) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "RoomMessageScroll"
+	scroll.position = FOOTER_BOUNDS.position
+	scroll.size = FOOTER_BOUNDS.size
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var footer := VBoxContainer.new()
+	footer.name = "RoomMessages"
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_theme_constant_override("separation", 0)
+	scroll.add_child(footer)
+	return footer
 
 
 func refresh_upgrades(inventory: ShooterUpgradeInventory) -> void:
@@ -255,15 +295,14 @@ static func _number(value: float) -> String:
 
 
 func _draw() -> void:
-	draw_rect(SIDE_BOUNDS, PANEL)
-	draw_rect(SIDE_BOUNDS, BORDER, false, 1.0)
 	draw_rect(PANEL_BOUNDS, PANEL)
 	draw_rect(PANEL_BOUNDS, BORDER, false, 1.0)
 	var content_left := PANEL_BOUNDS.position.x + PANEL_PADDING
 	var panel_top := PANEL_BOUNDS.position.y
 	_bar(Rect2(content_left, panel_top + 84, PANEL_CONTENT_WIDTH, 8), _health_ratio, HEALTH)
 	for index in range(3):
-		_bar(Rect2(content_left, panel_top + 165 + index * 43, PANEL_CONTENT_WIDTH, 6),
+		_bar(Rect2(content_left, panel_top + PIGMENT_BAR_TOP + index * PIGMENT_ROW_HEIGHT,
+			PANEL_CONTENT_WIDTH, PIGMENT_BAR_HEIGHT),
 			_ratios[index], ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]])
 	_draw_route()
 	if _boss_progress >= 0.0:
@@ -287,14 +326,9 @@ func _draw_route() -> void:
 	for index in range(_route.size()):
 		var at := first + Vector2(index * spacing, 0)
 		var entry := _route[index]
-		var current := index == _route_step and not _route_branch
-		var passed := index < _route_step or (index == _route_step and _route_branch)
+		var current := index == _route_step
+		var passed := index < _route_step
 		draw_line(at, at + Vector2(spacing, 0), HEALTH.darkened(0.45) if passed else BORDER, 2.0, true)
-		if entry.get("branch", false):
-			var branch_at := at + Vector2(spacing * 0.42, 24.0)
-			var branch_tint := GOLD if _route_branch else (HEALTH.darkened(0.45) if _branch_completed else BORDER)
-			draw_line(at, branch_at, branch_tint, 2.0, true)
-			_route_node(branch_at, str(entry.get("branch_id", "S")), 10.0, _route_branch, _branch_completed, "treasury")
 		_route_node(at, str(entry["id"]), 14.0, current, passed, str(entry.get("type", "combat")))
 	_route_node(first + Vector2(spacing * _route.size(), 0), "终", 14.0, false, false, "combat")
 
@@ -302,8 +336,6 @@ func _draw_route() -> void:
 func _route_node(at: Vector2, caption: String, radius: float, current: bool, passed: bool, kind: String) -> void:
 	var tint := GOLD if current else (HEALTH if passed else DIM)
 	var fill := Color("#183137") if kind == "tutorial" else PANEL
-	if kind == "treasury":
-		fill = Color("#352d1f")
 	if kind == "boss":
 		fill = Color("#40262b")
 	draw_circle(at, radius, fill, true, -1.0, true)

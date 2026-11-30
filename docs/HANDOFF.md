@@ -1,4 +1,4 @@
-# 交接说明（2026-11-30，v0.6.29）
+# 交接说明（2026-12-01，v0.6.30）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -62,7 +62,7 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 - 肉鸽调试参数位于 Esc →「测试配置」→「参数设置」。玩家的操作说明和显示设置共用同一暂停窗口。测试入口默认在调试构建启用，可通过 `application/config/enable_test_tools` 覆盖。新增参数要做到：①设置菜单里有控件；②控件 `register` 进配置文件；③更新根目录的 `rogue-config.json`（团队共享的默认配置）。
 - 导入旧配置时，缺少的新参数会用当前值补上并提示缺了几项，所以加参数不会让队友的旧文件失效。
 - 策划自己调过的一份配置在 `godot/test.json`（颜料上限 30、剑和散弹击退 150、冲刺开启等），调手感时可以导入它对比。
-- 显示偏好保存在 `user://rogue-display.cfg`。肉鸽场景的 `BattleViewport/World` 在 1024×720 的独立视口中计算战斗，实际 936×624 地图在 1408×840 画布正中。`ShooterRogueHUD` 提供统一画布和地图位置，`rogue_round.gd` 的 `battle_pointer_position()` 按同一偏移映射瞄准坐标。
+- 显示偏好保存在 `user://rogue-display.cfg`。肉鸽场景的 `BattleViewport/World` 在 1024×720 的独立视口中计算战斗，实际 936×624 地图在 1408×840 画布正中。`ShooterRogueHUD` 提供统一画布和地图位置，`rogue_round.gd` 的 `battle_pointer_position()` 按同一偏移映射瞄准坐标。顶部进度使用主线路线和 `run_step`。黑色宝库沿用第四关索引，实际房间标题显示在右侧。
 
 ## 版本与日志约定
 

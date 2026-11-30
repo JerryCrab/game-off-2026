@@ -71,7 +71,8 @@ func _inspect_hud() -> void:
 	_player.player_state.splash_left = 1.25
 	await process_frame
 	await process_frame
-	var statuses := _hud.get_node("CombatStatuses") as Label
+	var status_scroll := _hud.get_node("CombatStatusScroll") as ScrollContainer
+	var statuses := status_scroll.get_node("CombatStatuses") as Label
 	var automatic := _player.configured_weapon()
 	var fire_speed := _player.move_speed * automatic.firing_move_scale
 	var weak_damage := automatic.damage * _player.experiment_settings.weakness_dealt
@@ -79,7 +80,27 @@ func _inspect_hud() -> void:
 		and stats.text.contains("攻击力  %s" % ShooterRogueHUD._number(weak_damage))
 		and statuses.text.contains("虚弱") and statuses.text.contains("溅色锁色"), "Live stats show active damage penalty and automatic fire movement limit")
 	_check(ShooterRogueHUD.PANEL_BOUNDS.encloses(stats.get_rect())
-		and ShooterRogueHUD.PANEL_BOUNDS.encloses(statuses.get_rect()), "Live readouts fit in the narrower panel")
+		and ShooterRogueHUD.PANEL_BOUNDS.encloses(status_scroll.get_rect()), "Live readouts fit in the narrower panel")
+	var last_bar_bottom := ShooterRogueHUD.PANEL_BOUNDS.position.y + ShooterRogueHUD.PIGMENT_BAR_TOP \
+		+ 2.0 * ShooterRogueHUD.PIGMENT_ROW_HEIGHT + ShooterRogueHUD.PIGMENT_BAR_HEIGHT
+	var heading := _hud.get_node("WeaponHeading") as Label
+	var weapons := _hud.get_node("WeaponThumbnails") as GridContainer
+	_check(is_equal_approx(heading.position.y - last_bar_bottom, ShooterRogueHUD.GROUP_GAP)
+		and is_equal_approx(stats.position.y - weapons.get_rect().end.y, ShooterRogueHUD.GROUP_GAP)
+		and is_equal_approx(status_scroll.position.y - stats.get_rect().end.y, ShooterRogueHUD.GROUP_GAP),
+		"Pigments, weapon slots, weapon stats and combat status use the same visible gap")
+	var footer := _round.get_node("HUD/RoomMessageScroll") as ScrollContainer
+	var footer_banner := footer.get_node("RoomMessages/RoomBanner") as Label
+	_check(footer.get_rect() == ShooterRogueHUD.FOOTER_BOUNDS and footer_banner.get_theme_font_size("font_size") > 16,
+		"Room messages use larger type inside a bounded footer")
+	var saved_banner := footer_banner.text
+	footer_banner.text = "连续多行教学说明\n".repeat(8).strip_edges()
+	await process_frame
+	await process_frame
+	var scrollbar := footer.get_v_scroll_bar()
+	_check(footer.get_rect() == ShooterRogueHUD.FOOTER_BOUNDS and scrollbar.max_value > scrollbar.page,
+		"Wrapped messages stay within the screen and remain reachable through scrolling")
+	footer_banner.text = saved_banner
 	_player.player_state.weakness_left = 0.0
 	_player.player_state.splash_left = 0.0
 	await process_frame
@@ -178,7 +199,7 @@ func _inspect_color_wheel() -> void:
 
 
 func _inspect_route() -> void:
-	_check(_hud.room_label.text.contains("1/6 波") and not _hud._route_branch,
+	_check(_hud.room_label.text.contains("1/6 波") and _hud._route_step == 0,
 		"Initially spawned tutorial wave 0 appears as the first real wave")
 	_round.call("_choose_room", ROOMS.index_of("4"))
 	await scene_changed
@@ -201,7 +222,9 @@ func _inspect_route() -> void:
 	_player.global_position = RogueArena.BRANCH_DOOR.get_center() + Vector2(0, 15)
 	await scene_changed
 	_bind()
-	_check(_hud._route_branch and _hud.room_label.text.begins_with("S"), "Vault highlights the active route branch")
+	_check(_hud._route[_hud._route_step]["id"] == "4"
+		and _hud._route.all(func(entry: Dictionary) -> bool: return entry["id"] != "S" and not entry.has("branch"))
+		and _hud.room_label.text.begins_with("S"), "The vault keeps stage four active in the main-only route")
 	await _ticks(66)
 	_round.call("_kill_all_enemies")
 	await _ticks(4)
@@ -221,8 +244,8 @@ func _inspect_route() -> void:
 	_player.global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
 	await scene_changed
 	_bind()
-	_check(not _hud._route_branch and _hud._route_step == 4 and _hud._branch_completed,
-		"Vault exit restores main-route highlight and records the completed branch")
+	_check(_hud._route[_hud._route_step]["id"] == "5" and _round.get("branch_completed"),
+		"Vault exit advances to stage five and records the completed branch")
 	_check(_round.get("_boss") is ShooterRogueCoreBoss and _hud.get_node("BossStatus").visible,
 		"Vault exit leads to the final Boss with a real health bar")
 

@@ -682,21 +682,18 @@ func _build_hud(scroll: ScrollContainer) -> void:
 	stage.add_child(hud)
 	var route: Array[Dictionary] = [
 		{"id": "1", "type": "tutorial"}, {"id": "2", "type": "combat"},
-		{"id": "3", "type": "boss"}, {"id": "4", "type": "combat", "branch": true, "branch_id": "S"},
+		{"id": "3", "type": "boss"}, {"id": "4", "type": "combat"},
 		{"id": "5", "type": "boss"},
 	]
-	hud.set_route(route, 2, false, false)
+	hud.set_route(route, 2)
 	hud.room_label.text = "第 3 关 · 双色 Boss\n1/1 波"
 	hud.set_room_description("这是潮汐圆环 Boss 的关卡和阶段介绍")
 	hud.set_boss("潮汐圆环", 231.0, 420.0, "阶段 1")
 	hud.refresh_player(player)
 	hud.refresh_upgrades(player.player_state.upgrades)
-	var footer := VBoxContainer.new()
-	footer.position = ShooterRogueHUD.FOOTER_BOUNDS.position
-	footer.size = ShooterRogueHUD.FOOTER_BOUNDS.size
-	stage.add_child(footer)
+	var footer := ShooterRogueHUD.make_room_footer(stage)
 	for caption in ["接近武器按 E 交换", "Shift · 试试切换克制色", "到达存档点"]:
-		var line := _label(footer, caption, 16)
+		var line := _label(footer, caption, ShooterRogueHUD.FOOTER_TEXT_SIZE)
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.modulate = Color("#f2c14e")
 	_button(buttons, "换色轮盘", func() -> void: _show_wheel(player))

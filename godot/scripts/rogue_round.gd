@@ -410,32 +410,25 @@ func _build_hud() -> void:
 	for index in run_rooms:
 		var data: Dictionary = RogueRooms.ROOMS[index]
 		var kind: String = data.get("type", "tutorial" if data["tier"] == 0 else "combat")
-		nodes.append({"id": data["id"], "branch": data.get("branch", false),
-			"branch_id": RogueRooms.BRANCH_ROOM, "type": kind})
-	_rogue_hud.set_route(nodes, run_step, in_branch, branch_completed)
+		nodes.append({"id": data["id"], "type": kind})
+	_rogue_hud.set_route(nodes, run_step)
 	_rogue_hud.refresh_player(_player)
 	_rogue_hud.refresh_upgrades(_player.player_state.upgrades)
 	_rogue_hud.set_room_description(str(_room.get("hud_intro", "")))
-	var footer := VBoxContainer.new()
-	footer.name = "RoomMessages"
-	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	footer.position = ShooterRogueHUD.FOOTER_BOUNDS.position
-	footer.size = ShooterRogueHUD.FOOTER_BOUNDS.size
-	footer.add_theme_constant_override("separation", 0)
-	hud.add_child(footer)
-	var tutorial := _footer_label(footer, "RoomTutorial", 13, Color("#9fb4bd"))
+	var footer := ShooterRogueHUD.make_room_footer(hud)
+	var tutorial := _footer_label(footer, "RoomTutorial", ShooterRogueHUD.FOOTER_TEXT_SIZE, Color("#9fb4bd"))
 	var tutorial_text := PackedStringArray()
 	for entry in _room.get("labels", []):
 		tutorial_text.append(str(entry[2]))
 	tutorial.text = " · ".join(tutorial_text)
 	tutorial.visible = not tutorial.text.is_empty()
-	_banner = _footer_label(footer, "RoomBanner", 16, Color("#f2f5ff"))
-	_notice = _footer_label(footer, "RoomNotice", 14, Color("#f2c14e"))
-	_shift_label = _footer_label(footer, "ShiftHint", 14, Color("#f2c14e"))
+	_banner = _footer_label(footer, "RoomBanner", ShooterRogueHUD.FOOTER_BANNER_SIZE, Color("#f2f5ff"))
+	_notice = _footer_label(footer, "RoomNotice", ShooterRogueHUD.FOOTER_TEXT_SIZE, Color("#f2c14e"))
+	_shift_label = _footer_label(footer, "ShiftHint", ShooterRogueHUD.FOOTER_TEXT_SIZE, Color("#f2c14e"))
 	_shift_label.hide()
 	_weapon_hint.reparent(footer, false)
 	_weapon_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_weapon_hint.add_theme_font_size_override("font_size", 14)
+	_weapon_hint.add_theme_font_size_override("font_size", ShooterRogueHUD.FOOTER_TEXT_SIZE)
 	hud.move_child($HUD/EndScreen, -1)
 	_test_tools_enabled = ProjectSettings.get_setting("application/config/enable_test_tools", OS.is_debug_build()) == true
 	_menu = RogueMenu.new()

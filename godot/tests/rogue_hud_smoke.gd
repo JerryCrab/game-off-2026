@@ -148,6 +148,10 @@ func _inspect_hud() -> void:
 		"Wrapped messages stay within the screen and remain reachable through scrolling")
 	footer_banner.text = saved_banner
 	_check(not _hud.get_node("BossStatus").visible, "Ordinary rooms keep boss row empty")
+	var route_map := _hud.get_node("RouteMap") as Control
+	_check(route_map.visible and route_map.get_rect().get_center().x == design.x * 0.5
+		and route_map.get_rect().end.y < ShooterRogueHUD.BOSS_BOUNDS.position.y,
+		"The campaign route is centered above the boss bar")
 	_hud.set_boss("测试目标", 35.0, 70.0, "阶段 2")
 	_check(_hud.get_node("BossStatus").text.contains("35 / 70") and _hud.get_node("BossStatus").text.contains("阶段 2")
 		and _hud.get_node("BossStatus").visible and ShooterRogueHUD.BOSS_BOUNDS.get_center().x == design.x * 0.5,

@@ -1,4 +1,24 @@
 {
+	"弹药 %d/%d": {
+		"en": "Ammo %d/%d",
+		"show": true
+	},
+	" · 剩余 %d 发，用尽后消失；子弹自动变成克制色": {
+		"en": " · %d rounds left. Breaks when empty. Bullets counter the target's color.",
+		"show": true
+	},
+	"E 换为 %s · 剩余 %d 发，用尽后消失；子弹自动变成克制色并消耗对应颜料，对白色和黑色使用白弹": {
+		"en": "E: Equip %s · %d rounds left. Breaks when empty. Bullets use matching counter-color paint and turn white against white or black foes.",
+		"show": true
+	},
+	"虚色之核掉落了彩虹枪，靠近后按 E 拾取": {
+		"en": "The Void Core dropped a Rainbow Gun. Approach and press E to pick it up.",
+		"show": true
+	},
+	"武器大师掉落了彩虹枪（%d 发），靠近后按 E 拾取，再走右边出口": {
+		"en": "The Weapon Master dropped a Rainbow Gun (%d rounds). Press E to pick it up, then take the exit on the right.",
+		"show": true
+	},
 	"无尽挑战结束": {
 		"en": "Endless Run Over",
 		"show": true

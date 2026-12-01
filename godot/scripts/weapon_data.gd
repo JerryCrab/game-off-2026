@@ -4,6 +4,7 @@ extends Resource
 ## RAINBOW 彩虹枪：以自动枪为模板（按住连射、散布随连射增长），子弹命中时自动变成克制目标的颜色（扣那种颜料），
 ## 目标是白色、黑色或没有那种颜料时按白色算。
 enum Kind { KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW }
+const RAINBOW_AMMO := 100
 
 ## 资源文件里写中文原文，载入时经 GameText 换成当前语言（v0.6.47）。
 @export var title: String:

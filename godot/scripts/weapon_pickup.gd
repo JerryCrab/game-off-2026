@@ -3,6 +3,8 @@ extends Node2D
 
 const PICKUP_RADIUS := 44.0
 
+var rainbow_ammo := ShooterWeapon.RAINBOW_AMMO
+
 @export var weapon: ShooterWeapon:
 	set(value):
 		weapon = value

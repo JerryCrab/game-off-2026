@@ -16,6 +16,7 @@ const GOLD := Color("#f2c14e")
 
 var slots: Array[ShooterWeapon] = []
 var current_index := 0
+var rainbow_ammo := 0
 ## 滚动中的偏移（单位：格）。切换瞬间设成新旧两格的差，随后补间回 0。
 var scroll := 0.0
 var _tween: Tween
@@ -30,8 +31,11 @@ func _init() -> void:
 
 
 ## 武器栏或当前武器变了就更新；只换了当前武器时播放滚动动画。
-func show_slots(weapons: Array[ShooterWeapon], equipped: ShooterWeapon) -> void:
+func show_slots(weapons: Array[ShooterWeapon], equipped: ShooterWeapon, ammo := 0) -> void:
 	var index := maxi(0, weapons.find(equipped))
+	if rainbow_ammo != ammo:
+		rainbow_ammo = ammo
+		queue_redraw()
 	if weapons == slots and index == current_index:
 		return
 	var animate := weapons == slots and not slots.is_empty()
@@ -47,6 +51,8 @@ func show_slots(weapons: Array[ShooterWeapon], equipped: ShooterWeapon) -> void:
 			delta += count
 		_start_scroll(float(delta))
 	else:
+		if _tween != null:
+			_tween.kill()
 		scroll = 0.0
 	queue_redraw()
 
@@ -98,7 +104,14 @@ func _draw_card(at: Vector2, weapon: ShooterWeapon, slot: int, distance: float) 
 	var font := ThemeDB.fallback_font
 	var font_size := int(round(lerpf(13.0, 17.0, focus)))
 	var text_left := box.position.x + 70.0 * scale
-	draw_string(font, Vector2(text_left, at.y + font_size * 0.35), weapon.title,
-		HORIZONTAL_ALIGNMENT_LEFT, box.end.x - text_left - 22.0 * scale, font_size, Color(tint, alpha))
+	var title_y := at.y + font_size * 0.35
+	var text_width := box.end.x - text_left - 22.0 * scale
+	if weapon.kind == ShooterWeapon.Kind.RAINBOW:
+		title_y = at.y - 2.0 * scale
+		var ammo_text := GameText.f("弹药 %d/%d", [rainbow_ammo, ShooterWeapon.RAINBOW_AMMO])
+		draw_string(font, Vector2(text_left, at.y + 17.0 * scale), ammo_text,
+			HORIZONTAL_ALIGNMENT_LEFT, text_width, int(round(13.0 * scale)), Color(tint, alpha))
+	draw_string(font, Vector2(text_left, title_y), weapon.title,
+		HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size, Color(tint, alpha))
 	draw_string(font, Vector2(box.end.x - 20.0 * scale, box.position.y + 15.0 * scale), str(slot + 1),
 		HORIZONTAL_ALIGNMENT_CENTER, 14.0 * scale, int(round(12.0 * scale)), Color(tint, alpha * 0.8))

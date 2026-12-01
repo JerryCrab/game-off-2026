@@ -77,7 +77,7 @@ static var checkpoint_step := 0
 static var checkpoint_branch := false
 static var rolled_mid_boss := RogueRooms.Encounter.TRIANGLE
 static var mid_boss_override := RogueRooms.Encounter.NORMAL
-## 阵亡时留在房间里的武器：房间 id → [{kind, pos}]。一局之内保留，捡走后移除。
+## 阵亡时留在房间里的武器：房间 id → [{kind, pos, rainbow_ammo}]。捡走后移除。
 static var lost_weapons: Dictionary = {}
 ## 下一个房间开场时显示的提示。
 static var notice := ""
@@ -406,6 +406,7 @@ func _capture_player_state() -> Dictionary:
 	var special: ShooterWeapon = _player.player_state.special_weapon
 	return {"room": _room["id"], "health": _player.health, "pigments": pigments,
 		"weapon": _player.weapon, "special": int(special.kind) if special != null else -1,
+		"rainbow_ammo": _player.player_state.rainbow_ammo,
 		"color": _player.combat_color}
 
 
@@ -416,6 +417,8 @@ func _apply_player_state(state: Dictionary) -> void:
 		_player._set_pigment(hue, minf(float(pigments[hue - ShooterColor.Hue.RED]), _player.pigment_limit(hue)))
 	var special := int(state.get("special", -1))
 	_player.player_state.special_weapon = ShooterExperimentSettings.WEAPONS[special] if special >= 0 else null
+	_player.player_state.rainbow_ammo = int(state.get("rainbow_ammo", ShooterWeapon.RAINBOW_AMMO)) \
+		if special == ShooterWeapon.Kind.RAINBOW else 0
 	var weapon: ShooterWeapon = state["weapon"]
 	if weapon != null and weapon in _player.weapon_slots():
 		_player.weapon = weapon
@@ -436,6 +439,7 @@ func _apply_weapon_progress() -> void:
 	for kind in kinds:
 		_player.player_state.weapons.append(ShooterExperimentSettings.WEAPONS[int(kind)])
 	_player.player_state.special_weapon = null
+	_player.player_state.rainbow_ammo = 0
 	_player.weapon = _player.player_state.weapons[0]
 
 
@@ -635,6 +639,7 @@ func _place_items() -> void:
 	for record: Dictionary in lost_weapons.get(_room["id"], []):
 		var pickup := ShooterWeaponPickup.new()
 		pickup.weapon = ShooterExperimentSettings.WEAPONS[int(record["kind"])]
+		pickup.rainbow_ammo = int(record.get("rainbow_ammo", ShooterWeapon.RAINBOW_AMMO))
 		pickup.lost = true
 		pickup.add_to_group(&"shooter_weapon_pickups")
 		pickup.position = record["pos"]
@@ -1128,6 +1133,7 @@ func _behavior_parameters(wander_radius: float, skills: Array[String]) -> Shoote
 
 func _enemy_died(enemy: ShooterEnemy) -> void:
 	if enemy == _boss:
+		_last_kill_at = enemy.global_position
 		ShooterDeathBurst.spawn(_world, _boss.global_position, _player.global_position, _boss.death_burst_hues(), 2.8)
 		_boss.clear_attacks()
 		_clear_room_hostiles()
@@ -1344,7 +1350,10 @@ func _room_cleared() -> void:
 		var branch: Dictionary = RogueRooms.ROOMS[RogueRooms.index_of(RogueRooms.BRANCH_ROOM)]
 		text += GameText.f("，上方黄色岔路通往%s", branch["name"])
 	if _drop_reward_weapon():
-		text = GameText.f("武器大师倒下了，掉出%s（按住连射，子弹自动变克制色）！走过去按 E 拿起，再走右边出口", ROOM_WEAPONS[_room["reward_weapon"]].title)
+		if endless_stage > 0:
+			text += "\n" + GameText.t("虚色之核掉落了彩虹枪，靠近后按 E 拾取")
+		else:
+			text = GameText.f("武器大师掉落了彩虹枪（%d 发），靠近后按 E 拾取，再走右边出口", ShooterWeapon.RAINBOW_AMMO)
 	if not claimed_upgrade_rooms.has(_room["id"]):
 		_pending_choices.append(RewardKind.ROOM_CLEAR)
 	if not granted.is_empty():
@@ -1547,6 +1556,10 @@ static func _restore_upgrade_progress(progress: Dictionary) -> void:
 ## 清房后掉落房间的奖励武器（彩虹枪），放在最后一个敌人倒下的地方。没有奖励时返回 false。
 func _drop_reward_weapon() -> bool:
 	var kind := str(_room.get("reward_weapon", ""))
+	if endless_stage > 0 and _room_encounter() == RogueRooms.Encounter.CORE:
+		var held := _player.player_state.special_weapon
+		if held == null or held.kind != ShooterWeapon.Kind.RAINBOW:
+			kind = "rainbow"
 	if kind.is_empty() or not ROOM_WEAPONS.has(kind):
 		return false
 	var pickup := ShooterWeaponPickup.new()
@@ -1830,7 +1843,7 @@ func _track_lost_weapons() -> void:
 		var record: Dictionary = entry[1]
 		var valid := is_instance_valid(entry[0]) and not (entry[0] as Node).is_queued_for_deletion()
 		var pickup: ShooterWeaponPickup = entry[0] if valid else null
-		if pickup != null and pickup.weapon != null and int(pickup.weapon.kind) == int(record["kind"]):
+		if pickup != null and pickup.lost and pickup.weapon != null and int(pickup.weapon.kind) == int(record["kind"]):
 			continue
 		var records: Array = lost_weapons.get(_room["id"], [])
 		records.erase(record)
@@ -1940,7 +1953,8 @@ func _finish() -> void:
 		var id: String = _room["id"]
 		if not lost_weapons.has(id):
 			lost_weapons[id] = []
-		(lost_weapons[id] as Array).append({"kind": int(special.kind), "pos": _player.global_position})
+		(lost_weapons[id] as Array).append({"kind": int(special.kind), "pos": _player.global_position,
+			"rainbow_ammo": _player.player_state.rainbow_ammo})
 		dropped = special.title
 	super._finish()
 	var save: Dictionary = RogueRooms.ROOMS[_checkpoint_room()]

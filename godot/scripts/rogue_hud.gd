@@ -3,7 +3,7 @@ extends Control
 ## 肉鸽战斗 HUD（v0.6.48 起不再有侧边栏）：地图铺满屏幕，信息叠在四角。
 ## - 左上：生命条和红、绿、蓝三条颜料槽，槽下面一排强化图标（鼠标悬停显示说明）。
 ## - 右下：武器轮换预览（ShooterWeaponCarousel），换武器时上下滚动。
-## - 右上：房间名和波次；Boss 战时顶部中间是 Boss 血条。
+## - 顶部：路线图和 Boss 血条；右上：房间名和波次。
 ## - 底部中间：横幅、提示、拾取说明（make_room_footer）。
 ## 玩家走到左上或右下的面板下面时，面板变淡，不挡视线。
 
@@ -31,7 +31,8 @@ const UPGRADE_TOP := VITALS_BOUNDS.end.y + 6.0
 const CAROUSEL_SIZE := Vector2(204, 178)
 const CAROUSEL_BOUNDS := Rect2(Vector2(DESIGN_SIZE) - CAROUSEL_SIZE - Vector2(MARGIN, MARGIN), CAROUSEL_SIZE)
 const ROOM_INFO_BOUNDS := Rect2(DESIGN_SIZE.x - MARGIN - 300.0, MARGIN, 300.0, 90.0)
-const BOSS_BOUNDS := Rect2(DESIGN_SIZE.x * 0.5 - 280.0, MARGIN, 560.0, 34.0)
+const ROUTE_BOUNDS := Rect2(DESIGN_SIZE.x * 0.5 - 260.0, MARGIN, 520.0, 50.0)
+const BOSS_BOUNDS := Rect2(DESIGN_SIZE.x * 0.5 - 280.0, ROUTE_BOUNDS.end.y + 6.0, 560.0, 34.0)
 const FOOTER_TEXT_SIZE := 18
 const FOOTER_BANNER_SIZE := 20
 const FOOTER_BOUNDS := Rect2(DESIGN_SIZE.x * 0.5 - 420.0, DESIGN_SIZE.y - 196.0, 840.0, 186.0)
@@ -46,6 +47,7 @@ var _upgrade_icons: GridContainer
 var _boss_label: Label
 var _room_details: Label
 var _room_phase: Label
+var _route_map: Control
 var _carousel: ShooterWeaponCarousel
 var _vitals: Control
 var _boss_progress := -1.0
@@ -100,6 +102,13 @@ func _ready() -> void:
 	## 关卡介绍不再显示（侧边栏去掉了），文字仍保留给测试和以后的界面用。
 	_room_details = _info_label(room_info, 14, DIM, "RoomDetails")
 	_room_details.hide()
+	_route_map = Control.new()
+	_route_map.name = "RouteMap"
+	_route_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_route_map.position = ROUTE_BOUNDS.position
+	_route_map.size = ROUTE_BOUNDS.size
+	_route_map.draw.connect(_draw_route)
+	add_child(_route_map)
 	_boss_label = _label("", BOSS_BOUNDS.position, Vector2(BOSS_BOUNDS.size.x, 20), 15, TEXT, "BossStatus")
 	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_label.hide()
@@ -148,11 +157,12 @@ func _info_label(column: Control, font_size: int, tint: Color, id: String) -> La
 	return label
 
 
-## 路线只保留数据（顶部路线图去掉了）；run_step 在暗门房间里仍停在主线那一关。
+## run_step 在暗门房间里仍停在主线那一关。
 func set_route(rooms: Array[Dictionary], step: int, endless_stage: int = 0) -> void:
 	_route = rooms
 	_route_step = step
 	_endless_stage = endless_stage
+	_route_map.queue_redraw()
 
 
 func set_room_description(text: String) -> void:
@@ -190,7 +200,7 @@ func refresh_player(player: ShooterPlayer) -> void:
 	var slots := player.weapon_slots()
 	if slots.is_empty():
 		slots.append(player.weapon)
-	_carousel.show_slots(slots, player.weapon)
+	_carousel.show_slots(slots, player.weapon, player.player_state.rainbow_ammo)
 
 
 ## 玩家在屏幕上的位置：在左上或右下面板下面时把面板调淡。
@@ -293,3 +303,28 @@ func _draw() -> void:
 		draw_rect(bar.grow(2.0), Color(PANEL, 0.8))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _boss_progress, bar.size.y)), Color("#ee777b"))
 		draw_rect(bar, Color(BORDER, 0.9), false, 1.0)
+
+
+func _draw_route() -> void:
+	if _route.is_empty():
+		return
+	var campaign := _endless_stage == 0
+	var node_count := _route.size() + int(campaign)
+	var spacing := minf(100.0, (ROUTE_BOUNDS.size.x - 50.0) / maxi(1, node_count - 1))
+	var first := Vector2((ROUTE_BOUNDS.size.x - spacing * (node_count - 1)) * 0.5, 17.0)
+	for index in range(node_count - 1):
+		var at := first + Vector2(spacing * index, 0.0)
+		_route_map.draw_line(at, at + Vector2(spacing, 0.0), HEALTH.darkened(0.45) if index < _route_step else BORDER, 2.0, true)
+	for index in range(node_count):
+		var entry := _route[index] if index < _route.size() else {"id": GameText.t("终")}
+		var at := first + Vector2(spacing * index, 0.0)
+		var current := index == _route_step
+		var tint := GOLD if current else (HEALTH if index < _route_step else DIM)
+		var fill := Color("#40262b") if entry.get("type") == "boss" else PANEL
+		_route_map.draw_circle(at, 14.0, fill, true, -1.0, true)
+		_route_map.draw_circle(at, 14.0, tint, false, 3.0 if current else 1.4, true)
+		_route_map.draw_string(ThemeDB.fallback_font, at + Vector2(-14, 5), str(entry["id"]),
+			HORIZONTAL_ALIGNMENT_CENTER, 28.0, 13, tint)
+	if not campaign:
+		_route_map.draw_string(ThemeDB.fallback_font, Vector2(0, ROUTE_BOUNDS.size.y - 2.0),
+			GameText.f("无尽第 %d 大关", _endless_stage), HORIZONTAL_ALIGNMENT_CENTER, ROUTE_BOUNDS.size.x, 15, TEXT)

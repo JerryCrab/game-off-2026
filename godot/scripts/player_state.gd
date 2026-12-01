@@ -5,6 +5,7 @@ var weapon: ShooterWeapon
 ## 肉鸽测试的武器栏：常驻武器按获得顺序排列（1、2、3…），特殊武器单独占最后一格。
 var weapons: Array[ShooterWeapon] = []
 var special_weapon: ShooterWeapon
+var rainbow_ammo := 0
 var pigments: Array[float] = [0.0, 0.0, 0.0]
 var switch_cooldown := 0.0
 var weakness_left := 0.0

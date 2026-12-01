@@ -146,8 +146,20 @@ func _run() -> void:
 				_finish()
 				return
 		if step == 4:
+			var drops := get_nodes_in_group(&"shooter_weapon_pickups")
+			_check(drops.size() == 1 and (drops[0] as ShooterWeaponPickup).weapon.kind == ShooterWeapon.Kind.RAINBOW,
+				"The Void Core drops one rainbow gun for an unarmed player")
+			if drops.is_empty():
+				_finish()
+				return
+			_player()._take_weapon(drops[0] as ShooterWeaponPickup)
+			_check(_player().player_state.rainbow_ammo == 100 and not room.call("_drop_reward_weapon"),
+				"A new rainbow gun has 100 rounds and a held gun prevents another drop")
+			_player()._fire_weapon()
 			for frame in 20:
 				await physics_frame
+			var carousel := _hud().get_node("WeaponCarousel") as ShooterWeaponCarousel
+			_check(carousel.rainbow_ammo == 99, "The weapon carousel tracks shots spent")
 			var remains := is_instance_valid(room) and current_scene == room and _stage() == 1 and _step() == 4
 			_check(remains and (room.get("_rogue_arena") as RogueArena).exit_open,
 				"After the Core's rewards, stay in the cleared room with the exit open")
@@ -167,11 +179,19 @@ func _run() -> void:
 				"Walking into the fifth room's exit advances to the next stage")
 	_check(first_boss in Rooms.MID_BOSS_CHOICES and _player().player_state.upgrades.stacks(&"attack") > 0,
 		"Stage transition preserves the build")
+	_check(_player().weapon.kind == ShooterWeapon.Kind.RAINBOW and _player().player_state.rainbow_ammo == 99,
+		"Walking into the next act preserves both the rainbow gun and its remaining rounds")
 	if not await _clear_combat():
 		_finish()
 		return
 	Round.god_mode = false
 	var dead := _player()
+	var shots := current_scene.get("_projectiles") as Node
+	for index in 99:
+		dead._fire_weapon()
+	var final_shot := shots.get_child(-1) as ShooterProjectile
+	_check(final_shot.rainbow and dead.player_state.rainbow_ammo == 0 and dead.player_state.special_weapon == null
+		and dead.weapon == dead.weapon_slots()[0], "The last round fires as a rainbow shot and the empty gun is removed")
 	dead.player_state.upgrades.remove(ShooterUpgrade.RARE_REVIVE)
 	dead.take_damage(dead.health)
 	if not await _until(func() -> bool: return _in_scene(Victory)):

@@ -444,7 +444,7 @@ func _update_weapon_hud() -> void:
 			_weapon_hint.text = GameText.f("E 拿起特殊武器 %s  ·  单独占一格%s", [configured.title,
 				GameText.f("，手上的%s留在地上", _player.player_state.special_weapon.title) if _player.player_state.special_weapon != null else ""])
 			if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
-				_weapon_hint.text += GameText.t("  ·  子弹自动变成克制目标的颜色")
+				_weapon_hint.text += GameText.f(" · 剩余 %d 发，用尽后消失；子弹自动变成克制色", pickup.rainbow_ammo)
 		elif _player.player_state.owned_weapon(pickup.weapon.kind) != null:
 			_weapon_hint.text = GameText.f("%s 已在武器栏  ·  E 切过去", configured.title)
 		else:
@@ -453,7 +453,8 @@ func _update_weapon_hud() -> void:
 	elif pickup != null:
 		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
 		if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
-			_weapon_hint.text = GameText.f("E 换为 %s  ·  子弹自动变成克制目标的颜色，扣那种颜料；打白色、黑色按白色算", configured.title)
+			_weapon_hint.text = GameText.f("E 换为 %s · 剩余 %d 发，用尽后消失；子弹自动变成克制色并消耗对应颜料，对白色和黑色使用白弹",
+				[configured.title, pickup.rainbow_ammo])
 		elif _experiment_settings.pigment_per_damage > 0.0:
 			_weapon_hint.text = GameText.f("E 换为 %s  ·  颜料按打出的伤害扣，打空不扣", configured.title)
 		else:

@@ -766,6 +766,7 @@ func _build_hud(scroll: ScrollContainer) -> void:
 	player.weapon_inventory = true
 	player.player_state.weapons.assign(WEAPONS.slice(0, 5))
 	player.player_state.special_weapon = WEAPONS[5]
+	player.player_state.rainbow_ammo = ShooterWeapon.RAINBOW_AMMO
 	player.weapon = WEAPONS[4]
 	player.player_state.weakness_left = 2.4
 	player.player_state.push_left = 0.1

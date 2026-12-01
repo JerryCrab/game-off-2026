@@ -299,9 +299,13 @@ func _take_weapon(pickup: ShooterWeaponPickup) -> void:
 	var taken := pickup.weapon
 	if taken.special:
 		var old: ShooterWeapon = player_state.special_weapon
+		var old_ammo := player_state.rainbow_ammo
 		player_state.special_weapon = taken
+		player_state.rainbow_ammo = pickup.rainbow_ammo if taken.kind == ShooterWeapon.Kind.RAINBOW else 0
 		if old != null:
 			pickup.weapon = old
+			pickup.rainbow_ammo = old_ammo
+			pickup.lost = false
 		else:
 			_remove_weapon_pickup(pickup)
 	else:
@@ -554,8 +558,11 @@ func _update_weapon_pickup() -> void:
 		changed = true
 	elif nearby_weapon != null and _weapon_windup == 0.0 and not spinning() and Input.is_action_just_pressed("swap_weapon"):
 		var previous := weapon
+		var previous_ammo := player_state.rainbow_ammo
 		weapon = nearby_weapon.weapon
+		player_state.rainbow_ammo = nearby_weapon.rainbow_ammo if weapon.kind == ShooterWeapon.Kind.RAINBOW else 0
 		nearby_weapon.weapon = previous
+		nearby_weapon.rainbow_ammo = previous_ammo
 		_automatic_fire_time = 0.0
 		changed = true
 	if changed:
@@ -593,12 +600,18 @@ func _update_weapon_attack(delta: float, shooting: bool) -> void:
 func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 	if attack_weapon == null:
 		attack_weapon = configured_weapon()
+	var rainbow := attack_weapon.kind == ShooterWeapon.Kind.RAINBOW
+	var shot_count := attack_weapon.projectile_count
+	if rainbow:
+		shot_count = mini(shot_count, player_state.rainbow_ammo)
+		if shot_count <= 0:
+			return
 	var damage := weapon_output(attack_weapon)
 	var attack_color := combat_color
 	if (attack_color in ShooterColor.PIGMENTS and experiment_settings.pigment_per_damage <= 0.0
 			and attack_weapon.kind != ShooterWeapon.Kind.RAINBOW):
 		_set_pigment(attack_color, pigment_amount(attack_color) - attack_weapon.pigment_cost)
-	if attack_weapon.projectile_count == 0:
+	if shot_count == 0:
 		_swing(damage, attack_color, attack_weapon.reach,
 			deg_to_rad(attack_weapon.sweep_degrees) * 0.5, attack_weapon)
 	else:
@@ -606,16 +619,23 @@ func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 		var automatic := attack_weapon.kind in [ShooterWeapon.Kind.AUTOMATIC, ShooterWeapon.Kind.RAINBOW]
 		if automatic:
 			half_spread *= clampf(_automatic_fire_time / attack_weapon.spread_ramp_time, 0.0, 1.0)
-		for index in range(attack_weapon.projectile_count):
+		for index in range(shot_count):
 			var angle := 0.0
-			if automatic or attack_weapon.projectile_count == 1:
+			if automatic or shot_count == 1:
 				angle = randf_range(-half_spread, half_spread) if half_spread > 0.0 else 0.0
-			elif attack_weapon.projectile_count > 1:
-				angle = lerpf(-half_spread, half_spread, float(index) / (attack_weapon.projectile_count - 1))
+			else:
+				angle = lerpf(-half_spread, half_spread, float(index) / (shot_count - 1))
 			weapon_projectile_requested.emit(global_position, facing.rotated(angle), damage, attack_color,
 				attack_weapon.projectile_speed, attack_weapon.reach)
 	if attack_weapon.player_displacement != 0.0:
 		move_and_collide(facing * attack_weapon.player_displacement)
+	if rainbow:
+		player_state.rainbow_ammo -= shot_count
+		if player_state.rainbow_ammo == 0:
+			player_state.special_weapon = null
+			weapon = player_state.weapons[0] if not player_state.weapons.is_empty() else DEFAULT_WEAPON
+			_automatic_fire_time = 0.0
+			weapon_context_changed.emit()
 
 
 func configured_weapon() -> ShooterWeapon:

@@ -18,6 +18,18 @@ func _initialize() -> void:
 
 func _run() -> void:
 	create_timer(30).timeout.connect(func() -> void: quit(1))
+	change_scene_to_file("res://scenes/title_screen.tscn")
+	await scene_changed
+	var title_language := current_scene.find_child("Language", true, false) as OptionButton
+	var start := current_scene.find_child("StartGame", true, false) as Button
+	title_language.select(1)
+	title_language.item_selected.emit(1)
+	_check(start.text == "进入游戏", "The title picker switches the title menu to Chinese")
+	title_language.select(0)
+	title_language.item_selected.emit(0)
+	_check(start.text == "PLAY", "The title picker switches back to English")
+	if DisplayServer.get_name() != "headless":
+		await _inspect_window_presets()
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
 	await scene_changed
@@ -29,6 +41,43 @@ func _run() -> void:
 	await _inspect_route()
 	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
 	quit(1 if _failed != 0 else 0)
+
+
+func _inspect_window_presets() -> void:
+	(current_scene.find_child("Settings", true, false) as Button).pressed.emit()
+	var picker := current_scene.find_child("WindowResolution", true, false) as OptionButton
+	var mode := current_scene.find_child("DisplayMode", true, false) as OptionButton
+	var apply := current_scene.find_child("ApplyDisplay", true, false) as Button
+	var previous_mode := mode.selected
+	var previous_preset := picker.selected
+	mode.select(0)
+	mode.item_selected.emit(0)
+	for preset in [Vector2i(960, 540), Vector2i(1024, 768)]:
+		var index := ShooterRogueDisplayMenu.RESOLUTIONS.find(preset)
+		if picker.is_item_disabled(index):
+			continue
+		picker.select(index)
+		apply.pressed.emit()
+		await _ticks(3)
+		_check(root.size == preset and root.unresizable and root.content_scale_size == ShooterRogueHUD.DESIGN_SIZE,
+			"Applying %s sets the native window size without changing the game canvas" % preset)
+	mode.select(1)
+	mode.item_selected.emit(1)
+	apply.pressed.emit()
+	await _ticks(5)
+	_check(picker.disabled and root.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN],
+		"Fullscreen uses the display's actual mode")
+	mode.select(0)
+	mode.item_selected.emit(0)
+	picker.select(previous_preset)
+	apply.pressed.emit()
+	await _ticks(5)
+	_check(root.mode == Window.MODE_WINDOWED, "The windowed preset applies again after fullscreen")
+	if previous_mode == 1:
+		mode.select(1)
+		mode.item_selected.emit(1)
+		apply.pressed.emit()
+	(current_scene.find_child("BackDisplay", true, false) as Button).pressed.emit()
 
 
 func _bind() -> void:
@@ -96,7 +145,8 @@ func _inspect_hud() -> void:
 	var first_badge := upgrades.get_child(0) as Control
 	var first_upgrade: ShooterUpgrade = inventory.definition(StringName(first_badge.name))
 	_check(upgrades.get_child_count() >= 12 and first_badge.mouse_filter == Control.MOUSE_FILTER_STOP
-		and first_badge.tooltip_text.begins_with(first_upgrade.title) and first_badge.tooltip_text.contains(first_upgrade.description),
+		and first_badge.tooltip_text.begins_with(first_upgrade.display_title())
+		and first_badge.tooltip_text.contains(first_upgrade.display_description()),
 		"Hovering an upgrade icon shows its name, stacks and description")
 	_hud.refresh_upgrades(_player.player_state.upgrades)
 	# 右下：武器轮换预览，切换时上下滚动。
@@ -221,8 +271,32 @@ func _inspect_pause_and_weapon_scroll() -> void:
 	_check(paused and menu.visible and display.visible and not help.visible, "Display settings switch pages in one window")
 	_round.call("_input", scroll)
 	_check(_player.weapon == slots.back(), "A menu wheel event never changes the weapon")
-	(menu.find_child("TestConfiguration", true, false) as Button).pressed.emit()
-	_check(paused and not menu.visible and _round.get_node("HUD/RogueMenu").visible, "Test controls have a separate entry")
+	_check(menu.find_child("TestConfiguration", true, false) == null, "The pause menu has no test configuration entry")
+	var resolution := display.find_child("WindowResolution", true, false) as OptionButton
+	var mode := display.find_child("DisplayMode", true, false) as OptionButton
+	_check(resolution.item_count == ShooterRogueDisplayMenu.RESOLUTIONS.size()
+		and display.find_child("WindowWidth", true, false) == null, "Window size is chosen from fixed presets")
+	_check(ShooterRogueDisplayMenu._nearest_preset(Vector2i(1408, 840), Vector2i(1500, 1000)) == Vector2i(1440, 900)
+		and ShooterRogueDisplayMenu._nearest_preset(Vector2i(1920, 1080), Vector2i(1000, 700)) == Vector2i(960, 540),
+		"Legacy window dimensions and larger preferences resolve to a supported preset that fits")
+	mode.select(1)
+	mode.item_selected.emit(1)
+	_check(resolution.disabled, "Fullscreen uses the current display resolution")
+	mode.select(0)
+	mode.item_selected.emit(0)
+	var position_before := _player.global_position
+	var health_before := _player.health
+	var language := menu.find_child("Language", true, false) as OptionButton
+	language.select(1)
+	language.item_selected.emit(1)
+	_check(paused and display.visible and GameText.language() == "zh" and mode.get_item_text(0) == "窗口化"
+		and _hud.room_label.text.contains("颜色与武器") and _player.weapon.display_title() == "自动枪"
+		and _player.global_position == position_before and _player.health == health_before,
+		"Pause language changes menus, room text and weapon names without changing the run")
+	language.select(0)
+	language.item_selected.emit(0)
+	_check(GameText.language() == "en" and not _hud.room_label.text.contains("颜色与武器"),
+		"Changing back restores English in the same room")
 	_round.call("_close_menu")
 
 

@@ -24,6 +24,8 @@ var _settings: ShooterRogueDisplayMenu
 var _settings_button: Button
 var _credits_page: VBoxContainer
 var _credits_button: Button
+var _language_label: Label
+var _language_picker: OptionButton
 
 
 func _ready() -> void:
@@ -61,18 +63,26 @@ func _ready() -> void:
 	_actions.add_child(_buttons)
 
 	if victory:
-		var first := _button("ReturnToTitle", GameText.t("回到标题界面"), _return_to_title)
+		var first := _button("ReturnToTitle", "回到标题界面", _return_to_title)
 		if allow_endless:
-			first = _button("ContinuePlaying", GameText.t("继续游玩"), continue_requested.emit)
+			first = _button("ContinuePlaying", "继续游玩", continue_requested.emit)
 			_buttons.move_child(first, 0)
 		first.grab_focus()
-		_button("PlayAgain", GameText.t("再来一把"), _play)
-		_credits_button = _button("Credits", GameText.t("制作人名单"), _open_credits)
+		_button("PlayAgain", "再来一把", _play)
+		_credits_button = _button("Credits", "制作人名单", _open_credits)
 		_build_credits(center)
 	else:
-		_button("StartGame", GameText.t("进入游戏"), _play).grab_focus()
-		_settings_button = _button("Settings", GameText.t("设置"), _open_settings)
-		_button("QuitGame", GameText.t("退出游戏"), get_tree().quit)
+		_button("StartGame", "进入游戏", _play).grab_focus()
+		_settings_button = _button("Settings", "设置", _open_settings)
+		_button("QuitGame", "退出游戏", get_tree().quit)
+		var language_row := HBoxContainer.new()
+		language_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		language_row.add_theme_constant_override("separation", 12)
+		_buttons.add_child(language_row)
+		_language_label = Label.new()
+		GameText.bind_text(_language_label, "语言")
+		language_row.add_child(_language_label)
+		_language_picker = GameText.language_picker(language_row, _change_language)
 		_settings = ShooterRogueDisplayMenu.new()
 		_settings.name = "DisplaySettings"
 		_settings.back_requested.connect(_close_settings)
@@ -173,7 +183,7 @@ func _wordmark() -> HBoxContainer:
 func _button(id: String, caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.name = id
-	button.text = caption
+	GameText.bind_text(button, caption)
 	button.custom_minimum_size.y = 66.0
 	button.add_theme_font_size_override("font_size", 26)
 	_buttons.add_child(button)
@@ -202,6 +212,13 @@ func _close_settings() -> void:
 	_settings.hide()
 	_actions.show()
 	_settings_button.grab_focus()
+
+
+func _change_language(code: String) -> void:
+	GameText.set_language(code)
+	GameText.refresh_texts(_actions)
+	_language_picker.accessibility_name = _language_label.text
+	_settings.refresh_language()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -1,7 +1,8 @@
 class_name ShooterRogueBossTuning
 extends RefCounted
 
-static var NAMES := {"triangle": GameText.t("赤焰三角"), "tide": GameText.t("潮汐圆环"), "vine": GameText.t("藤蔓方阵"), "core": GameText.t("虚色之核"), "master": GameText.t("武器大师")}
+static var NAMES: Dictionary:
+	get: return {"triangle": GameText.t("赤焰三角"), "tide": GameText.t("潮汐圆环"), "vine": GameText.t("藤蔓方阵"), "core": GameText.t("虚色之核"), "master": GameText.t("武器大师")}
 # ID, menu label, default, minimum, maximum, step.
 static var COMMON := [
 	["phase_time", GameText.t("转阶段无敌（秒）"), 1.5, 0.05, 10.0, 0.05],

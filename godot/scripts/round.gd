@@ -435,30 +435,30 @@ func _spawn_weapon_projectile(
 
 
 func _update_weapon_hud() -> void:
-	_weapon_text.text = GameText.t("武器  ") + _player.weapon.title
+	_weapon_text.text = GameText.t("武器  ") + _player.weapon.display_title()
 	var pickup := _player.nearby_weapon
 	_weapon_hint.visible = pickup != null
 	if pickup != null and _player.weapon_inventory:
 		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
 		if pickup.weapon.special:
-			_weapon_hint.text = GameText.f("E 拿起特殊武器 %s  ·  单独占一格%s", [configured.title,
-				GameText.f("，手上的%s留在地上", _player.player_state.special_weapon.title) if _player.player_state.special_weapon != null else ""])
+			_weapon_hint.text = GameText.f("E 拿起特殊武器 %s  ·  单独占一格%s", [configured.display_title(),
+				GameText.f("，手上的%s留在地上", _player.player_state.special_weapon.display_title()) if _player.player_state.special_weapon != null else ""])
 			if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
 				_weapon_hint.text += GameText.f(" · 剩余 %d 发，用尽后消失；子弹自动变成克制色", pickup.rainbow_ammo)
 		elif _player.player_state.owned_weapon(pickup.weapon.kind) != null:
-			_weapon_hint.text = GameText.f("%s 已在武器栏  ·  E 切过去", configured.title)
+			_weapon_hint.text = GameText.f("%s 已在武器栏  ·  E 切过去", configured.display_title())
 		else:
-			_weapon_hint.text = GameText.f("E 拿起 %s  ·  之后一直持有，按 %d 或 Tab 切换", [configured.title,
+			_weapon_hint.text = GameText.f("E 拿起 %s  ·  之后一直持有，按 %d 或 Tab 切换", [configured.display_title(),
 				_player.player_state.weapons.size() + 1])
 	elif pickup != null:
 		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
 		if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
 			_weapon_hint.text = GameText.f("E 换为 %s · 剩余 %d 发，用尽后消失；子弹自动变成克制色并消耗对应颜料，对白色和黑色使用白弹",
-				[configured.title, pickup.rainbow_ammo])
+				[configured.display_title(), pickup.rainbow_ammo])
 		elif _experiment_settings.pigment_per_damage > 0.0:
-			_weapon_hint.text = GameText.f("E 换为 %s  ·  颜料按打出的伤害扣，打空不扣", configured.title)
+			_weapon_hint.text = GameText.f("E 换为 %s  ·  颜料按打出的伤害扣，打空不扣", configured.display_title())
 		else:
-			_weapon_hint.text = GameText.f("E 换为 %s  ·  每次消耗 %d 颜料", [configured.title, configured.pigment_cost])
+			_weapon_hint.text = GameText.f("E 换为 %s  ·  每次消耗 %d 颜料", [configured.display_title(), configured.pigment_cost])
 
 
 func _update_health(current: float, maximum: int) -> void:

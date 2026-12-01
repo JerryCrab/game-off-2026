@@ -1,4 +1,12 @@
 {
+	"语言": {
+		"en": "Language",
+		"show": true
+	},
+	"窗口分辨率": {
+		"en": "Window Resolution",
+		"show": true
+	},
 	"弹药 %d/%d": {
 		"en": "Ammo %d/%d",
 		"show": true

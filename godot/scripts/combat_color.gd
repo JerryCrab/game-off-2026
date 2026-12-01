@@ -11,7 +11,8 @@ const PALETTE: Array[Color] = [
 	Color("#70b4ff"),
 	Color("#101219"),
 ]
-static var LABELS: Array[String] = [GameText.t("白"), GameText.t("红"), GameText.t("绿"), GameText.t("蓝"), GameText.t("黑")]
+static var LABELS: Array[String]:
+	get: return [GameText.t("白"), GameText.t("红"), GameText.t("绿"), GameText.t("蓝"), GameText.t("黑")]
 const PIGMENTS: Array[Hue] = [Hue.RED, Hue.GREEN, Hue.BLUE]
 
 

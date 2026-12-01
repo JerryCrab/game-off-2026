@@ -71,7 +71,9 @@ func _ready() -> void:
 	add_child(_vitals)
 	var top := 8.0
 	_health = _bar_label(top, HEALTH_BAR_HEIGHT, 13, "PlayerHealth")
-	_bar_labels.append(_side_tag(GameText.t("血"), top, HEALTH_BAR_HEIGHT, HEALTH))
+	var health_tag := _side_tag("", top, HEALTH_BAR_HEIGHT, HEALTH)
+	GameText.bind_text(health_tag, "血")
+	_bar_labels.append(health_tag)
 	top += HEALTH_BAR_HEIGHT + BAR_GAP
 	for index in range(3):
 		var hue := ShooterColor.PIGMENTS[index]
@@ -169,6 +171,13 @@ func set_room_description(text: String) -> void:
 	_room_details.text = text
 
 
+func refresh_language(inventory: ShooterUpgradeInventory) -> void:
+	GameText.refresh_texts(_vitals)
+	_route_map.queue_redraw()
+	_carousel.queue_redraw()
+	refresh_upgrades(inventory)
+
+
 func set_boss(name_text: String, health: float, maximum: float, phase: String) -> void:
 	_boss_progress = clampf(health / maximum, 0.0, 1.0) if maximum > 0.0 else -1.0
 	_boss_label.visible = _boss_progress >= 0.0
@@ -246,7 +255,7 @@ func refresh_upgrades(inventory: ShooterUpgradeInventory) -> void:
 		badge.name = String(id)
 		badge.custom_minimum_size = Vector2(UPGRADE_SIZE, UPGRADE_SIZE)
 		badge.mouse_filter = Control.MOUSE_FILTER_STOP
-		badge.tooltip_text = GameText.f("%s（%d 层）\n%s", [upgrade.title, stacks[id], upgrade.description])
+		badge.tooltip_text = GameText.f("%s（%d 层）\n%s", [upgrade.display_title(), stacks[id], upgrade.display_description()])
 		badge.draw.connect(_draw_upgrade_badge.bind(badge, upgrade, int(stacks[id])))
 		_upgrade_icons.add_child(badge)
 

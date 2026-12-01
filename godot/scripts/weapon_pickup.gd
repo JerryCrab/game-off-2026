@@ -40,5 +40,5 @@ func _draw() -> void:
 			for index in range(3):
 				draw_line(Vector2(-length / 2, -6 + index * 2.5), Vector2(length / 2, -6 + index * 2.5),
 					ShooterColor.PALETTE[ShooterColor.PIGMENTS[index]], 2.0, true)
-	draw_string(ThemeDB.fallback_font, Vector2(-35, 31), weapon.title,
+	draw_string(ThemeDB.fallback_font, Vector2(-35, 31), weapon.display_title(),
 		HORIZONTAL_ALIGNMENT_CENTER, 70.0, 14, tint)

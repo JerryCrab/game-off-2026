@@ -18,29 +18,29 @@ const ENTRY := RogueArena.ORIGIN + Vector2(2.0, 8.0) * RogueArena.TILE
 const ROOM_ORDER := ["2", Rooms.MID_BOSS_ROOM, "2", Rooms.MID_BOSS_ROOM, Rooms.FINAL_BOSS_ROOM]
 static var ROOM_DESCRIPTIONS := {
 	Rooms.Encounter.NORMAL: [
-		GameText.t("【占位】小怪关说明 1"),
-		GameText.t("【占位】小怪关说明 2"),
-		GameText.t("【占位】小怪关说明 3"),
+		"【占位】小怪关说明 1",
+		"【占位】小怪关说明 2",
+		"【占位】小怪关说明 3",
 	],
 	Rooms.Encounter.TRIANGLE: [
-		GameText.t("【占位】赤焰三角说明 1"),
-		GameText.t("【占位】赤焰三角说明 2"),
-		GameText.t("【占位】赤焰三角说明 3"),
+		"【占位】赤焰三角说明 1",
+		"【占位】赤焰三角说明 2",
+		"【占位】赤焰三角说明 3",
 	],
 	Rooms.Encounter.RING: [
-		GameText.t("【占位】潮汐圆环说明 1"),
-		GameText.t("【占位】潮汐圆环说明 2"),
-		GameText.t("【占位】潮汐圆环说明 3"),
+		"【占位】潮汐圆环说明 1",
+		"【占位】潮汐圆环说明 2",
+		"【占位】潮汐圆环说明 3",
 	],
 	Rooms.Encounter.VINE: [
-		GameText.t("【占位】藤蔓方阵说明 1"),
-		GameText.t("【占位】藤蔓方阵说明 2"),
-		GameText.t("【占位】藤蔓方阵说明 3"),
+		"【占位】藤蔓方阵说明 1",
+		"【占位】藤蔓方阵说明 2",
+		"【占位】藤蔓方阵说明 3",
 	],
 	Rooms.Encounter.CORE: [
-		GameText.t("【占位】虚色之核说明 1"),
-		GameText.t("【占位】虚色之核说明 2"),
-		GameText.t("【占位】虚色之核说明 3"),
+		"【占位】虚色之核说明 1",
+		"【占位】虚色之核说明 2",
+		"【占位】虚色之核说明 3",
 	],
 }
 const LAYOUTS := [
@@ -76,7 +76,7 @@ static func build_stage(seed: int, stage: int) -> Array[Dictionary]:
 		room["route_step"] = step
 		room["seed"] = seed
 		room["base_room_id"] = base_id
-		room["group"] = GameText.f("无尽第 %d 大关", stage)
+		room["group"] = "无尽第 %d 大关" % stage
 		room["checkpoint"] = false
 		room["next_wave"] = 0
 		room["encounter"] = Rooms.Encounter.NORMAL
@@ -93,7 +93,7 @@ static func build_stage(seed: int, stage: int) -> Array[Dictionary]:
 
 static func _configure_combat(room: Dictionary, layout: int) -> void:
 	room["type"] = "combat"
-	room["name"] = GameText.t("怪群遭遇")
+	room["name"] = "怪群遭遇"
 	room["layout"] = layout
 	room["cover"] = LAYOUTS[layout].duplicate(true)
 	room["groups"] = []

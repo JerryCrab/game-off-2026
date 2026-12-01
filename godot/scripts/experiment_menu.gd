@@ -264,7 +264,7 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 
 
 func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
-	var grid := _section(page, GameText.t("武器 · ") + weapon.title, 2)
+	var grid := _section(page, GameText.t("武器 · ") + weapon.display_title(), 2)
 	var options := {
 		"damage": [GameText.t("基础伤害"), 1, 1000, 1],
 		"interval": [GameText.t("攻击间隔（秒）"), 0.01, 10, 0.01],

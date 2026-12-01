@@ -6,18 +6,65 @@ extends RefCounted
 ## 改英文或开关显示只改 json，不用动代码。
 
 const TABLE_PATH := "res://config/game_text.json"
+const PREFERENCES := "user://colorfort-language.cfg"
+const LANGUAGES := ["en", "zh"]
 const PLACEHOLDER := "%[-+0-9.*]*[sdfxXoc]"
 
-## "en" 显示英文；"zh" 显示中文原文（调试用，启动前改，已经生成的常量表不会跟着变）。
-static var language := "en"
+static var _language := "en"
+static var _preferences_loaded := false
 static var _table: Dictionary = {}
 static var _loaded := false
 static var _placeholder: RegEx
 
 
+static func language() -> String:
+	if not _preferences_loaded:
+		_preferences_loaded = true
+		var config := ConfigFile.new()
+		if config.load(PREFERENCES) == OK:
+			var stored := str(config.get_value("interface", "language", "en"))
+			if stored in LANGUAGES:
+				_language = stored
+	return _language
+
+
+static func set_language(code: String) -> void:
+	if code not in LANGUAGES or code == language():
+		return
+	_language = code
+	if DisplayServer.get_name() != "headless":
+		var config := ConfigFile.new()
+		config.set_value("interface", "language", _language)
+		config.save(PREFERENCES)
+
+
+static func language_picker(parent: Control, changed: Callable) -> OptionButton:
+	var picker := OptionButton.new()
+	picker.name = "Language"
+	picker.accessibility_name = t("语言")
+	picker.add_item("English")
+	picker.add_item("简体中文")
+	picker.select(LANGUAGES.find(language()))
+	picker.item_selected.connect(func(index: int) -> void: changed.call(LANGUAGES[index]))
+	parent.add_child(picker)
+	return picker
+
+
+static func bind_text(control: Control, source: String) -> void:
+	control.set_meta(&"text_source", source)
+	control.set("text", t(source))
+
+
+static func refresh_texts(root: Node) -> void:
+	if root.has_meta(&"text_source"):
+		root.set("text", t(root.get_meta(&"text_source")))
+	for child in root.get_children():
+		refresh_texts(child)
+
+
 ## 中文原文 → 当前语言的文本。不显示的条目返回空字符串。
 static func t(zh: String) -> String:
-	if language != "en":
+	if language() != "en":
 		return zh
 	_ensure_loaded()
 	var entry: Variant = _table.get(zh)
@@ -65,15 +112,13 @@ static func _ensure_loaded() -> void:
 
 ## 把一棵节点树里 Label / Button 等控件上直接写在场景文件里的文字换掉（.tscn 里的文字用这个）。
 static func translate_tree(root: Node) -> void:
-	if language != "en":
-		return
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
 		if node is Label or node is Button or node is RichTextLabel or node is LineEdit:
 			var current: String = node.get("text")
 			if not current.is_empty():
-				node.set("text", t(current))
+				bind_text(node as Control, current)
 		if node is SpinBox:
 			(node as SpinBox).suffix = t((node as SpinBox).suffix)
 			(node as SpinBox).prefix = t((node as SpinBox).prefix)

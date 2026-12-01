@@ -119,7 +119,8 @@ func _run() -> void:
 		Round.god_mode = true
 		var encounter: Rooms.Encounter = room.get("_room")["encounter"]
 		var details := _hud().find_child("RoomDetails", true, false) as Label
-		_check(details.text in Generator.ROOM_DESCRIPTIONS[encounter],
+		var descriptions: Array = Generator.ROOM_DESCRIPTIONS[encounter]
+		_check(details.text in descriptions.map(GameText.t),
 			"Endless room %d draws a description for its encounter" % (step + 1))
 		if step in [0, 2]:
 			_check(_wave_count() == 3, "Each combat room rolls three waves")

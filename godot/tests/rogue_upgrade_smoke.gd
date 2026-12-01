@@ -17,7 +17,7 @@ var _failed := 0
 
 ## v0.6.47：文本查表换成英文，不显示的条目为空，英文删掉的占位符不报错。
 func _check_game_text() -> void:
-	_check(GameText.t("小刀") == "Knife" and SWORD.title == "Sword" and ShooterColor.LABELS[ShooterColor.Hue.RED] == "Red",
+	_check(GameText.t("小刀") == "Knife" and SWORD.display_title() == "Sword" and ShooterColor.LABELS[ShooterColor.Hue.RED] == "Red",
 		"Code literals, weapon resources and color constants read English from the text table")
 	_check(GameText.t("射程比枪手远，站在掩体后一个个点掉") == "" and GameText.f("溅色 · 不能换色 %.1fs", 2.5) == "Stained · Can't change color",
 		"Unticked entries are empty and dropped placeholders ignore their arguments")

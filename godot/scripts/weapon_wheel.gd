@@ -94,7 +94,7 @@ func _draw_wheel() -> void:
 	_canvas.draw_circle(center, INNER_RADIUS - 8.0, Color(0.04, 0.06, 0.08, 0.9), true, -1.0, true)
 	var title_text := GameText.t("保持当前武器")
 	if selected >= 0:
-		title_text = _slots[selected].title
+		title_text = _slots[selected].display_title()
 	_canvas.draw_string(font, center + Vector2(-90.0, 8.0), title_text, HORIZONTAL_ALIGNMENT_CENTER, 180.0, 26, Color.WHITE)
 	_canvas.draw_string(font, Vector2(0.0, _canvas.size.y - 40.0), GameText.t("子弹时间 · 鼠标指向选择 · 松开 Tab 确认"),
 		HORIZONTAL_ALIGNMENT_CENTER, _canvas.size.x, 18, Color(1, 1, 1, 0.7))

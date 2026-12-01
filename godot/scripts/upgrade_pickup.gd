@@ -20,5 +20,5 @@ func _draw() -> void:
 	if upgrade.icon != null:
 		draw_texture_rect(upgrade.icon, Rect2(-12, -12, 24, 24), false)
 	var font := ThemeDB.fallback_font
-	draw_string_outline(font, Vector2(-62, 39), upgrade.title, HORIZONTAL_ALIGNMENT_CENTER, 124, 15, 5, Color("#121820"))
-	draw_string(font, Vector2(-62, 39), upgrade.title, HORIZONTAL_ALIGNMENT_CENTER, 124, 15, tint)
+	draw_string_outline(font, Vector2(-62, 39), upgrade.display_title(), HORIZONTAL_ALIGNMENT_CENTER, 124, 15, 5, Color("#121820"))
+	draw_string(font, Vector2(-62, 39), upgrade.display_title(), HORIZONTAL_ALIGNMENT_CENTER, 124, 15, tint)

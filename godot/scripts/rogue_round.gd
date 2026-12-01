@@ -4,7 +4,6 @@ extends "res://scripts/round.gd"
 ## 进入存档点房间时存档；阵亡后按 R 回到最近的存档点，按默认状态重来，阵亡时手上的特殊武器留在原地。
 ## 武器栏：开局小刀和手枪，捡到的常驻武器一直持有（随强化一起存档），数字键或 Tab 切换。
 ## 敌人不掉武器，改掉能力：普通怪按概率掉普通能力，精英和 Boss 另掉稀有能力，走过去自动拾取。
-## Esc 菜单可以直接跳到任意房间（测试用）。
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 const EndlessRooms := preload("res://scripts/endless_rooms.gd")
@@ -23,11 +22,11 @@ const ROOM_WEAPONS := {
 	"rainbow": preload("res://resources/weapons/rainbow.tres"),
 }
 ## 每波送的新武器出现时，提示它适合怎么用。
-static var WEAPON_TIPS := {
-	"pistol": GameText.t("射程比枪手远，站在掩体后一个个点掉"),
-	"shotgun": GameText.t("贴近一枪喷倒一群，打成群的色虫最爽"),
-	"automatic": GameText.t("按住连射，专打血厚的单个目标，打散开的群就浪费"),
-	"sword": GameText.t("按住左键旋转：打退周围的怪、弹开子弹，转太久会晕"),
+const WEAPON_TIPS := {
+	"pistol": "射程比枪手远，站在掩体后一个个点掉",
+	"shotgun": "贴近一枪喷倒一群，打成群的色虫最爽",
+	"automatic": "按住连射，专打血厚的单个目标，打散开的群就浪费",
+	"sword": "按住左键旋转：打退周围的怪、弹开子弹，转太久会晕",
 }
 ## 走到暗门多近时显出它（px）。
 const BRANCH_REVEAL_DISTANCE := 160.0
@@ -158,10 +157,14 @@ var _settings_menu: RogueSettingsMenu
 var _rogue_pause_menu: RoguePauseMenu
 var _test_tools_enabled := false
 var _rogue_hud: ShooterRogueHUD
+var _room_description: String
+var _clear_weapons: Array[String] = []
+var _clear_weapon_dropped := false
 var _battle_viewport: SubViewport
 var _camera: Camera2D
 var _status: Label
 var _banner: Label
+var _tutorial: Label
 var _shift_label: Label
 var _wrong_color_time := 0.0
 var _banner_tween: Tween
@@ -282,10 +285,10 @@ func _ready() -> void:
 	_update_weapon_hud()
 	_spawn_wave_now(0)
 	var hints: Dictionary = _room.get("hints", {})
-	var title := "%s  %s · %s" % [_room_number(), _room["group"], _room["name"]]
+	var title := _room_title()
 	if carried:
 		title += GameText.t(" · 已继承上一房间的生命、颜料和武器")
-	_show_banner(str(hints.get(0, title)))
+	_show_banner(GameText.t(str(hints.get(0, title))))
 	var notices: Array[String] = []
 	if not notice.is_empty():
 		notices.append(notice)
@@ -326,6 +329,11 @@ func _is_tutorial() -> bool:
 
 func _room_number() -> String:
 	return str(run_step + 1) if endless_stage > 0 else _room["id"]
+
+
+func _room_title() -> String:
+	var group := GameText.f("无尽第 %d 大关", endless_stage) if endless_stage > 0 else GameText.t(_room["group"])
+	return "%s  %s · %s" % [_room_number(), group, GameText.t(_room["name"])]
 
 
 ## 进房保底：教学房以外，三色颜料不足 entry_floor 的补到 entry_floor。返回是否补过。
@@ -446,14 +454,14 @@ func _apply_weapon_progress() -> void:
 func _on_weapon_taken(taken: ShooterWeapon) -> void:
 	var slot := _player.weapon_slots().find(taken) + 1
 	if taken.special:
-		_show_notice(GameText.f("拿起特殊武器 · %s（按 %d 或 Tab 切换，阵亡时会掉在原地）", [taken.title, slot]))
+		_show_notice(GameText.f("拿起特殊武器 · %s（按 %d 或 Tab 切换，阵亡时会掉在原地）", [taken.display_title(), slot]))
 	else:
 		var before := run_weapons.size() if not run_weapons.is_empty() else START_WEAPONS.size()
 		run_weapons.clear()
 		for owned in _player.player_state.weapons:
 			run_weapons.append(int(owned.kind))
 		if run_weapons.size() > before:
-			_show_notice(GameText.f("获得武器 · %s（之后一直持有，按 %d 或 Tab 切换）", [taken.title, slot]))
+			_show_notice(GameText.f("获得武器 · %s（之后一直持有，按 %d 或 Tab 切换）", [taken.display_title(), slot]))
 	_update_weapon_hud()
 
 
@@ -476,15 +484,11 @@ func _build_hud() -> void:
 	_rogue_hud.set_route(nodes, run_step, endless_stage)
 	_rogue_hud.refresh_player(_player)
 	_rogue_hud.refresh_upgrades(_player.player_state.upgrades)
-	var description := EndlessRooms.pick_description(_room_encounter()) if endless_stage > 0 else str(_room.get("hud_intro", ""))
-	_rogue_hud.set_room_description(description)
+	_room_description = EndlessRooms.pick_description(_room_encounter()) if endless_stage > 0 else str(_room.get("hud_intro", ""))
+	_rogue_hud.set_room_description(GameText.t(_room_description))
 	var footer := ShooterRogueHUD.make_room_footer(hud)
-	var tutorial := _footer_label(footer, "RoomTutorial", ShooterRogueHUD.FOOTER_TEXT_SIZE, Color("#9fb4bd"))
-	var tutorial_text := PackedStringArray()
-	for entry in _room.get("labels", []):
-		tutorial_text.append(str(entry[2]))
-	tutorial.text = " · ".join(tutorial_text)
-	tutorial.visible = not tutorial.text.is_empty()
+	_tutorial = _footer_label(footer, "RoomTutorial", ShooterRogueHUD.FOOTER_TEXT_SIZE, Color("#9fb4bd"))
+	_update_tutorial_text()
 	_banner = _footer_label(footer, "RoomBanner", ShooterRogueHUD.FOOTER_BANNER_SIZE, Color("#f2f5ff"))
 	_notice = _footer_label(footer, "RoomNotice", ShooterRogueHUD.FOOTER_TEXT_SIZE, Color("#f2c14e"))
 	_shift_label = _footer_label(footer, "ShiftHint", ShooterRogueHUD.FOOTER_TEXT_SIZE, Color("#f2c14e"))
@@ -522,10 +526,9 @@ func _build_hud() -> void:
 	_settings_menu.refill_requested.connect(_player.refill_pigments)
 	_rogue_pause_menu = RoguePauseMenu.new()
 	_rogue_pause_menu.name = "RoguePauseMenu"
-	_rogue_pause_menu.test_tools_enabled = _test_tools_enabled
 	hud.add_child(_rogue_pause_menu)
 	_rogue_pause_menu.resume_requested.connect(_close_menu)
-	_rogue_pause_menu.test_requested.connect(_open_test_menu)
+	_rogue_pause_menu.language_changed.connect(_refresh_language)
 	_rogue_pause_menu.title_requested.connect(_return_to_title)
 	_ability_choice = AbilityChoice.new()
 	_ability_choice.name = "AbilityChoice"
@@ -613,6 +616,44 @@ func _process(_delta: float) -> void:
 	_rogue_hud.set_player_screen_position(battle_canvas_position(_player.global_position))
 	_banner.visible = _banner.modulate.a > 0.0 and not _banner.text.is_empty()
 	_notice.visible = _notice.modulate.a > 0.0 and not _notice.text.is_empty()
+
+
+func _update_tutorial_text() -> void:
+	var lines := PackedStringArray()
+	for entry in _room.get("labels", []):
+		lines.append(GameText.t(entry[2]))
+	_tutorial.text = " · ".join(lines)
+	_tutorial.visible = not _tutorial.text.is_empty()
+
+
+func _refresh_language() -> void:
+	_update_tutorial_text()
+	_update_spawn_status()
+	_update_weapon_hud()
+	_rogue_hud.set_room_description(GameText.t(_room_description))
+	_rogue_hud.refresh_language(_player.player_state.upgrades)
+	_rogue_arena.queue_redraw()
+	for pickup in get_tree().get_nodes_in_group(&"shooter_weapon_pickups"):
+		pickup.queue_redraw()
+	for pickup in _ability_drops:
+		if is_instance_valid(pickup):
+			pickup.queue_redraw()
+	if is_instance_valid(_boss):
+		_update_boss_hud()
+	elif in_branch:
+		for enemy in _enemies.get_children():
+			if enemy is ShooterRogueWeaponMaster:
+				_update_master_hud(enemy)
+				break
+	_update_shift_hint(0.0)
+	_notice.text = ""
+	if _cleared:
+		_show_banner(_endless_exit_hint() if _victory_continued else _clear_banner(), true)
+	elif _banner.visible:
+		var hints: Dictionary = _room.get("hints", {})
+		_banner.text = GameText.t(str(hints.get(_active_wave, _room_title())))
+	if _finished and endless_stage == 0:
+		_update_defeat_text()
 
 
 func _footer_label(parent: Control, id: String, font_size: int, tint: Color) -> Label:
@@ -729,7 +770,7 @@ func _physics_process(delta: float) -> void:
 		if _gate_shown != next:
 			_gate_shown = next
 			var gate_hints: Dictionary = _room.get("gate_hints", {})
-			_show_banner(str(gate_hints.get(next, "")))
+			_show_banner(GameText.t(str(gate_hints.get(next, ""))))
 		return
 	_begin_wave(next)
 
@@ -752,7 +793,7 @@ func _begin_wave(wave: int) -> void:
 		colors.append(ShooterColor.PALETTE[spec["hue"]] if spec["hue"] != ShooterColor.Hue.BLACK else Color("#a7adbd"))
 	_rogue_arena.set_spawn_marks(points, colors)
 	var hints: Dictionary = _room.get("hints", {})
-	_show_banner(str(hints.get(wave, GameText.f("第 %d 波", wave))))
+	_show_banner(GameText.t(str(hints.get(wave, GameText.f("第 %d 波", wave)))))
 	_offer_wave_weapon(wave)
 	_wave_timer.start(maxf(0.01, RogueSettings.value("spawn_warning")))
 	_update_spawn_status()
@@ -1213,7 +1254,7 @@ func _collect_ability(pickup: ShooterUpgradePickup) -> void:
 	_ability_drops.erase(pickup)
 	if _player.player_state.upgrades.grant(pickup.upgrade):
 		var rare := pickup.upgrade.rarity == ShooterUpgrade.RARE
-		var text := (GameText.t("稀有 · ") if rare else "") + pickup.upgrade.title
+		var text := (GameText.t("稀有 · ") if rare else "") + pickup.upgrade.display_title()
 		## 同一帧收下多个普通能力时合成一条提示。
 		var frame := Engine.get_process_frames()
 		if frame == _ability_notice_frame:
@@ -1328,7 +1369,7 @@ func _alive_count() -> int:
 
 func _room_cleared() -> void:
 	_cleared = true
-	var granted := _collect_offered_weapons()
+	_clear_weapons = _collect_offered_weapons()
 	_rogue_arena.exit_open = not _is_campaign_final_room()
 	_rogue_arena.queue_redraw()
 	_spawn_clear_reward()
@@ -1336,9 +1377,18 @@ func _room_cleared() -> void:
 	for pickup in _ability_drops.duplicate():
 		if is_instance_valid(pickup):
 			_collect_ability(pickup)
-	var text := GameText.t("房间清空！走进右边的绿色出口进入下一个房间")
 	if endless_stage > 0 and run_step + 1 == endless_rooms.size():
 		_exit_needs_reentry = _player_at_exit()
+	_clear_weapon_dropped = _drop_reward_weapon()
+	if not claimed_upgrade_rooms.has(_room["id"]):
+		_pending_choices.append(RewardKind.ROOM_CLEAR)
+	_show_banner(_clear_banner(), true)
+	_update_spawn_status()
+
+
+func _clear_banner() -> String:
+	var text := GameText.t("房间清空！走进右边的绿色出口进入下一个房间")
+	if endless_stage > 0 and run_step + 1 == endless_rooms.size():
 		text = GameText.t("房间清空！走进右边的绿色出口进入下一大关")
 		if _exit_needs_reentry:
 			text = GameText.t("房间清空！先离开门口，再走进绿色出口")
@@ -1348,18 +1398,16 @@ func _room_cleared() -> void:
 		text += GameText.t("。上方墙上好像有道裂缝")
 	elif _rogue_arena.has_branch:
 		var branch: Dictionary = RogueRooms.ROOMS[RogueRooms.index_of(RogueRooms.BRANCH_ROOM)]
-		text += GameText.f("，上方黄色岔路通往%s", branch["name"])
-	if _drop_reward_weapon():
+		text += GameText.f("，上方黄色岔路通往%s", GameText.t(branch["name"]))
+	if _clear_weapon_dropped:
 		if endless_stage > 0:
 			text += "\n" + GameText.t("虚色之核掉落了彩虹枪，靠近后按 E 拾取")
 		else:
 			text = GameText.f("武器大师掉落了彩虹枪（%d 发），靠近后按 E 拾取，再走右边出口", ShooterWeapon.RAINBOW_AMMO)
-	if not claimed_upgrade_rooms.has(_room["id"]):
-		_pending_choices.append(RewardKind.ROOM_CLEAR)
-	if not granted.is_empty():
-		text += GameText.f("\n没捡的武器已放进武器栏：%s（数字键或 Tab 切换）", GameText.t("、").join(granted))
-	_show_banner(text, true)
-	_update_spawn_status()
+	if not _clear_weapons.is_empty():
+		var titles := PackedStringArray(_clear_weapons.map(GameText.t))
+		text += GameText.f("\n没捡的武器已放进武器栏：%s（数字键或 Tab 切换）", GameText.t("、").join(titles))
+	return text
 
 
 ## ===== 肉鸽能力（v0.6.27）=====
@@ -1407,7 +1455,7 @@ func _grant_ability_choice(upgrade: ShooterUpgrade) -> void:
 		var kind: RewardKind = _pending_choices.pop_front()
 		if kind == RewardKind.ROOM_CLEAR:
 			claimed_upgrade_rooms[_room["id"]] = true
-		_show_notice((GameText.t("获得稀有能力 · ") if kind == RewardKind.RARE else GameText.t("获得强化 · ")) + upgrade.title)
+		_show_notice((GameText.t("获得稀有能力 · ") if kind == RewardKind.RARE else GameText.t("获得强化 · ")) + upgrade.display_title())
 	_present_ability_choice.call_deferred()
 
 
@@ -1538,7 +1586,7 @@ func _grant_test_upgrade(id: StringName) -> void:
 	for upgrade in upgrade_pool + rare_pool:
 		if upgrade != null and upgrade.id == id:
 			if _player.player_state.upgrades.grant(upgrade):
-				_show_notice(GameText.t("已添加测试强化 · ") + upgrade.title)
+				_show_notice(GameText.t("已添加测试强化 · ") + upgrade.display_title())
 			return
 
 
@@ -1587,7 +1635,8 @@ func _offer_wave_weapon(wave: int) -> void:
 	pickup.position = RogueArena.tile_to_px(float(entry[0]), float(entry[1]))
 	_world.add_child(pickup)
 	_offered_pickups.append(pickup)
-	_show_notice(GameText.f("新武器：%s（地上，按 E 拿起，之后一直持有）—— %s", [pickup.weapon.title, WEAPON_TIPS.get(kind, "")]))
+	_show_notice(GameText.f("新武器：%s（地上，按 E 拿起，之后一直持有）—— %s",
+		[pickup.weapon.display_title(), GameText.t(WEAPON_TIPS.get(kind, ""))]))
 
 
 ## 清房时，这个房间送的常规武器还躺在地上的，自动放进武器栏（不换手上的武器），保证 Boss 前全部解锁。
@@ -1612,7 +1661,8 @@ func _reveal_branch() -> void:
 	_rogue_arena.branch_revealed = true
 	_rogue_arena.queue_redraw()
 	var branch: Dictionary = RogueRooms.ROOMS[RogueRooms.index_of(RogueRooms.BRANCH_ROOM)]
-	_show_banner(GameText.f("发现暗门！通往%s（%s）。可选，里面随时能走", [branch["name"], branch["group"]]), true)
+	_show_banner(GameText.f("发现暗门！通往%s（%s）。可选，里面随时能走",
+		[GameText.t(branch["name"]), GameText.t(branch["group"])]), true)
 
 
 ## 清房奖励：教学房以外，在房间中央放三色颜料和一个回血，随后和其他掉落一起吸到玩家身上。
@@ -1719,11 +1769,14 @@ func _resume_after_victory() -> void:
 	_leaving = false
 	_exit_needs_reentry = _player_at_exit()
 	_rogue_arena.exit_open = true
-	var hint := GameText.t("先离开门口，再走进绿色出口开启无尽模式") if _exit_needs_reentry else GameText.t("走进右边的绿色出口开启无尽模式")
-	_show_banner(hint, true)
+	_show_banner(_endless_exit_hint(), true)
 	set_process_input(true)
 	_player.resume_input()
 	get_tree().paused = false
+
+
+func _endless_exit_hint() -> String:
+	return GameText.t("先离开门口，再走进绿色出口开启无尽模式") if _exit_needs_reentry else GameText.t("走进右边的绿色出口开启无尽模式")
 
 
 func _freeze_end_frame() -> void:
@@ -1868,7 +1921,7 @@ func _update_spawn_status() -> void:
 		wave_text = GameText.f("%d/%d 波", [started, _waves.size()])
 	if _cleared:
 		wave_text += GameText.t(" · 已清空")
-	_status.text = "%s · %s\n%s" % [_room_number(), _room["name"], wave_text]
+	_status.text = "%s · %s\n%s" % [_room_number(), GameText.t(_room["name"]), wave_text]
 
 
 func _show_banner(text: String, stay := false) -> void:
@@ -1947,7 +2000,6 @@ func _finish() -> void:
 		_leaving = true
 		_open_end_screen.call_deferred()
 		return
-	var dropped := ""
 	var special: ShooterWeapon = _player.player_state.special_weapon
 	if special != null:
 		var id: String = _room["id"]
@@ -1955,14 +2007,18 @@ func _finish() -> void:
 			lost_weapons[id] = []
 		(lost_weapons[id] as Array).append({"kind": int(special.kind), "pos": _player.global_position,
 			"rainbow_ammo": _player.player_state.rainbow_ammo})
-		dropped = special.title
 	super._finish()
+	_update_defeat_text()
+
+
+func _update_defeat_text() -> void:
 	var save: Dictionary = RogueRooms.ROOMS[_checkpoint_room()]
 	($HUD/EndScreen/Message/Title as Label).text = GameText.t("你倒下了")
 	var line := GameText.f("按 R 回到存档点 %s %s · %s\n满血、按该房间设定的颜料重来，武器栏和强化回到存档点时的状态", [
-		save["id"], save["group"], save["name"]])
-	if not dropped.is_empty():
-		line += GameText.f("\n%s留在了倒下的地方，再走到这个房间还能捡回来", dropped)
+		save["id"], GameText.t(save["group"]), GameText.t(save["name"])])
+	var special := _player.player_state.special_weapon
+	if special != null:
+		line += GameText.f("\n%s留在了倒下的地方，再走到这个房间还能捡回来", special.display_title())
 	($HUD/EndScreen/Message/Restart as Label).text = line
 
 
@@ -2017,7 +2073,7 @@ func _input(event: InputEvent) -> void:
 		if not _menu.close_encounter_choices():
 			_open_menu()
 	elif _rogue_pause_menu.visible:
-		if not _rogue_pause_menu.display.visible or not _rogue_pause_menu.display.close_popup():
+		if not _rogue_pause_menu.close_popup():
 			_close_menu()
 	else:
 		_open_menu()

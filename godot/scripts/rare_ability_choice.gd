@@ -43,7 +43,7 @@ func open(choices: Array[ShooterUpgrade], rare: bool) -> void:
 		var upgrade := choices[index]
 		var button := Button.new()
 		button.name = "AbilityChoice%d" % (index + 1)
-		button.text = "%s\n\n%s" % [upgrade.title, upgrade.description]
+		button.text = "%s\n\n%s" % [upgrade.display_title(), upgrade.display_description()]
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.custom_minimum_size = Vector2(315, 150)
 		button.add_theme_stylebox_override("normal", _card_box(Color("#332a1a"), GOLD))

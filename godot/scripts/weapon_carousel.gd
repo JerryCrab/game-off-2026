@@ -111,7 +111,7 @@ func _draw_card(at: Vector2, weapon: ShooterWeapon, slot: int, distance: float) 
 		var ammo_text := GameText.f("弹药 %d/%d", [rainbow_ammo, ShooterWeapon.RAINBOW_AMMO])
 		draw_string(font, Vector2(text_left, at.y + 17.0 * scale), ammo_text,
 			HORIZONTAL_ALIGNMENT_LEFT, text_width, int(round(13.0 * scale)), Color(tint, alpha))
-	draw_string(font, Vector2(text_left, title_y), weapon.title,
+	draw_string(font, Vector2(text_left, title_y), weapon.display_title(),
 		HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size, Color(tint, alpha))
 	draw_string(font, Vector2(box.end.x - 20.0 * scale, box.position.y + 15.0 * scale), str(slot + 1),
 		HORIZONTAL_ALIGNMENT_CENTER, 14.0 * scale, int(round(12.0 * scale)), Color(tint, alpha * 0.8))

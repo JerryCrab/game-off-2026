@@ -261,7 +261,7 @@ func _build_icons() -> void:
 	_showcase_upgrades(ROGUE_ROUND.DEFAULT_UPGRADE_POOL, GameText.t("普通强化"))
 	_showcase_upgrades(ROGUE_ROUND.DEFAULT_RARE_POOL, GameText.t("稀有强化"))
 	for weapon in WEAPONS:
-		var stage := _card(weapon.title)
+		var stage := _card(weapon.display_title())
 		var pickup := ShooterWeaponPickup.new()
 		pickup.weapon = weapon
 		_fixture(stage, pickup, Vector2(155, 68))
@@ -287,7 +287,7 @@ func _build_icons() -> void:
 
 func _showcase_upgrades(pool: Array[ShooterUpgrade], category: String) -> void:
 	for upgrade in pool:
-		var stage := _card("%s · %s" % [upgrade.title, category])
+		var stage := _card("%s · %s" % [upgrade.display_title(), category])
 		var reward := ShooterUpgradePickup.new()
 		reward.name = String(upgrade.id)
 		reward.upgrade = upgrade
@@ -313,7 +313,7 @@ func _build_actors() -> void:
 		_enemy(ranged, at, hue, true)
 	for id in ROOMS.TYPES:
 		var spec: Dictionary = ROOMS.TYPES[id]
-		var stage := _card("%s · %s" % [id, spec["name"]])
+		var stage := _card("%s · %s" % [id, GameText.t(spec["name"])])
 		var hue := BLACK if id in ["M07", "E02"] else (WHITE if id in ["T01", "M01"] else GREEN)
 		var enemy := _enemy(stage, Vector2(155, 77), hue, spec["ranged"])
 		enemy.elite = spec.get("elite", false)
@@ -820,14 +820,10 @@ func _show_room_menu() -> void:
 	if not is_instance_valid(_pause_menu):
 		_pause_menu = PauseMenu.new()
 		_pause_menu.visual_preview = true
-		_pause_menu.test_tools_enabled = true
 		_pause_menu.z_index = 10
 		add_child(_pause_menu)
 		_pause_menu.resume_requested.connect(_pause_menu.hide)
 		_pause_menu.title_requested.connect(_pause_menu.hide)
-		_pause_menu.test_requested.connect(func() -> void:
-			_pause_menu.hide()
-			_show_test_menu())
 	_pause_menu.open()
 
 

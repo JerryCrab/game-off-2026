@@ -6,10 +6,8 @@ extends Resource
 enum Kind { KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW }
 const RAINBOW_AMMO := 100
 
-## 资源文件里写中文原文，载入时经 GameText 换成当前语言（v0.6.47）。
-@export var title: String:
-	set(value):
-		title = GameText.t(value)
+## 保存中文原文，显示时按当前语言查表。
+@export var title: String
 @export var thumbnail: Texture2D
 ## 特殊武器（彩虹枪）：不进常驻武器栏，单独占最后一格；拿到另一把特殊武器时旧的留在地上，阵亡时掉在原地。
 @export var special := false
@@ -47,3 +45,7 @@ const RAINBOW_AMMO := 100
 @export var spin_damage_scale := 0.5
 @export var spin_pigment_rate := 2.0
 @export var spin_dizzy_time := 2.0
+
+
+func display_title() -> String:
+	return GameText.t(title)

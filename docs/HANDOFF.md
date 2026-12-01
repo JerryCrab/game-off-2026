@@ -1,4 +1,4 @@
-# 交接说明（2026-12-01，v0.6.49）
+# 交接说明（2026-12-01，v0.6.50）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -7,6 +7,8 @@
 GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是换颜色：红克绿、绿克蓝、蓝克红，左 Shift 换色。Godot 4.7.2，GDScript（全部写类型）。F5 打开 COLORFORT 标题页 `godot/scenes/title_screen.tscn`，肉鸽房间测试 `godot/scenes/rogue_demo.tscn` 也可单独用 F6 运行；原来的颜料实验是 `pigment_experiment.tscn`（在编辑器里打开后 F6）。
 
 UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器中按 F6 打开。展示样本使用实战脚本绘图，位置、时间和样本标签在 `visual_lab.gd` 里布置。[临时视觉盘点](临时视觉盘点.md)。项目内使用的 Brackeys 素材集中在 `godot/resources/vfx/brackeys/`，绘制入口见 `vfx.gd`，素材用途见 [v0.6.2 日志](../dev_log/2026-11-29_v0.6.2_战斗特效素材.md)。Boss 状态贴图使用 `godot/resources/vfx/light-particle-pack-v1/`，实线圆状态盘点见 [v0.6.4 日志](../dev_log/2026-11-29_v0.6.4_Boss状态特效.md)。水墙、玩家本体分别使用 `godot/resources/vfx/waterfall/` 和 `godot/resources/vfx/free-textures-of-light/` 的图集，来源见 [v0.6.7 日志](../dev_log/2026-11-29_v0.6.7_水墙与玩家光晕.md)。肉鸽房间纹理存放于 `godot/resources/textures/bat/`，由 `rogue_arena.gd` 按原有底色生成平铺贴图。藤蔓图集存放在 `godot/resources/vfx/alien-plant/`，由 `vfx.gd` 裁出中间 32×32 方块并去底后平铺。
+
+v0.6.50 将中文原文保留在数据和资源中，在显示时由 `GameText` 读取本机语言偏好并查表。标题和暂停菜单可切换，暂停菜单无测试设置入口。窗口模式使用 `rogue_display_menu.gd` 中的固定分辨率。
 
 v0.6.49 在全屏 HUD 顶部恢复主线与无尽路线图。彩虹枪余弹在玩家、房间快照与遗落拾取物之间转移。无尽关底的掉落条件在 `rogue_round.gd` 的 `_drop_reward_weapon()`。
 
@@ -30,7 +32,7 @@ v0.6.49 在全屏 HUD 顶部恢复主线与无尽路线图。彩虹枪余弹在�
 | `player.gd` | 移动（惯性）、拖尾、换色、武器栏切换（数字键 / 滚轮 / Tab 轮盘）、武器攻击、剑旋转与眩晕、破韧、溅色、被击退、吸收光环 |
 | `weapon_wheel.gd` | 长按 Tab 的武器轮盘（子弹时间，鼠标指向、松开确认），武器缩略图、当前装备高亮与特殊武器金色 |
 | `weapon_thumbnail.gd` | 武器预览和轮盘共享的武器缩略图绘制，武器资源可填专用图 |
-| `rogue_pause_menu.gd` / `rogue_display_menu.gd` / `rogue_menu.gd` | 玩家设置同窗分页、显示偏好、独立测试配置入口 |
+| `rogue_pause_menu.gd` / `rogue_display_menu.gd` / `rogue_menu.gd` | 玩家设置同窗分页、中英文切换、固定窗口分辨率，以及仅供开发调用的调试菜单 |
 | `rare_ability_choice.gd` | 普通清房与稀有能力共用的金色暂停选择窗口，房间管理待选奖励和授予状态 |
 | `enemy_body_frames.gd` | 缓存敌人轮廓和 Boss 明暗网格。实时战斗色和现有命中分色由各敌人脚本提供 |
 | `enemy.gd` | 敌人：攻击、被击退与停顿、体积推挤让位、精英外圈和本色浅光／黑光克制背光 |
@@ -66,7 +68,7 @@ v0.6.49 在全屏 HUD 顶部恢复主线与无尽路线图。彩虹枪余弹在�
 
 ## 参数与配置
 
-- 肉鸽调试参数位于 Esc →「测试配置」→「参数设置」。玩家的操作说明和显示设置共用同一暂停窗口。测试入口默认在调试构建启用，可通过 `application/config/enable_test_tools` 覆盖。新增参数要做到：①设置菜单里有控件；②控件 `register` 进配置文件；③更新根目录的 `rogue-config.json`（团队共享的默认配置）。
+- 肉鸽调试菜单由自动测试和视觉展示关调用。玩家的操作说明、显示设置和语言选择共用同一暂停窗口。新增调试参数时，同步设置控件、配置注册和团队默认配置 `rogue-config.json`。
 - 导入旧配置时，缺少的新参数会用当前值补上并提示缺了几项，所以加参数不会让队友的旧文件失效。
 - 策划自己调过的一份配置在 `godot/test.json`（颜料上限 30、剑和散弹击退 150、冲刺开启等），调手感时可以导入它对比。
 - 显示偏好保存在 `user://rogue-display.cfg`。肉鸽场景的 `BattleViewport/World` 在 1024×720 的独立视口中计算战斗，实际 936×624 地图在 1408×840 画布正中。`ShooterRogueHUD` 提供统一画布和地图位置，`rogue_round.gd` 的 `battle_pointer_position()` 按同一偏移映射瞄准坐标。顶部进度使用主线路线和 `run_step`。黑色宝库沿用第四关索引，实际房间标题显示在右侧。

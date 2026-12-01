@@ -112,7 +112,7 @@ func _build_type_page(tabs: TabContainer) -> void:
 		_label(grid, column[1])
 	for id: String in RogueRooms.TYPES:
 		var stats: Dictionary = RogueRooms.TYPES[id]
-		var title := "%s %s" % [id, stats["name"]]
+		var title := "%s %s" % [id, GameText.t(stats["name"])]
 		if stats.has("weapon"):
 			title += GameText.f("（%s）", {"knife": GameText.t("小刀"), "sword": GameText.t("剑"), "pistol": GameText.t("手枪"), "automatic": GameText.t("自动枪"),
 				"shotgun": GameText.t("散弹枪")}.get(stats["weapon"], stats["weapon"]))
@@ -121,7 +121,7 @@ func _build_type_page(tabs: TabContainer) -> void:
 		for column: Array in TYPE_COLUMNS:
 			var spin := _rogue_number(grid, "Rogue_%s_%s" % [id, column[0]], column[2], column[3], column[4])
 			spin.custom_minimum_size.x = 66.0
-			spin.get_line_edit().accessibility_name = "%s %s" % [stats["name"], column[1]]
+			spin.get_line_edit().accessibility_name = "%s %s" % [GameText.t(stats["name"]), column[1]]
 			inputs[column[0]] = spin
 		_type_inputs[id] = inputs
 
@@ -151,7 +151,7 @@ func _build_room_page(tabs: TabContainer) -> void:
 		_label(grid, column[1])
 	for room: Dictionary in RogueRooms.ROOMS:
 		var id: String = room["id"]
-		_label(grid, "%s %s · %s" % [id, room["group"], room["name"]])
+		_label(grid, "%s %s · %s" % [id, GameText.t(room["group"]), GameText.t(room["name"])])
 		var inputs := {}
 		for column: Array in ROOM_COLUMNS:
 			var key := "Rogue_room_%s_%s" % [id, column[0]]

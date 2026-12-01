@@ -39,13 +39,9 @@ const COMMON := 0
 const RARE := 1
 
 @export var id: StringName
-## 资源文件里写中文原文，载入时经 GameText 换成当前语言（v0.6.47）。
-@export var title: String:
-	set(value):
-		title = GameText.t(value)
-@export_multiline var description: String:
-	set(value):
-		description = GameText.t(value)
+## 保存中文原文，显示时按当前语言查表。
+@export var title: String
+@export_multiline var description: String
 @export var icon: Texture2D
 @export_range(0, 1) var rarity := COMMON
 ## 0 表示可继续叠加。
@@ -83,3 +79,11 @@ func get_modifiers(stacks: int) -> Dictionary[StringName, float]:
 	for stat in STATS:
 		result[stat] = float(get(stat)) * stacks
 	return result
+
+
+func display_title() -> String:
+	return GameText.t(title)
+
+
+func display_description() -> String:
+	return GameText.t(description)

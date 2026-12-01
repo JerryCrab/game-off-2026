@@ -85,7 +85,7 @@ func _ready() -> void:
 	for index in range(RogueRooms.ROOMS.size()):
 		var room: Dictionary = RogueRooms.ROOMS[index]
 		var button := Button.new()
-		button.text = "%s  %s · %s" % [room["id"], room["group"], room["name"]]
+		button.text = "%s  %s · %s" % [room["id"], GameText.t(room["group"]), GameText.t(room["name"])]
 		button.custom_minimum_size = Vector2(230.0, 44.0)
 		button.pressed.connect(room_chosen.emit.bind(index))
 		button.mouse_entered.connect(_preview.bind(index))
@@ -164,12 +164,12 @@ func _ready() -> void:
 			continue
 		var button := Button.new()
 		button.name = "Grant_" + String(upgrade.id)
-		button.text = upgrade.title
+		button.text = upgrade.display_title()
 		button.icon = upgrade.icon
 		button.add_theme_font_size_override("font_size", 12)
 		if upgrade.rarity == ShooterUpgrade.RARE:
 			button.add_theme_color_override("font_color", Color("#f2c14e"))
-		button.tooltip_text = upgrade.description
+		button.tooltip_text = upgrade.display_description()
 		button.pressed.connect(upgrade_grant_requested.emit.bind(upgrade.id))
 		upgrades.add_child(button)
 
@@ -232,7 +232,7 @@ func open(current: int, hint_enabled: bool, god_enabled: bool, carry_enabled: bo
 	for index in range(_buttons.size()):
 		var room: Dictionary = RogueRooms.ROOMS[index]
 		var marker := "▶ " if index == current else ""
-		_buttons[index].text = "%s%s  %s · %s" % [marker, room["id"], room["group"], room["name"]]
+		_buttons[index].text = "%s%s  %s · %s" % [marker, room["id"], GameText.t(room["group"]), GameText.t(room["name"])]
 	_hint.set_pressed_no_signal(hint_enabled)
 	_god.set_pressed_no_signal(god_enabled)
 	_carry.set_pressed_no_signal(carry_enabled)
@@ -278,4 +278,4 @@ func close_encounter_choices() -> bool:
 
 func _preview(index: int) -> void:
 	var room: Dictionary = RogueRooms.ROOMS[index]
-	_description.text = "%s  %s · %s\n%s" % [room["id"], room["group"], room["name"], room["desc"]]
+	_description.text = "%s  %s · %s\n%s" % [room["id"], GameText.t(room["group"]), GameText.t(room["name"]), GameText.t(room["desc"])]

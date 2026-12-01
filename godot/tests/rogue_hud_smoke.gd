@@ -30,7 +30,7 @@ func _run() -> void:
 	title_language.select(0)
 	title_language.item_selected.emit(0)
 	_check(start.text == "PLAY", "The title picker switches back to English")
-	_inspect_sfx_volume()
+	await _inspect_sfx_volume()
 	if DisplayServer.get_name() != "headless":
 		if Engine.is_embedded_in_editor():
 			_inspect_embedded_window_settings()
@@ -42,7 +42,7 @@ func _run() -> void:
 	_bind()
 	await _inspect_hud()
 	await _inspect_input()
-	_inspect_pause_and_weapon_scroll()
+	await _inspect_pause_and_weapon_scroll()
 	await _inspect_battle_audio()
 	_inspect_color_wheel()
 	await _inspect_route()
@@ -69,6 +69,13 @@ func _inspect_title_credits(start: Button) -> void:
 
 func _inspect_sfx_volume() -> void:
 	(current_scene.find_child("Settings", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	var apply := current_scene.find_child("ApplyDisplay", true, false) as Button
+	var back := current_scene.find_child("BackDisplay", true, false) as Button
+	_check(back.get_global_rect().position.x - apply.get_global_rect().end.x >= 16.0
+		and apply.size.x < 180.0 and back.size.x < 180.0,
+		"Title settings keep the preview and back buttons compact and spaced")
 	var slider := current_scene.find_child("SfxVolume", true, false) as HSlider
 	var value := current_scene.find_child("SfxVolumeValue", true, false) as Label
 	var bus := AudioServer.get_bus_index(ShooterBattleAudio.BUS)
@@ -81,7 +88,7 @@ func _inspect_sfx_volume() -> void:
 		_check(not AudioServer.is_bus_mute(bus) and is_equal_approx(AudioServer.get_bus_volume_db(bus), linear_to_db(0.4))
 			and value.text == "40%", "Changing volume updates the SFX bus immediately")
 	slider.value = original
-	(current_scene.find_child("BackDisplay", true, false) as Button).pressed.emit()
+	back.pressed.emit()
 
 
 func _inspect_battle_audio() -> void:
@@ -390,11 +397,15 @@ func _inspect_pause_and_weapon_scroll() -> void:
 	_check(_player.weapon == slots.back(), "Wheel up from the first slot wraps to the last")
 	_round.call("_open_menu")
 	var menu := _round.get_node("HUD/RoguePauseMenu") as Control
-	var display := menu.find_child("RogueDisplayMenu", true, false) as Control
+	var display := menu.find_child("RogueDisplayMenu", true, false) as ShooterRogueDisplayMenu
 	var help := menu.find_child("ControlsPage", true, false) as Control
 	_check(paused and menu.visible and help.visible and not display.visible, "Esc opens the shared pause window on controls")
 	(menu.find_child("DisplaySettings", true, false) as Button).pressed.emit()
 	_check(paused and menu.visible and display.visible and not help.visible, "Display settings switch pages in one window")
+	var previous_note := display._note_key
+	display._note_key = ShooterRogueDisplayMenu.EMBEDDED_NOTE
+	display.refresh_language()
+	await _inspect_pause_layout(menu, display)
 	_check((display.find_child("SfxVolume", true, false) as HSlider).editable,
 		"Esc settings can control SFX volume")
 	_round.call("_input", scroll)
@@ -421,11 +432,28 @@ func _inspect_pause_and_weapon_scroll() -> void:
 		and _hud.room_label.text.contains("颜色与武器") and _player.weapon.display_title() == "自动枪"
 		and _player.global_position == position_before and _player.health == health_before,
 		"Pause language changes menus, room text and weapon names without changing the run")
+	await _inspect_pause_layout(menu, display)
+	display._note_key = previous_note
 	language.select(0)
 	language.item_selected.emit(0)
 	_check(GameText.language() == "en" and not _hud.room_label.text.contains("颜色与武器"),
 		"Changing back restores English in the same room")
 	_round.call("_close_menu")
+
+
+func _inspect_pause_layout(menu: Control, display: ShooterRogueDisplayMenu) -> void:
+	await process_frame
+	await process_frame
+	var panel := menu.find_child("PausePanel", true, false) as PanelContainer
+	var apply := display.find_child("ApplyDisplay", true, false) as Button
+	var title := menu.find_child("ReturnToTitle", true, false) as Button
+	var resume := menu.find_child("ResumeGame", true, false) as Button
+	var footer_gap := resume.get_global_rect().position.x - title.get_global_rect().end.x
+	_check(panel.size.y >= 450.0 and apply.get_global_rect().end.y + 16.0 <= title.get_global_rect().position.y
+		and panel.get_global_rect().encloses(resume.get_global_rect()),
+		"The %s pause panel contains its preview and footer without overlap" % GameText.language())
+	_check(footer_gap >= 16.0 and title.size.x < 180.0 and resume.size.x < 180.0 and apply.size.x < 180.0,
+		"The %s pause actions keep their compact width and gap" % GameText.language())
 
 
 func _inspect_color_wheel() -> void:

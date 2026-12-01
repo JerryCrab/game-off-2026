@@ -1,9 +1,12 @@
 class_name ShooterRogueDisplayMenu
-extends ColorRect
+extends PanelContainer
 
 signal back_requested
 
 const DESIGN_SIZE := ShooterRogueHUD.DESIGN_SIZE
+const PAGE_MIN_HEIGHT := 300.0
+const ACTION_SIZE := Vector2(132, 36)
+const ACTION_GAP := 16
 const PREFERENCES := "user://rogue-display.cfg"
 const EMBEDDED_NOTE := "当前由 Godot 编辑器控制窗口。请在 Game 菜单关闭下次运行时嵌入游戏，然后重新运行以更改显示设置。"
 const DEFAULT_SIZE := Vector2i(1280, 720)
@@ -31,14 +34,14 @@ func _ready() -> void:
 	hide()
 	var parent: Control = self
 	if embedded:
-		color = Color.TRANSPARENT
-		custom_minimum_size.y = 230
+		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	else:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		color = Color(0.035, 0.056, 0.07, 0.86)
+		var backdrop := StyleBoxFlat.new()
+		backdrop.bg_color = Color(0.035, 0.056, 0.07, 0.86)
+		add_theme_stylebox_override("panel", backdrop)
 		var center := CenterContainer.new()
 		add_child(center)
-		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var panel := PanelContainer.new()
 		panel.custom_minimum_size.x = 540
 		var style := StyleBoxFlat.new()
@@ -54,10 +57,9 @@ func _ready() -> void:
 		center.add_child(panel)
 		parent = panel
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 12)
+	content.custom_minimum_size.y = PAGE_MIN_HEIGHT
+	content.add_theme_constant_override("separation", 16)
 	parent.add_child(content)
-	if embedded:
-		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_label(content, "显示设置").add_theme_font_size_override("font_size", 24)
 	var controls := GridContainer.new()
 	controls.columns = 2
@@ -87,7 +89,10 @@ func _ready() -> void:
 	_add_volume_control(controls)
 	_note = _label(content, "")
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END if embedded else BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", ACTION_GAP)
 	content.add_child(actions)
 	var apply := _button(actions, "应用并预览", "ApplyDisplay")
 	apply.pressed.connect(_apply_edits)
@@ -109,8 +114,7 @@ func _button(parent: Control, text: String, id: String) -> Button:
 	var button := Button.new()
 	button.name = id
 	GameText.bind_text(button, text)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size.y = 36
+	button.custom_minimum_size = ACTION_SIZE
 	parent.add_child(button)
 	return button
 

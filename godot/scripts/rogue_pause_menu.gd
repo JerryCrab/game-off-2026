@@ -19,6 +19,7 @@ func _ready() -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
+	panel.name = "PausePanel"
 	panel.custom_minimum_size.x = 650
 	var surface := StyleBoxFlat.new()
 	surface.bg_color = Color("#142128")
@@ -27,14 +28,15 @@ func _ready() -> void:
 	surface.set_corner_radius_all(8)
 	surface.content_margin_left = 24
 	surface.content_margin_right = 24
-	surface.content_margin_top = 20
-	surface.content_margin_bottom = 20
+	surface.content_margin_top = 24
+	surface.content_margin_bottom = 24
 	panel.add_theme_stylebox_override("panel", surface)
 	center.add_child(panel)
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 12)
+	stack.add_theme_constant_override("separation", 16)
 	panel.add_child(stack)
 	var pages := HBoxContainer.new()
+	pages.add_theme_constant_override("separation", ShooterRogueDisplayMenu.ACTION_GAP)
 	stack.add_child(pages)
 	_help_button = _button(pages, "操作说明", "ControlsHelp", show_help)
 	_button(pages, "显示设置", "DisplaySettings", show_display)
@@ -42,7 +44,7 @@ func _ready() -> void:
 	_language.disabled = visual_preview
 	_help = VBoxContainer.new()
 	_help.name = "ControlsPage"
-	_help.custom_minimum_size.y = 230
+	_help.custom_minimum_size.y = ShooterRogueDisplayMenu.PAGE_MIN_HEIGHT
 	stack.add_child(_help)
 	var label := Label.new()
 	GameText.bind_text(label, "WASD 移动 · 鼠标瞄准 · 左键攻击\nE 拾取武器 · 在奖励弹窗中选择能力\n数字键或滚轮切换武器 · 长按 Tab 打开武器轮盘\n左 Shift 单击换色、双击回白、长按打开换色轮盘\n阵亡后按 R 回到存档点")
@@ -55,6 +57,8 @@ func _ready() -> void:
 	display.visual_preview = visual_preview
 	stack.add_child(display)
 	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", ShooterRogueDisplayMenu.ACTION_GAP)
 	stack.add_child(actions)
 	_button(actions, "返回标题界面", "ReturnToTitle", title_requested.emit)
 	_button(actions, "继续", "ResumeGame", resume_requested.emit)
@@ -65,8 +69,7 @@ func _button(row: HBoxContainer, title: String, id: String, action: Callable) ->
 	var button := Button.new()
 	button.name = id
 	GameText.bind_text(button, title)
-	button.custom_minimum_size.y = 36
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = ShooterRogueDisplayMenu.ACTION_SIZE
 	button.pressed.connect(action)
 	row.add_child(button)
 	return button

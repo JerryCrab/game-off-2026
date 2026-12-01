@@ -1,4 +1,4 @@
-# 交接说明（2026-12-01，v0.6.51）
+# 交接说明（2026-12-01，v0.6.52）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -11,6 +11,8 @@ UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器�
 v0.6.50 将中文原文保留在数据和资源中，在显示时由 `GameText` 读取本机语言偏好并查表。标题和暂停菜单可切换，暂停菜单无测试设置入口。窗口模式使用 `rogue_display_menu.gd` 中的固定分辨率。v0.6.51 用 `Engine.is_embedded_in_editor()` 区分嵌入窗口，嵌入运行时跳过系统窗口修改与显示偏好保存。
 
 v0.6.49 在全屏 HUD 顶部恢复主线与无尽路线图。彩虹枪余弹在玩家、房间快照与遗落拾取物之间转移。无尽关底的掉落条件在 `rogue_round.gd` 的 `_drop_reward_weapon()`。
+
+v0.6.52 的战斗和展示关共用 `ShooterBattleAudio`，素材位于 `godot/resources/audio/sfx/`。房间通过玩家出招、角色实际受伤和激光前摇／生效信号播放音效，音量保存在本机 `user://colorfort-audio.cfg`。
 
 ## 设计约束（策划定的，不要改）
 

@@ -3,6 +3,8 @@ extends ShooterFighter
 
 signal pigment_changed(hue: ShooterColor.Hue, amount: float)
 signal weapon_context_changed
+signal weapon_fired(kind: ShooterWeapon.Kind)
+signal battle_cue_requested(cue: ShooterBattleAudio.Cue)
 ## 肉鸽武器栏里拿到一把武器（新解锁或换上的特殊武器）。
 signal weapon_taken(taken: ShooterWeapon)
 ## 肉鸽能力用：挥了一刀（分身同步）、转剑扫过一段（分身同步）、剑气、倒下后「不屈」站起。
@@ -317,6 +319,7 @@ func _take_weapon(pickup: ShooterWeaponPickup) -> void:
 		_remove_weapon_pickup(pickup)
 	weapon = taken
 	_automatic_fire_time = 0.0
+	battle_cue_requested.emit(ShooterBattleAudio.Cue.WEAPON_PICKUP)
 	weapon_taken.emit(taken)
 
 
@@ -384,6 +387,7 @@ func _switch_to(hue: ShooterColor.Hue, force: bool) -> void:
 	_color_flash_left = COLOR_FLASH_TIME
 	_last_switch_interval = experiment_settings.switch_interval
 	player_state.switch_cooldown = _last_switch_interval
+	battle_cue_requested.emit(ShooterBattleAudio.Cue.COLOR_SHIFT)
 	if player_state.has_rare(ShooterUpgrade.RARE_SHOCKWAVE) and _shockwave_cooldown <= 0.0:
 		_shockwave(hue)
 
@@ -474,10 +478,12 @@ func _physics_process(delta: float) -> void:
 	elif not _wait_for_melee_release and Input.is_action_just_pressed("melee") and _attack_cooldown == 0.0:
 		_attack_cooldown = melee_interval
 		var damage := ShooterTuning.scaled_stat(melee_damage, tuning.player_melee_damage)
+		weapon_fired.emit(ShooterWeapon.Kind.KNIFE)
 		_swing(damage, combat_color, melee_range, MELEE_HALF_ANGLE)
 	elif shooting and not _wait_for_shoot_release and _shot_cooldown == 0.0:
 		_shot_cooldown = shot_interval
 		var damage := ShooterTuning.scaled_stat(shot_damage, tuning.player_shot_damage)
+		weapon_fired.emit(ShooterWeapon.Kind.PISTOL)
 		projectile_requested.emit(global_position, facing, true, damage, combat_color)
 	tick_feedback(delta)
 
@@ -564,6 +570,7 @@ func _update_weapon_pickup() -> void:
 		nearby_weapon.weapon = previous
 		nearby_weapon.rainbow_ammo = previous_ammo
 		_automatic_fire_time = 0.0
+		battle_cue_requested.emit(ShooterBattleAudio.Cue.WEAPON_PICKUP)
 		changed = true
 	if changed:
 		weapon_context_changed.emit()
@@ -606,6 +613,7 @@ func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 		shot_count = mini(shot_count, player_state.rainbow_ammo)
 		if shot_count <= 0:
 			return
+	weapon_fired.emit(attack_weapon.kind)
 	var damage := weapon_output(attack_weapon)
 	var attack_color := combat_color
 	if (attack_color in ShooterColor.PIGMENTS and experiment_settings.pigment_per_damage <= 0.0
@@ -652,6 +660,7 @@ func spin_ramp() -> float:
 
 
 func _start_spin() -> void:
+	battle_cue_requested.emit(ShooterBattleAudio.Cue.SPIN)
 	_weapon_windup = 0.0
 	_spin_time = 0.0
 	_spin_angle = facing.angle()
@@ -816,6 +825,7 @@ func take_damage(amount: float) -> void:
 		health = maxf(1.0, roundf(max_health * 0.5))
 		hit_flash = HIT_FLASH_TIME
 		_revive_guard = REVIVE_GUARD
+		damaged.emit()
 		health_changed.emit(health, max_health)
 		queue_redraw()
 		revived.emit()
@@ -1010,6 +1020,7 @@ func _break_guard(hue: ShooterColor.Hue, impact_direction: Vector2) -> void:
 	_sword_hold = 0.0
 	_break_color = hue
 	_break_ring_left = GUARD_BREAK_RING_TIME
+	battle_cue_requested.emit(ShooterBattleAudio.Cue.GUARD_BREAK)
 
 
 func _update_stagger(delta: float) -> void:

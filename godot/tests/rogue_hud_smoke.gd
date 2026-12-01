@@ -29,6 +29,7 @@ func _run() -> void:
 	title_language.select(0)
 	title_language.item_selected.emit(0)
 	_check(start.text == "PLAY", "The title picker switches back to English")
+	_inspect_sfx_volume()
 	if DisplayServer.get_name() != "headless":
 		if Engine.is_embedded_in_editor():
 			_inspect_embedded_window_settings()
@@ -41,11 +42,73 @@ func _run() -> void:
 	await _inspect_hud()
 	await _inspect_input()
 	_inspect_pause_and_weapon_scroll()
+	_inspect_battle_audio()
 	_inspect_color_wheel()
 	await _inspect_route()
+	await _inspect_audio_showcase()
 	GameText.set_language(previous_language)
 	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
 	quit(1 if _failed != 0 else 0)
+
+
+func _inspect_sfx_volume() -> void:
+	(current_scene.find_child("Settings", true, false) as Button).pressed.emit()
+	var slider := current_scene.find_child("SfxVolume", true, false) as HSlider
+	var value := current_scene.find_child("SfxVolumeValue", true, false) as Label
+	var bus := AudioServer.get_bus_index(ShooterBattleAudio.BUS)
+	var original := slider.value
+	_check(bus >= 0 and slider.editable and slider.max_value == 100.0, "Title settings expose the SFX bus")
+	if bus >= 0:
+		slider.value = 0.0
+		_check(AudioServer.is_bus_mute(bus) and value.text == "0%", "Zero percent mutes sound effects")
+		slider.value = 40.0
+		_check(not AudioServer.is_bus_mute(bus) and is_equal_approx(AudioServer.get_bus_volume_db(bus), linear_to_db(0.4))
+			and value.text == "40%", "Changing volume updates the SFX bus immediately")
+	slider.value = original
+	(current_scene.find_child("BackDisplay", true, false) as Button).pressed.emit()
+
+
+func _inspect_battle_audio() -> void:
+	var audio := _round.get_node("BattleAudio") as ShooterBattleAudio
+	var heard: Array[ShooterBattleAudio.Cue] = []
+	var record := func(cue: ShooterBattleAudio.Cue) -> void: heard.append(cue)
+	audio.cue_played.connect(record)
+	var previous := _player.weapon_slots().find(_player.weapon)
+	_player.equip_slot(_player.weapon_slots().find(SHOTGUN))
+	var projectile_count := (_round.get("_projectiles") as Node).get_child_count()
+	_player._fire_weapon()
+	_check(heard.count(ShooterBattleAudio.Cue.SHOTGUN) == 1
+		and (_round.get("_projectiles") as Node).get_child_count() > projectile_count + 1,
+		"A shotgun volley produces multiple pellets and one sound")
+	_player.equip_slot(previous)
+	var old_health := _player.health
+	_player.take_damage(4.0)
+	_player.heal(4.0)
+	_check(heard.count(ShooterBattleAudio.Cue.PLAYER_HURT) == 1 and is_equal_approx(_player.health, old_health),
+		"Damage produces one player hurt cue and healing produces none")
+	paused = true
+	audio.play_cue(ShooterBattleAudio.Cue.SPIN)
+	paused = false
+	_check(not heard.has(ShooterBattleAudio.Cue.SPIN), "Paused combat does not start new sound effects")
+	audio.cue_played.disconnect(record)
+
+
+func _inspect_audio_showcase() -> void:
+	change_scene_to_file("res://scenes/visual_lab.tscn")
+	await scene_changed
+	var tabs := current_scene.find_children("*", "TabContainer", true, false).front() as TabContainer
+	tabs.current_tab = tabs.get_tab_count() - 1
+	var playback := current_scene.find_child("PreviewAudio", true, false) as ShooterBattleAudio
+	var cue_name := "AudioCue%d" % ShooterBattleAudio.Cue.LASER_FIRE
+	var button := current_scene.find_child(cue_name, true, false) as Button
+	var buttons := current_scene.find_children("AudioCue*", "Button", true, false)
+	_check(playback != null and button != null and buttons.size() == ShooterBattleAudio.CLIPS.size(),
+		"The showcase exposes a preview button for every battle sound")
+	if playback != null and button != null:
+		var heard: Array[ShooterBattleAudio.Cue] = []
+		playback.cue_played.connect(func(cue: ShooterBattleAudio.Cue) -> void: heard.append(cue))
+		button.pressed.emit()
+		_check(heard == [ShooterBattleAudio.Cue.LASER_FIRE], "Preview plays the same laser cue as combat")
 
 
 func _inspect_window_presets() -> void:
@@ -289,6 +352,8 @@ func _inspect_pause_and_weapon_scroll() -> void:
 	_check(paused and menu.visible and help.visible and not display.visible, "Esc opens the shared pause window on controls")
 	(menu.find_child("DisplaySettings", true, false) as Button).pressed.emit()
 	_check(paused and menu.visible and display.visible and not help.visible, "Display settings switch pages in one window")
+	_check((display.find_child("SfxVolume", true, false) as HSlider).editable,
+		"Esc settings can control SFX volume")
 	_round.call("_input", scroll)
 	_check(_player.weapon == slots.back(), "A menu wheel event never changes the weapon")
 	_check(menu.find_child("TestConfiguration", true, false) == null, "The pause menu has no test configuration entry")

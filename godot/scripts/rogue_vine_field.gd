@@ -1,6 +1,8 @@
 class_name ShooterRogueVineField
 extends Node2D
 
+signal activated
+
 const DAMAGEABLE_GROUP := &"shooter_breakable_vines"
 const HEALTH_DISPLAY_TIME := 1.0
 
@@ -20,6 +22,7 @@ var health: float
 var _barrier: StaticBody2D
 var _hit_left := 0.0
 var _health_display_left := 0.0
+var _active := false
 var _last_impact: Vector2
 
 
@@ -59,6 +62,9 @@ func _physics_process(delta: float) -> void:
 		if active_left <= 0.0:
 			queue_free()
 			return
+	if not _active:
+		_active = true
+		activated.emit()
 	_hit_left = maxf(0.0, _hit_left - delta)
 	_health_display_left = maxf(0.0, _health_display_left - delta)
 	if _hit_left == 0.0:

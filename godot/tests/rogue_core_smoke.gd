@@ -123,6 +123,12 @@ func _test_other_composites() -> void:
 
 func _test_interlude() -> void:
 	_shots.clear()
+	var laser_cues: Array[ShooterBattleAudio.Cue] = []
+	var audio := _round.get_node("BattleAudio") as ShooterBattleAudio
+	var record := func(cue: ShooterBattleAudio.Cue) -> void:
+		if cue in [ShooterBattleAudio.Cue.LASER_WARNING, ShooterBattleAudio.Cue.LASER_FIRE]:
+			laser_cues.append(cue)
+	audio.cue_played.connect(record)
 	_core.global_position = CENTER + Vector2(220, 110)
 	_core.receive_attack(10000, Hue.WHITE)
 	_check(_core.phase == 1 and _core.state == State.TRANSITION and _core.health == _core.max_health * 0.5
@@ -162,6 +168,9 @@ func _test_interlude() -> void:
 		and gap_per_radius * 170.0 > diameter, "Sparser rings become navigable closer to the boss")
 	_check(_core.phase == 2 and _core.attack_root.get_child_count() == 0 and _core.attack_projectiles.is_empty(),
 		"Surviving the full barrage removes the beams and starts phase two")
+	_check(laser_cues == [ShooterBattleAudio.Cue.LASER_WARNING, ShooterBattleAudio.Cue.LASER_FIRE],
+		"The three interlude beams play one warning followed by one firing sound")
+	audio.cue_played.disconnect(record)
 	var before := _core.health
 	_core.receive_attack(20, Hue.WHITE)
 	_check(_core.health < before and _core.combat_color == Hue.BLACK, "Core can be damaged again, with black defense")

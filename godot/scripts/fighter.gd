@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 signal health_changed(current: float, maximum: int)
 signal died
+signal damaged
 signal attack_received(amount: float, attack_color: ShooterColor.Hue)
 signal color_changed(hue: ShooterColor.Hue)
 signal projectile_requested(
@@ -88,6 +89,7 @@ func take_damage(amount: float) -> void:
 	if health == 0 or amount <= 0:
 		return
 	health = maxf(0.0, health - amount)
+	damaged.emit()
 	hit_flash = HIT_FLASH_TIME
 	queue_redraw()
 	health_changed.emit(health, max_health)

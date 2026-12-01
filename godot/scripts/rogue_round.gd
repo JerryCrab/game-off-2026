@@ -259,6 +259,7 @@ func _ready() -> void:
 	_player.color_changed.connect(_update_color)
 	_player.died.connect(_finish)
 	_player.projectile_requested.connect(_spawn_projectile)
+	_setup_battle_audio()
 	_player.weapon_context_changed.connect(_update_weapon_hud)
 	_player.weapon_taken.connect(_on_weapon_taken)
 	_player.weapon_projectile_requested.connect(_spawn_weapon_projectile)
@@ -877,6 +878,9 @@ func _spawn_boss(encounter: RogueRooms.Encounter) -> void:
 	_boss.attack_root.name = "BossAttacks"
 	_world.add_child(_boss.attack_root)
 	_boss.projectile_requested.connect(_spawn_boss_projectile)
+	_connect_enemy_audio(_boss)
+	_boss.laser_warned.connect(_battle_audio.play_cue.bind(ShooterBattleAudio.Cue.LASER_WARNING))
+	_boss.laser_fired.connect(_battle_audio.play_cue.bind(ShooterBattleAudio.Cue.LASER_FIRE))
 	_boss.attack_received.connect(_show_damage_number.bind(_boss))
 	_boss.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
 	_boss.health_changed.connect(func(_current: float, _maximum: int) -> void: _update_boss_hud())
@@ -1038,6 +1042,7 @@ func _spawn_room_enemy(spec: Dictionary) -> void:
 		enemy.scale = Vector2.ONE * size
 	enemy.facing = Vector2.from_angle(deg_to_rad(float(spec.get("f", 180.0))))
 	enemy.attack_received.connect(_show_damage_number.bind(enemy))
+	_connect_enemy_audio(enemy)
 	enemy.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
 	enemy.recolor_completed.connect(_enemy_skill_effects.add_recolor)
 	enemy.projectile_requested.connect(_spawn_enemy_projectile.bind(enemy))
@@ -1059,6 +1064,7 @@ func _spawn_weapon_master(spec: Dictionary) -> void:
 	master.facing = Vector2.from_angle(deg_to_rad(float(spec.get("f", 180.0))))
 	master.set_meta(&"rogue_type", spec["type"])
 	master.attack_received.connect(_show_damage_number.bind(master))
+	_connect_enemy_audio(master)
 	master.master_shot.connect(_spawn_master_shot)
 	master.died.connect(_enemy_died.bind(master))
 	master.health_changed.connect(func(_current: float, _maximum: int) -> void: _update_master_hud(master))
@@ -1174,6 +1180,7 @@ func _behavior_parameters(wander_radius: float, skills: Array[String]) -> Shoote
 
 func _enemy_died(enemy: ShooterEnemy) -> void:
 	if enemy == _boss:
+		_battle_audio.play_cue(ShooterBattleAudio.Cue.BOSS_DEFEAT)
 		_last_kill_at = enemy.global_position
 		ShooterDeathBurst.spawn(_world, _boss.global_position, _player.global_position, _boss.death_burst_hues(), 2.8)
 		_boss.clear_attacks()
@@ -1194,6 +1201,7 @@ func _enemy_died(enemy: ShooterEnemy) -> void:
 		return
 	_last_kill_at = enemy.global_position
 	if enemy is ShooterRogueWeaponMaster:
+		_battle_audio.play_cue(ShooterBattleAudio.Cue.BOSS_DEFEAT)
 		_rogue_hud.set_boss("", 0.0, 0.0, "")
 		_clear_room_hostiles()
 	_show_enemy_death(enemy)

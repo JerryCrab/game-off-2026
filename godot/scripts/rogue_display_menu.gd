@@ -22,6 +22,9 @@ var _mode: OptionButton
 var _resolution: OptionButton
 var _note: Label
 var _note_key := ""
+var _volume: HSlider
+var _volume_value: Label
+var _volume_dragging := false
 
 
 func _ready() -> void:
@@ -81,6 +84,7 @@ func _ready() -> void:
 			aspect = "16:10"
 		_resolution.add_item("%d × %d · %s" % [preset.x, preset.y, aspect])
 	controls.add_child(_resolution)
+	_add_volume_control(controls)
 	_note = _label(content, "")
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var actions := HBoxContainer.new()
@@ -111,6 +115,46 @@ func _button(parent: Control, text: String, id: String) -> Button:
 	return button
 
 
+func _add_volume_control(controls: Control) -> void:
+	_label(controls, "音效音量")
+	var row := HBoxContainer.new()
+	controls.add_child(row)
+	_volume = HSlider.new()
+	_volume.name = "SfxVolume"
+	_volume.max_value = 100.0
+	_volume.step = 1.0
+	_volume.editable = not visual_preview
+	_volume.custom_minimum_size.x = 160.0
+	_volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_volume)
+	_volume_value = Label.new()
+	_volume_value.name = "SfxVolumeValue"
+	_volume_value.custom_minimum_size.x = 50.0
+	_volume_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_volume_value)
+	_sync_volume()
+	_volume.accessibility_name = GameText.t("音效音量")
+	_volume.drag_started.connect(func() -> void: _volume_dragging = true)
+	_volume.drag_ended.connect(func(changed: bool) -> void:
+		_volume_dragging = false
+		if changed:
+			ShooterBattleAudio.save_volume())
+	_volume.value_changed.connect(_on_volume_changed)
+
+
+func _sync_volume() -> void:
+	_volume.set_value_no_signal(ShooterBattleAudio.volume_percent())
+	_volume_value.text = "%d%%" % int(_volume.value)
+
+
+func _on_volume_changed(value: float) -> void:
+	ShooterBattleAudio.set_volume(value)
+	_volume_value.text = "%d%%" % int(value)
+	if not _volume_dragging:
+		ShooterBattleAudio.save_volume()
+
+
 func open() -> void:
 	var fullscreen := _is_fullscreen()
 	_mode.select(1 if fullscreen else 0)
@@ -122,6 +166,7 @@ func open() -> void:
 	_update_edits()
 	_note_key = EMBEDDED_NOTE if Engine.is_embedded_in_editor() else ""
 	refresh_language()
+	_sync_volume()
 	show()
 	_mode.grab_focus()
 
@@ -143,6 +188,7 @@ func refresh_language() -> void:
 	_mode.set_item_text(0, GameText.t("窗口化"))
 	_mode.set_item_text(1, GameText.t("当前显示器全屏"))
 	_resolution.accessibility_name = GameText.t("窗口分辨率")
+	_volume.accessibility_name = GameText.t("音效音量")
 	var available := _usable_size()
 	_note.text = GameText.f("显示器可用窗口区域 %d × %d px", [available.x, available.y]) \
 		if _note_key.is_empty() else GameText.t(_note_key)

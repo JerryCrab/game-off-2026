@@ -41,6 +41,7 @@ var _finished := false
 var _coins := 0
 var _fixed_batch_started := false
 var _enemy_skill_effects: ShooterEnemySkillEffects
+var _battle_audio: ShooterBattleAudio
 var _pigment_labels: Dictionary[ShooterColor.Hue, Label]
 var _pigment_bars: Dictionary[ShooterColor.Hue, ProgressBar]
 
@@ -51,6 +52,7 @@ func _ready() -> void:
 	_spawn_shape.radius = ShooterArena.BODY_RADIUS + 4.0
 	_player.tuning = _tuning
 	_player.arena = _arena
+	_setup_battle_audio()
 	if not pigment_experiment and _session_spawn_settings != null:
 		_apply_spawn_settings(_session_spawn_settings)
 	_pause_menu.continue_requested.connect(_resume)
@@ -68,6 +70,19 @@ func _ready() -> void:
 	else:
 		_spawn_timer.start(first_spawn_delay)
 	_update_spawn_status()
+
+
+func _setup_battle_audio() -> void:
+	_battle_audio = ShooterBattleAudio.new()
+	_battle_audio.name = "BattleAudio"
+	add_child(_battle_audio)
+	_player.weapon_fired.connect(_battle_audio.play_weapon)
+	_player.battle_cue_requested.connect(_battle_audio.play_cue)
+	_player.damaged.connect(_battle_audio.play_cue.bind(ShooterBattleAudio.Cue.PLAYER_HURT))
+
+
+func _connect_enemy_audio(enemy: ShooterFighter) -> void:
+	enemy.damaged.connect(_battle_audio.play_cue.bind(ShooterBattleAudio.Cue.ENEMY_HIT))
 
 
 func _setup_pigment_experiment() -> void:
@@ -340,6 +355,7 @@ func _spawn_enemy(at: Vector2, use_ranged: bool, hue: ShooterColor.Hue) -> Shoot
 		enemy.recolor_completed.connect(_enemy_skill_effects.add_recolor)
 	enemy.projectile_requested.connect(_spawn_projectile)
 	enemy.died.connect(_enemy_died.bind(enemy))
+	_connect_enemy_audio(enemy)
 	_enemies.add_child(enemy)
 	_update_spawn_status()
 	return enemy
@@ -414,6 +430,8 @@ func _spawn_projectile(
 		if not from_player:
 			projectile.launch_speed = _experiment_settings.enemy_projectile_speed
 	_projectiles.add_child(projectile)
+	if not from_player:
+		_battle_audio.play_cue(ShooterBattleAudio.Cue.ENEMY_FIRE)
 	return projectile
 
 

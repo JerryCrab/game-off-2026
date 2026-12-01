@@ -2,6 +2,8 @@ class_name ShooterRogueBoss
 extends ShooterEnemy
 
 signal phase_changed(phase_number: int)
+signal laser_warned
+signal laser_fired
 
 const RogueRooms := preload("res://scripts/rogue_rooms.gd")
 

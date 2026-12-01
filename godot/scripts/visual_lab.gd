@@ -26,8 +26,10 @@ const UPGRADES: Array[ShooterUpgrade] = [
 	preload("res://resources/upgrades/attack.tres"), preload("res://resources/upgrades/attack_rate.tres"),
 	preload("res://resources/upgrades/move_speed.tres"),
 ]
-static var PAGE_NAMES := [GameText.t("图标与掉落"), GameText.t("角色与 Boss"), GameText.t("攻击与弹幕"), GameText.t("场地与预警"), GameText.t("状态反馈"), GameText.t("战斗光照"), GameText.t("实战 HUD")]
+static var PAGE_NAMES := [GameText.t("图标与掉落"), GameText.t("角色与 Boss"), GameText.t("攻击与弹幕"), GameText.t("场地与预警"), GameText.t("状态反馈"), GameText.t("战斗光照"), GameText.t("实战 HUD"), GameText.t("战斗音效")]
 const LIGHTING_PAGE := 5
+const HUD_PAGE := 6
+const AUDIO_PAGE := 7
 const CARD_SIZE := Vector2i(310, 143)
 static var BOSS_TYPES := [
 	[ROOMS.Encounter.TRIANGLE, "triangle", GameText.t("赤焰三角")],
@@ -144,9 +146,13 @@ func _open_page(index: int) -> void:
 		_grid = null
 		_build_lighting_comparison(scroll)
 		return
-	if index == PAGE_NAMES.size() - 1:
+	if index == HUD_PAGE:
 		_grid = null
 		_build_hud(scroll)
+		return
+	if index == AUDIO_PAGE:
+		_grid = null
+		_build_audio_page(scroll)
 		return
 	_grid = GridContainer.new()
 	_grid.columns = 4
@@ -174,6 +180,28 @@ func _button(parent: Node, caption: String, pressed: Callable) -> void:
 	button.text = caption
 	button.pressed.connect(pressed)
 	parent.add_child(button)
+
+
+func _build_audio_page(scroll: ScrollContainer) -> void:
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 16)
+	scroll.add_child(layout)
+	_label(layout, GameText.t("点选按钮试听游戏内使用的音效"), 16)
+	var playback := ShooterBattleAudio.new()
+	playback.name = "PreviewAudio"
+	layout.add_child(playback)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	layout.add_child(grid)
+	for cue: ShooterBattleAudio.Cue in ShooterBattleAudio.CAPTIONS:
+		var button := Button.new()
+		button.name = "AudioCue%d" % cue
+		button.text = GameText.t(ShooterBattleAudio.CAPTIONS[cue])
+		button.custom_minimum_size = Vector2(240, 52)
+		button.pressed.connect(playback.play_cue.bind(cue))
+		grid.add_child(button)
 
 
 func _viewport(parent: Node, extent: Vector2i, display_size: Vector2) -> SubViewport:

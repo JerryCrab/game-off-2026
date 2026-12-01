@@ -1,8 +1,10 @@
 # 2D 射击冒险原型实验室
 
-用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前实验版本为 **0.6.50**，标题和暂停菜单支持中英文切换，窗口尺寸采用固定分辨率预设。[v0.6.50 开发日志](dev_log/2026-12-01_v0.6.50_语言选择与固定分辨率.md)
+用 Godot 研究俯视 2D 射击冒险的操作手感与战斗机制。当前实验版本为 **0.6.51**，显示设置会识别编辑器嵌入模式。[v0.6.51 开发日志](dev_log/2026-12-01_v0.6.51_嵌入窗口显示设置.md)
 
 ## 打开工程
+
+在编辑器中测试窗口分辨率或全屏时，在顶部 **Game** 页的工具栏下拉菜单取消 **Embed Game on Next Play**，再停止并重新运行。独立窗口支持游戏内显示设置，嵌入窗口由编辑器管理。
 
 在工作区提供的 Godot 4.7.2 项目管理器中导入 [godot/project.godot](godot/project.godot)，按 F5 打开 [COLORFORT 标题页](godot/scenes/title_screen.tscn)，选择「进入游戏」开始新一局，或打开显示设置。调试时可打开 [肉鸽房间测试](godot/scenes/rogue_demo.tscn) 并按 F6。原来的 [颜料实验](godot/scenes/pigment_experiment.tscn) 在编辑器里打开后按 F6。
 

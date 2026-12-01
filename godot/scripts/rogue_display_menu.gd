@@ -5,6 +5,7 @@ signal back_requested
 
 const DESIGN_SIZE := ShooterRogueHUD.DESIGN_SIZE
 const PREFERENCES := "user://rogue-display.cfg"
+const EMBEDDED_NOTE := "当前由 Godot 编辑器控制窗口。请在 Game 菜单关闭下次运行时嵌入游戏，然后重新运行以更改显示设置。"
 const DEFAULT_SIZE := Vector2i(1280, 720)
 const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(640, 360), Vector2i(960, 540), Vector2i(1024, 768), Vector2i(1280, 720),
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_mode.name = "DisplayMode"
 	_mode.add_item(GameText.t("窗口化"))
 	_mode.add_item(GameText.t("当前显示器全屏"))
+	_mode.disabled = Engine.is_embedded_in_editor()
 	_mode.item_selected.connect(func(_index: int) -> void: _update_edits())
 	controls.add_child(_mode)
 	_label(controls, "窗口分辨率")
@@ -80,14 +82,15 @@ func _ready() -> void:
 		_resolution.add_item("%d × %d · %s" % [preset.x, preset.y, aspect])
 	controls.add_child(_resolution)
 	_note = _label(content, "")
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var actions := HBoxContainer.new()
 	content.add_child(actions)
 	var apply := _button(actions, "应用并预览", "ApplyDisplay")
 	apply.pressed.connect(_apply_edits)
-	apply.disabled = visual_preview
+	apply.disabled = visual_preview or Engine.is_embedded_in_editor()
 	if not embedded:
 		_button(actions, "返回", "BackDisplay").pressed.connect(back_requested.emit)
-	if not visual_preview and DisplayServer.get_name() != "headless":
+	if not apply.disabled and DisplayServer.get_name() != "headless":
 		_initialize_preferences()
 
 
@@ -117,7 +120,7 @@ func open() -> void:
 	var fallback := _remembered_size if _remembered_size != Vector2i.ZERO else DEFAULT_SIZE
 	_resolution.select(RESOLUTIONS.find(_nearest_preset(fallback, available)))
 	_update_edits()
-	_note_key = ""
+	_note_key = EMBEDDED_NOTE if Engine.is_embedded_in_editor() else ""
 	refresh_language()
 	show()
 	_mode.grab_focus()
@@ -132,7 +135,7 @@ func close_popup() -> bool:
 
 
 func _update_edits() -> void:
-	_resolution.disabled = _mode.selected != 0 or _resolution.selected < 0
+	_resolution.disabled = _mode.disabled or _mode.selected != 0 or _resolution.selected < 0
 
 
 func refresh_language() -> void:
@@ -146,7 +149,7 @@ func refresh_language() -> void:
 
 
 func _apply_edits() -> void:
-	if DisplayServer.get_name() == "headless":
+	if visual_preview or Engine.is_embedded_in_editor() or DisplayServer.get_name() == "headless":
 		return
 	if _mode.selected == 0 and _resolution.selected >= 0:
 		_remembered_size = RESOLUTIONS[_resolution.selected]

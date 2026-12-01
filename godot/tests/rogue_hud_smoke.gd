@@ -18,6 +18,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	create_timer(30).timeout.connect(func() -> void: quit(1))
+	var previous_language := GameText.language()
 	change_scene_to_file("res://scenes/title_screen.tscn")
 	await scene_changed
 	var title_language := current_scene.find_child("Language", true, false) as OptionButton
@@ -29,7 +30,10 @@ func _run() -> void:
 	title_language.item_selected.emit(0)
 	_check(start.text == "PLAY", "The title picker switches back to English")
 	if DisplayServer.get_name() != "headless":
-		await _inspect_window_presets()
+		if Engine.is_embedded_in_editor():
+			_inspect_embedded_window_settings()
+		else:
+			await _inspect_window_presets()
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
 	await scene_changed
@@ -39,6 +43,7 @@ func _run() -> void:
 	_inspect_pause_and_weapon_scroll()
 	_inspect_color_wheel()
 	await _inspect_route()
+	GameText.set_language(previous_language)
 	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
 	quit(1 if _failed != 0 else 0)
 
@@ -77,6 +82,21 @@ func _inspect_window_presets() -> void:
 		mode.select(1)
 		mode.item_selected.emit(1)
 		apply.pressed.emit()
+	(current_scene.find_child("BackDisplay", true, false) as Button).pressed.emit()
+
+
+func _inspect_embedded_window_settings() -> void:
+	(current_scene.find_child("Settings", true, false) as Button).pressed.emit()
+	var display := current_scene.find_child("DisplaySettings", true, false) as ShooterRogueDisplayMenu
+	_check(display._mode.disabled and display._resolution.disabled
+		and (display.find_child("ApplyDisplay", true, false) as Button).disabled
+		and display._note.text == GameText.t(ShooterRogueDisplayMenu.EMBEDDED_NOTE),
+		"Embedded play disables window controls and explains how to test them")
+	var original_size := root.size
+	display._mode.select(1)
+	display._apply_edits()
+	_check(root.mode == Window.MODE_WINDOWED and root.size == original_size,
+		"Embedded play skips native window changes even if Apply is called directly")
 	(current_scene.find_child("BackDisplay", true, false) as Button).pressed.emit()
 
 

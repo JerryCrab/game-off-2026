@@ -1,4 +1,4 @@
-# 交接说明（2026-12-01，v0.6.50）
+# 交接说明（2026-12-01，v0.6.51）
 
 给接手的人或 AI：先读这份，再读 [README](../README.md) 和 `dev_log/` 里 v0.5.0 之后的日志。
 
@@ -8,7 +8,7 @@ GitHub Game Off 2026 参赛作品，主题 SHIFT。俯视 2D 射击，核心是�
 
 UI 优化分支的独立场景是 `godot/scenes/visual_lab.tscn`，在编辑器中按 F6 打开。展示样本使用实战脚本绘图，位置、时间和样本标签在 `visual_lab.gd` 里布置。[临时视觉盘点](临时视觉盘点.md)。项目内使用的 Brackeys 素材集中在 `godot/resources/vfx/brackeys/`，绘制入口见 `vfx.gd`，素材用途见 [v0.6.2 日志](../dev_log/2026-11-29_v0.6.2_战斗特效素材.md)。Boss 状态贴图使用 `godot/resources/vfx/light-particle-pack-v1/`，实线圆状态盘点见 [v0.6.4 日志](../dev_log/2026-11-29_v0.6.4_Boss状态特效.md)。水墙、玩家本体分别使用 `godot/resources/vfx/waterfall/` 和 `godot/resources/vfx/free-textures-of-light/` 的图集，来源见 [v0.6.7 日志](../dev_log/2026-11-29_v0.6.7_水墙与玩家光晕.md)。肉鸽房间纹理存放于 `godot/resources/textures/bat/`，由 `rogue_arena.gd` 按原有底色生成平铺贴图。藤蔓图集存放在 `godot/resources/vfx/alien-plant/`，由 `vfx.gd` 裁出中间 32×32 方块并去底后平铺。
 
-v0.6.50 将中文原文保留在数据和资源中，在显示时由 `GameText` 读取本机语言偏好并查表。标题和暂停菜单可切换，暂停菜单无测试设置入口。窗口模式使用 `rogue_display_menu.gd` 中的固定分辨率。
+v0.6.50 将中文原文保留在数据和资源中，在显示时由 `GameText` 读取本机语言偏好并查表。标题和暂停菜单可切换，暂停菜单无测试设置入口。窗口模式使用 `rogue_display_menu.gd` 中的固定分辨率。v0.6.51 用 `Engine.is_embedded_in_editor()` 区分嵌入窗口，嵌入运行时跳过系统窗口修改与显示偏好保存。
 
 v0.6.49 在全屏 HUD 顶部恢复主线与无尽路线图。彩虹枪余弹在玩家、房间快照与遗落拾取物之间转移。无尽关底的掉落条件在 `rogue_round.gd` 的 `_drop_reward_weapon()`。
 

@@ -3214,5 +3214,9 @@
 	"回到第 4 关 · 走右边出口去下一关，或从上方暗门再进宝库": {
 		"en": "Back to Stage 4 · Take the exit on the right to move on, or the hidden door at the top to re-enter the vault",
 		"show": true
+	},
+	"血": {
+		"en": "HP",
+		"show": true
 	}
 }

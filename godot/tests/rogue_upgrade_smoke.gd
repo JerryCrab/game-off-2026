@@ -158,10 +158,8 @@ func _run() -> void:
 	for frame in range(20):
 		await physics_frame
 	Input.action_release("move_down")
-	var stats := _round.get_node("HUD/RogueHUD/WeaponStats") as Label
-	_check(is_equal_approx(_player.velocity.y, expected_speed)
-		and stats.text.contains(GameText.f("移速  %s px/s", ShooterRogueHUD._number(expected_speed))),
-		"Actual movement and the HUD agree on the boosted speed")
+	_check(is_equal_approx(_player.velocity.y, expected_speed) and is_equal_approx(_player.movement_speed_limit(false), expected_speed),
+		"Actual movement matches the boosted speed")
 	_round.call("_start_new_run")
 	await scene_changed
 	_bind()
@@ -185,7 +183,7 @@ func _check_default_knife_attack() -> void:
 	var previous_player_position := _player.global_position
 	var previous_health := target.health
 	_player.global_position = target.global_position - Vector2(48, 0)
-	var pointer := target.global_position + Vector2(ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position)
+	var pointer: Vector2 = _round.call("battle_canvas_position", target.global_position)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.position = pointer

@@ -44,8 +44,13 @@ const BOSS_CONFIG_IDS := {
 const CORE_SUMMON_TYPES := ["M02", "M04"]
 const CORE_SUMMON_LIMIT := 4
 const SHIFT_HINT_RANGE := 420.0
-const BATTLE_SIZE := Vector2i(1024, 720)
-const BATTLE_OFFSET := ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position
+## 战斗画面铺满屏幕（v0.6.48）。摄像机跟随玩家，但始终能看全整个房间：
+## 房间外再留 CAMERA_MAP_MARGIN 一圈，摄像机中心只在「这一圈仍完整留在画面里」的范围内移动。
+## CAMERA_ZOOM 越大地图越大、跟随的余量越小；大到放不下整张地图时自动缩回能放下的倍数。
+const BATTLE_SIZE := ShooterRogueHUD.DESIGN_SIZE
+const CAMERA_ZOOM := 1.1
+const CAMERA_MAP_MARGIN := 36.0
+const CAMERA_SMOOTHING := 6.0
 
 static var room_index := 0
 static var endless_stage := 0
@@ -154,6 +159,7 @@ var _rogue_pause_menu: RoguePauseMenu
 var _test_tools_enabled := false
 var _rogue_hud: ShooterRogueHUD
 var _battle_viewport: SubViewport
+var _camera: Camera2D
 var _status: Label
 var _banner: Label
 var _shift_label: Label
@@ -533,22 +539,61 @@ func _build_battle_viewport() -> void:
 	_battle_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_battle_viewport)
 	_world.reparent(_battle_viewport, false)
+	_camera = Camera2D.new()
+	_camera.name = "BattleCamera"
+	var map := _camera_map()
+	var fit := minf(BATTLE_SIZE.x / map.size.x, BATTLE_SIZE.y / map.size.y)
+	_camera.zoom = Vector2.ONE * minf(CAMERA_ZOOM, fit)
+	_camera.position = map.get_center()
+	_camera.position_smoothing_enabled = true
+	_camera.position_smoothing_speed = CAMERA_SMOOTHING
+	_battle_viewport.add_child(_camera)
+	_camera.make_current()
 	var display := TextureRect.new()
 	display.name = "BattleDisplay"
 	display.texture = _battle_viewport.get_texture()
 	display.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	display.position = BATTLE_OFFSET
+	display.position = Vector2.ZERO
 	display.size = Vector2(BATTLE_SIZE)
 	$HUD.add_child(display)
 	$HUD.move_child(display, 0)
+	_snap_camera.call_deferred()
 
 
+## 摄像机必须始终看全的区域：房间加一圈边。
+static func _camera_map() -> Rect2:
+	return RogueArena.ROOM.grow(CAMERA_MAP_MARGIN)
+
+
+## 摄像机中心的目标：跟着玩家，但夹在能看全 _camera_map() 的范围里。
+func camera_target() -> Vector2:
+	var map := _camera_map()
+	var view := Vector2(BATTLE_SIZE) / _camera.zoom
+	var slack := ((view - map.size) * 0.5).max(Vector2.ZERO)
+	var center := map.get_center()
+	return _player.global_position.clamp(center - slack, center + slack)
+
+
+## 进房、传送后直接对准，不从上一个位置慢慢滑过来。
+func _snap_camera() -> void:
+	if _camera == null or not is_instance_valid(_player):
+		return
+	_camera.position = camera_target()
+	_camera.reset_smoothing()
+
+
+## 整个屏幕都是战场：鼠标在屏幕里就能瞄准（v0.6.48 起没有侧边栏）。
 func playfield_canvas_rect() -> Rect2:
-	return Rect2(BATTLE_OFFSET + RogueArena.ROOM.position, RogueArena.ROOM.size)
+	return Rect2(Vector2.ZERO, Vector2(BATTLE_SIZE))
 
 
 func battle_pointer_position(canvas_pos: Vector2) -> Vector2:
-	return _battle_viewport.get_canvas_transform().affine_inverse() * (canvas_pos - BATTLE_OFFSET)
+	return _battle_viewport.get_canvas_transform().affine_inverse() * canvas_pos
+
+
+## 世界坐标 → 屏幕（HUD）坐标。
+func battle_canvas_position(world_pos: Vector2) -> Vector2:
+	return _battle_viewport.get_canvas_transform() * world_pos
 
 
 func _on_viewport_resize() -> void:
@@ -558,7 +603,10 @@ func _on_viewport_resize() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _camera != null:
+		_camera.position = camera_target()
 	_rogue_hud.refresh_player(_player)
+	_rogue_hud.set_player_screen_position(battle_canvas_position(_player.global_position))
 	_banner.visible = _banner.modulate.a > 0.0 and not _banner.text.is_empty()
 	_notice.visible = _notice.modulate.a > 0.0 and not _notice.text.is_empty()
 
@@ -571,6 +619,9 @@ func _footer_label(parent: Control, id: String, font_size: int, tint: Color) -> 
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", tint)
+	## 消息叠在地图上，描一圈深色边才看得清。
+	label.add_theme_color_override("font_outline_color", ShooterRogueHUD.OUTLINE)
+	label.add_theme_constant_override("outline_size", 6)
 	parent.add_child(label)
 	return label
 

@@ -103,10 +103,6 @@ def main():
             (0, 0.70, noise(0.19, 107, decay=0.074, filter_rate=0.17, bright=0.24)),
             (0.057, 0.38, tone(0.16, 620, 186, attack=0.018, decay=0.068, harmonics=0.65)),
         ],
-        "laser_warning": [
-            (offset, 1, tone(0.09, hz, hz * 1.04, attack=0.01, decay=0.09, harmonics=0.2))
-            for offset, hz in [(0, 640), (0.12, 830), (0.24, 1150)]
-        ],
         "laser_fire": [
             (0, 0.89, tone(0.34, 1840, 198, decay=0.17, harmonics=0.9)),
             (0, 0.55, noise(0.29, 119, decay=0.12, bright=0.55)),

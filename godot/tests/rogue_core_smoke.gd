@@ -126,7 +126,7 @@ func _test_interlude() -> void:
 	var laser_cues: Array[ShooterBattleAudio.Cue] = []
 	var audio := _round.get_node("BattleAudio") as ShooterBattleAudio
 	var record := func(cue: ShooterBattleAudio.Cue) -> void:
-		if cue in [ShooterBattleAudio.Cue.LASER_WARNING, ShooterBattleAudio.Cue.LASER_FIRE]:
+		if cue == ShooterBattleAudio.Cue.LASER_FIRE:
 			laser_cues.append(cue)
 	audio.cue_played.connect(record)
 	_core.global_position = CENTER + Vector2(220, 110)
@@ -140,6 +140,7 @@ func _test_interlude() -> void:
 	_check(_core.global_position.is_equal_approx(CENTER) and beams.size() == 3
 		and beams[0].hue == Hue.RED and beams[1].hue == Hue.GREEN and beams[2].hue == Hue.BLUE,
 		"Core clears old hazards and warns three colored rays from room center")
+	_check(laser_cues.is_empty(), "Laser telegraphs do not play a sound")
 	await _until(func() -> bool: return _core._barrage_elapsed >= 3.0, 330)
 	var early := _core._barrage_angle
 	var start := _core._barrage_start_angle
@@ -168,8 +169,8 @@ func _test_interlude() -> void:
 		and gap_per_radius * 170.0 > diameter, "Sparser rings become navigable closer to the boss")
 	_check(_core.phase == 2 and _core.attack_root.get_child_count() == 0 and _core.attack_projectiles.is_empty(),
 		"Surviving the full barrage removes the beams and starts phase two")
-	_check(laser_cues == [ShooterBattleAudio.Cue.LASER_WARNING, ShooterBattleAudio.Cue.LASER_FIRE],
-		"The three interlude beams play one warning followed by one firing sound")
+	_check(laser_cues == [ShooterBattleAudio.Cue.LASER_FIRE],
+		"The three interlude beams share a single firing sound")
 	audio.cue_played.disconnect(record)
 	var before := _core.health
 	_core.receive_attack(20, Hue.WHITE)

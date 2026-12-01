@@ -70,10 +70,10 @@ func _ready() -> void:
 		first.grab_focus()
 		_button("PlayAgain", "再来一把", _play)
 		_credits_button = _button("Credits", "制作人名单", _open_credits)
-		_build_credits(center)
 	else:
 		_button("StartGame", "进入游戏", _play).grab_focus()
 		_settings_button = _button("Settings", "设置", _open_settings)
+		_credits_button = _button("Credits", "制作人名单", _open_credits)
 		_button("QuitGame", "退出游戏", get_tree().quit)
 		var language_row := HBoxContainer.new()
 		language_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -87,6 +87,7 @@ func _ready() -> void:
 		_settings.name = "DisplaySettings"
 		_settings.back_requested.connect(_close_settings)
 		add_child(_settings)
+	_build_credits(center)
 
 
 func _build_victory_backdrop() -> void:
@@ -114,24 +115,25 @@ func _build_credits(center: CenterContainer) -> void:
 	_credits_page.add_theme_constant_override("separation", 20)
 	center.add_child(_credits_page)
 	_credits_page.hide()
-	_credit_line(GameText.t("制作人名单"), 64)
+	GameText.bind_text(_credit_line("制作人名单", 64), "制作人名单")
 	for producer: String in CREDITS.data:
 		_credit_line(producer, 32)
 	var back := Button.new()
 	back.name = "Back"
-	back.text = GameText.t("返回")
+	GameText.bind_text(back, "返回")
 	back.custom_minimum_size.y = 58.0
 	back.add_theme_font_size_override("font_size", 26)
 	back.pressed.connect(_close_credits)
 	_credits_page.add_child(back)
 
 
-func _credit_line(caption: String, font_size: int) -> void:
+func _credit_line(caption: String, font_size: int) -> Label:
 	var label := Label.new()
 	label.text = caption
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", font_size)
 	_credits_page.add_child(label)
+	return label
 
 
 func _open_credits() -> void:
@@ -217,6 +219,7 @@ func _close_settings() -> void:
 func _change_language(code: String) -> void:
 	GameText.set_language(code)
 	GameText.refresh_texts(_actions)
+	GameText.refresh_texts(_credits_page)
 	_language_picker.accessibility_name = _language_label.text
 	_settings.refresh_language()
 

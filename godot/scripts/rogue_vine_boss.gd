@@ -236,7 +236,6 @@ func _prepare_laser() -> void:
 	_laser_field = field
 	field.activated.connect(laser_fired.emit)
 	attack_root.add_child(field)
-	laser_warned.emit()
 
 
 func _line_field(from: Vector2, to: Vector2, radius: float, damage: float, duration: float) -> ShooterRogueVineField:

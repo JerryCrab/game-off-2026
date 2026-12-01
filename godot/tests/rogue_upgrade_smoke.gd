@@ -58,7 +58,13 @@ func _run() -> void:
 		"Offering an upgrade does not apply it")
 	var modal := _round.get_node("HUD/AbilityChoice") as Control
 	_check(modal.visible and _round.get("_cleared"), "Choice is presented after clear settlement")
+	var reward_audio := _round.get_node("BattleAudio") as ShooterBattleAudio
+	var reward_sound_during_pause: Array[bool] = []
+	reward_audio.cue_played.connect(func(cue: ShooterBattleAudio.Cue) -> void:
+		if cue == ShooterBattleAudio.Cue.PICKUP:
+			reward_sound_during_pause.append(paused))
 	await _take(ATTACK.id)
+	_check(reward_sound_during_pause == [true], "Accepting the reward plays a pickup cue while the choice is paused")
 	_check(_options().is_empty() and not paused and not modal.visible,
 		"Choosing one closes the modal and resumes")
 	_check(_stacks(ATTACK) == 1 and _stacks(SPEED) == 0, "Exactly one reward is granted")

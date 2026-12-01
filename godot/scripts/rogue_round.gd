@@ -879,7 +879,6 @@ func _spawn_boss(encounter: RogueRooms.Encounter) -> void:
 	_world.add_child(_boss.attack_root)
 	_boss.projectile_requested.connect(_spawn_boss_projectile)
 	_connect_enemy_audio(_boss)
-	_boss.laser_warned.connect(_battle_audio.play_cue.bind(ShooterBattleAudio.Cue.LASER_WARNING))
 	_boss.laser_fired.connect(_battle_audio.play_cue.bind(ShooterBattleAudio.Cue.LASER_FIRE))
 	_boss.attack_received.connect(_show_damage_number.bind(_boss))
 	_boss.dash_traveled.connect(_enemy_skill_effects.add_dash_travel)
@@ -1261,6 +1260,7 @@ func _update_ability_drops() -> void:
 func _collect_ability(pickup: ShooterUpgradePickup) -> void:
 	_ability_drops.erase(pickup)
 	if _player.player_state.upgrades.grant(pickup.upgrade):
+		_battle_audio.play_cue(ShooterBattleAudio.Cue.PICKUP)
 		var rare := pickup.upgrade.rarity == ShooterUpgrade.RARE
 		var text := (GameText.t("稀有 · ") if rare else "") + pickup.upgrade.display_title()
 		## 同一帧收下多个普通能力时合成一条提示。
@@ -1461,6 +1461,7 @@ func _grant_ability_choice(upgrade: ShooterUpgrade) -> void:
 	_choice_options.clear()
 	if _player.player_state.upgrades.grant(upgrade):
 		var kind: RewardKind = _pending_choices.pop_front()
+		_battle_audio.play_cue(ShooterBattleAudio.Cue.PICKUP)
 		if kind == RewardKind.ROOM_CLEAR:
 			claimed_upgrade_rooms[_room["id"]] = true
 		_show_notice((GameText.t("获得稀有能力 · ") if kind == RewardKind.RARE else GameText.t("获得强化 · ")) + upgrade.display_title())

@@ -319,7 +319,7 @@ func _take_weapon(pickup: ShooterWeaponPickup) -> void:
 		_remove_weapon_pickup(pickup)
 	weapon = taken
 	_automatic_fire_time = 0.0
-	battle_cue_requested.emit(ShooterBattleAudio.Cue.WEAPON_PICKUP)
+	battle_cue_requested.emit(ShooterBattleAudio.Cue.PICKUP)
 	weapon_taken.emit(taken)
 
 
@@ -328,6 +328,7 @@ func grant_weapon(granted: ShooterWeapon) -> bool:
 	if granted == null or granted.special or player_state.owned_weapon(granted.kind) != null:
 		return false
 	player_state.weapons.append(granted)
+	battle_cue_requested.emit(ShooterBattleAudio.Cue.PICKUP)
 	weapon_taken.emit(granted)
 	weapon_context_changed.emit()
 	return true
@@ -570,7 +571,7 @@ func _update_weapon_pickup() -> void:
 		nearby_weapon.weapon = previous
 		nearby_weapon.rainbow_ammo = previous_ammo
 		_automatic_fire_time = 0.0
-		battle_cue_requested.emit(ShooterBattleAudio.Cue.WEAPON_PICKUP)
+		battle_cue_requested.emit(ShooterBattleAudio.Cue.PICKUP)
 		changed = true
 	if changed:
 		weapon_context_changed.emit()

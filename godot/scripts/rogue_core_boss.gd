@@ -243,7 +243,6 @@ func _emit_ring(origin: Vector2, count: int, hue: ShooterColor.Hue, gap_angle :=
 
 func _prepare_laser() -> void:
 	_laser = _beam(_aim_at(global_position), warning_hue, time_left, _seconds("laser_time"), INF)
-	laser_warned.emit()
 
 
 func _beam(heading: Vector2, hue: ShooterColor.Hue, warning: float, lifetime: float, interval: float,
@@ -308,7 +307,6 @@ func _begin_barrage() -> void:
 		var heading := Vector2.from_angle(_barrage_angle + TAU * index / 3.0)
 		_barrage_beams.append(_beam(heading, ShooterColor.PIGMENTS[index], time_left,
 			_seconds("barrage_time"), _seconds("barrage_beam_interval"), index == 0))
-	laser_warned.emit()
 
 
 func _tick_barrage(delta: float) -> void:

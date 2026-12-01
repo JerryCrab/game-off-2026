@@ -5,8 +5,8 @@ signal cue_played(cue: Cue)
 
 enum Cue {
 	KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW, SPIN,
-	ENEMY_FIRE, ENEMY_HIT, PLAYER_HURT, LASER_WARNING, LASER_FIRE,
-	GUARD_BREAK, COLOR_SHIFT, WEAPON_PICKUP, BOSS_DEFEAT,
+	ENEMY_FIRE, ENEMY_HIT, PLAYER_HURT, LASER_FIRE,
+	GUARD_BREAK, COLOR_SHIFT, PICKUP, BOSS_DEFEAT,
 }
 
 const BUS := &"SFX"
@@ -24,8 +24,8 @@ const CAPTIONS := {
 	Cue.KNIFE: "小刀", Cue.SWORD: "剑", Cue.PISTOL: "手枪", Cue.AUTOMATIC: "自动枪",
 	Cue.SHOTGUN: "散弹枪", Cue.RAINBOW: "彩虹枪", Cue.SPIN: "旋剑起手",
 	Cue.ENEMY_FIRE: "敌人射击", Cue.ENEMY_HIT: "敌人受击", Cue.PLAYER_HURT: "玩家受伤",
-	Cue.LASER_WARNING: "激光预警", Cue.LASER_FIRE: "激光释放", Cue.GUARD_BREAK: "破韧",
-	Cue.COLOR_SHIFT: "换色", Cue.WEAPON_PICKUP: "武器拾取", Cue.BOSS_DEFEAT: "Boss 击败",
+	Cue.LASER_FIRE: "激光释放", Cue.GUARD_BREAK: "破韧",
+	Cue.COLOR_SHIFT: "换色", Cue.PICKUP: "武器与能力拾取", Cue.BOSS_DEFEAT: "Boss 击败",
 }
 const CLIPS := {
 	Cue.KNIFE: preload("res://resources/audio/sfx/knife_swing.wav"),
@@ -38,26 +38,23 @@ const CLIPS := {
 	Cue.ENEMY_FIRE: preload("res://resources/audio/sfx/enemy_fire.wav"),
 	Cue.ENEMY_HIT: preload("res://resources/audio/sfx/enemy_hit.wav"),
 	Cue.PLAYER_HURT: preload("res://resources/audio/sfx/player_hurt.wav"),
-	Cue.LASER_WARNING: preload("res://resources/audio/sfx/laser_warning.wav"),
 	Cue.LASER_FIRE: preload("res://resources/audio/sfx/laser_fire.wav"),
 	Cue.GUARD_BREAK: preload("res://resources/audio/sfx/guard_break.wav"),
 	Cue.COLOR_SHIFT: preload("res://resources/audio/sfx/color_shift.wav"),
-	Cue.WEAPON_PICKUP: preload("res://resources/audio/sfx/weapon_pickup.wav"),
+	Cue.PICKUP: preload("res://resources/audio/sfx/weapon_pickup.wav"),
 	Cue.BOSS_DEFEAT: preload("res://resources/audio/sfx/boss_defeat.wav"),
 }
 const ALTERNATE_CLIPS := {
 	Cue.ENEMY_HIT: preload("res://resources/audio/sfx/kenney_chop.ogg"),
-	Cue.WEAPON_PICKUP: preload("res://resources/audio/sfx/kenney_draw_knife.ogg"),
-	Cue.LASER_FIRE: preload("res://resources/audio/sfx/kenney_phaser_down.mp3"),
 }
 const VOLUME_DB := {
 	Cue.KNIFE: -14.0, Cue.SWORD: -13.0, Cue.PISTOL: -12.0, Cue.AUTOMATIC: -16.0,
 	Cue.SHOTGUN: -10.0, Cue.RAINBOW: -15.0, Cue.SPIN: -14.0, Cue.ENEMY_FIRE: -24.0,
-	Cue.ENEMY_HIT: -25.0, Cue.PLAYER_HURT: -8.0, Cue.LASER_WARNING: -12.0, Cue.LASER_FIRE: -9.0,
-	Cue.GUARD_BREAK: -12.0, Cue.COLOR_SHIFT: -22.0, Cue.WEAPON_PICKUP: -18.0, Cue.BOSS_DEFEAT: -9.0,
+	Cue.ENEMY_HIT: -25.0, Cue.PLAYER_HURT: -8.0, Cue.LASER_FIRE: -9.0,
+	Cue.GUARD_BREAK: -12.0, Cue.COLOR_SHIFT: -22.0, Cue.PICKUP: -15.0, Cue.BOSS_DEFEAT: -9.0,
 }
 const MIN_INTERVAL_MS := {Cue.ENEMY_FIRE: 90, Cue.ENEMY_HIT: 55, Cue.PLAYER_HURT: 100}
-const POLYPHONY := {Cue.AUTOMATIC: 3, Cue.RAINBOW: 3, Cue.LASER_WARNING: 2, Cue.LASER_FIRE: 2}
+const POLYPHONY := {Cue.AUTOMATIC: 3, Cue.RAINBOW: 3, Cue.LASER_FIRE: 2, Cue.PICKUP: 2}
 
 static var _volume := -1.0
 
@@ -75,7 +72,7 @@ func play_weapon(kind: ShooterWeapon.Kind) -> void:
 
 
 func play_cue(cue: Cue) -> void:
-	if get_tree().paused:
+	if get_tree().paused and cue != Cue.PICKUP:
 		return
 	var now := Time.get_ticks_msec()
 	if now - _last_played.get(cue, -1000) < int(MIN_INTERVAL_MS.get(cue, 0)):
@@ -84,6 +81,8 @@ func play_cue(cue: Cue) -> void:
 	var voice := _voices.get(cue) as AudioStreamPlayer
 	if voice == null:
 		voice = AudioStreamPlayer.new()
+		if cue == Cue.PICKUP:
+			voice.process_mode = Node.PROCESS_MODE_ALWAYS
 		voice.bus = BUS
 		voice.volume_db = VOLUME_DB[cue]
 		voice.max_polyphony = POLYPHONY.get(cue, 1)

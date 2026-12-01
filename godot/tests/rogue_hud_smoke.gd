@@ -26,6 +26,7 @@ func _run() -> void:
 	title_language.select(1)
 	title_language.item_selected.emit(1)
 	_check(start.text == "进入游戏", "The title picker switches the title menu to Chinese")
+	_inspect_title_credits(start)
 	title_language.select(0)
 	title_language.item_selected.emit(0)
 	_check(start.text == "PLAY", "The title picker switches back to English")
@@ -42,13 +43,28 @@ func _run() -> void:
 	await _inspect_hud()
 	await _inspect_input()
 	_inspect_pause_and_weapon_scroll()
-	_inspect_battle_audio()
+	await _inspect_battle_audio()
 	_inspect_color_wheel()
 	await _inspect_route()
 	await _inspect_audio_showcase()
 	GameText.set_language(previous_language)
 	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
 	quit(1 if _failed != 0 else 0)
+
+
+func _inspect_title_credits(start: Button) -> void:
+	var credits := current_scene.find_child("Credits", true, false) as Button
+	var page := current_scene.find_child("CreditsPage", true, false) as Control
+	credits.pressed.emit()
+	var lines: Array[String] = []
+	for child in page.get_children():
+		if child is Label:
+			lines.append(child.text)
+	_check(page.visible and not start.is_visible_in_tree()
+		and lines == ["制作人名单", "余乃风辰紫是也", "亦凛"],
+		"The title opens the credits with the shared names and current language")
+	(page.get_node("Back") as Button).pressed.emit()
+	_check(start.is_visible_in_tree() and not page.visible, "Back returns to the title options")
 
 
 func _inspect_sfx_volume() -> void:
@@ -90,6 +106,24 @@ func _inspect_battle_audio() -> void:
 	audio.play_cue(ShooterBattleAudio.Cue.SPIN)
 	paused = false
 	_check(not heard.has(ShooterBattleAudio.Cue.SPIN), "Paused combat does not start new sound effects")
+	var world := _round.get("_world") as Node
+	var weapon_pickup := ShooterWeaponPickup.new()
+	weapon_pickup.weapon = AUTOMATIC
+	weapon_pickup.add_to_group(&"shooter_weapon_pickups")
+	world.add_child(weapon_pickup)
+	_player._take_weapon(weapon_pickup)
+	var pickup_voice := audio._voices.get(ShooterBattleAudio.Cue.PICKUP) as AudioStreamPlayer
+	_check(heard.count(ShooterBattleAudio.Cue.PICKUP) == 1 and pickup_voice != null
+		and pickup_voice.stream == ShooterBattleAudio.CLIPS[ShooterBattleAudio.Cue.PICKUP],
+		"Taking a weapon uses the single pickup sample")
+	await process_frame
+	var ability_pickup := ShooterUpgradePickup.new()
+	ability_pickup.upgrade = _round.get("upgrade_pool")[0]
+	world.add_child(ability_pickup)
+	_round.call("_collect_ability", ability_pickup)
+	_check(heard.count(ShooterBattleAudio.Cue.PICKUP) == 2
+		and audio._voices.get(ShooterBattleAudio.Cue.PICKUP) == pickup_voice,
+		"Taking a ground ability reuses the weapon pickup voice")
 	audio.cue_played.disconnect(record)
 
 
@@ -107,8 +141,17 @@ func _inspect_audio_showcase() -> void:
 	if playback != null and button != null:
 		var heard: Array[ShooterBattleAudio.Cue] = []
 		playback.cue_played.connect(func(cue: ShooterBattleAudio.Cue) -> void: heard.append(cue))
-		button.pressed.emit()
-		_check(heard == [ShooterBattleAudio.Cue.LASER_FIRE], "Preview plays the same laser cue as combat")
+		for click in 4:
+			button.pressed.emit()
+			await process_frame
+		var voice := playback._voices.get(ShooterBattleAudio.Cue.LASER_FIRE) as AudioStreamPlayer
+		_check(heard == [ShooterBattleAudio.Cue.LASER_FIRE, ShooterBattleAudio.Cue.LASER_FIRE,
+			ShooterBattleAudio.Cue.LASER_FIRE, ShooterBattleAudio.Cue.LASER_FIRE]
+			and voice.stream == ShooterBattleAudio.CLIPS[ShooterBattleAudio.Cue.LASER_FIRE],
+			"Every preview click plays the same laser firing sample as combat")
+	tabs.current_tab = 0
+	await process_frame
+	await process_frame
 
 
 func _inspect_window_presets() -> void:

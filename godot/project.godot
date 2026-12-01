@@ -11,9 +11,13 @@ config_version=5
 [application]
 
 config/name="2D 射击冒险原型实验室"
-config/version="0.6.55"
+config/version="0.6.56"
 run/main_scene="res://scenes/title_screen.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+FontFallbacks="*res://scripts/font_fallbacks.gd"
 
 [display]
 

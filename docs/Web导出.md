@@ -31,8 +31,10 @@ New-Item -ItemType Directory -Force tmp/web | Out-Null
 
 把整个导出目录的**内容**打包成 ZIP。ZIP 根目录应直接包含 `index.html`、`index.js`、`index.wasm`、`index.pck` 和音频 Worklet 等同批生成的文件。
 
+打包时将 [Noto Sans SC 许可证](../godot/resources/fonts/OFL-NotoSansSC.txt) 一并复制到 ZIP 根目录。字体作为资源进入 PCK，网页运行时直接使用，语言切换无需另外请求字体。 [Noto CJK 发布页](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)
+
 ## itch.io 页面
 
-选择 **HTML**，上传 ZIP，并把这个文件标记为 **This file will be played in the browser**。使用 **Embed in page** 时可填 **1408 × 840**，保留 **Click to Play** 并启用 **Fullscreen Button**。本预设关闭线程，可使用普通嵌入页面。发布前在 itch.io 预览里点击开局，检查键鼠、音效和 Esc。
+选择 **HTML**，上传 ZIP，并把这个文件标记为 **This file will be played in the browser**。使用 **Embed in page** 时可填 **1408 × 840**，保留 **Click to Play** 并启用 **Fullscreen Button**。本预设关闭线程，可使用普通嵌入页面。发布前在 itch.io 预览里切换简体中文、点击开局，检查中文、键鼠、音效和 Esc。
 
 [Godot Web 导出文档](https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_web.html) · [itch.io HTML5 上传说明](https://itch.io/docs/creators/html5)

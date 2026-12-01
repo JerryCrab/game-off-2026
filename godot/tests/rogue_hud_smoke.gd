@@ -26,6 +26,7 @@ func _run() -> void:
 	title_language.select(1)
 	title_language.item_selected.emit(1)
 	_check(start.text == "进入游戏", "The title picker switches the title menu to Chinese")
+	_inspect_bundled_glyphs(start)
 	_inspect_title_credits(start)
 	title_language.select(0)
 	title_language.item_selected.emit(0)
@@ -50,6 +51,19 @@ func _run() -> void:
 	GameText.set_language(previous_language)
 	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
 	quit(1 if _failed != 0 else 0)
+
+
+func _inspect_bundled_glyphs(start: Button) -> void:
+	var chinese := preload("res://resources/fonts/NotoSansSC-Regular.otf")
+	_check(start.get_theme_font("font").fallbacks.has(chinese)
+		and ThemeDB.fallback_font.fallbacks.has(chinese),
+		"Menus and canvas text share the bundled Chinese fallback")
+	var required := "进入游戏设置制作人名单简体中文余乃风辰紫是也亦凛①"
+	var missing := ""
+	for index in required.length():
+		if not chinese.has_char(required.unicode_at(index)):
+			missing += required[index]
+	_check(missing.is_empty(), "The bundled font covers the menu and tutorial glyphs: %s" % missing)
 
 
 func _inspect_title_credits(start: Button) -> void:

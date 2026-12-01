@@ -298,12 +298,17 @@ func _test_tide() -> void:
 	_boss.force_move(Move.BUBBLES)
 	await _until_state(State.REST, 90)
 	var bubble := _boss.attack_root.get_child(0) as ShooterRogueBossBubble
+	var weak_target := _boss.attack_root.get_child(1) as ShooterRogueBossBubble
 	_check(bubble != null and _boss.attack_root.get_child_count() == 4 and bubble.duration > 7.9,
 		"Tide releases four targetable bubbles with an eight-second lifetime")
 	if bubble != null:
 		bubble.receive_attack(99, WHITE)
 		await _ticks(2)
 		_check(not is_instance_valid(bubble), "Damage breaks a bubble")
+	if weak_target != null:
+		weak_target.receive_attack(1.0, BLUE)
+		await _ticks(2)
+		_check(not is_instance_valid(weak_target), "Any single hit pops a bubble, even 1 same-color damage")
 	_boss.clear_attacks()
 	await _ticks(2)
 	_player.global_position = center
@@ -358,7 +363,8 @@ func _test_tide() -> void:
 		green = green and (enemy == _boss or enemy.combat_color == GREEN)
 	_check(not arena.exit_open and _round.call("_alive_count") == 5 and green, "Four green reinforcements join the boss")
 	var minion := enemies.get_child(1) as ShooterEnemy
-	minion.take_damage(minion.health)
+	minion.receive_attack(1.0, GREEN)
+	_check(minion.one_hit and minion.health == 0.0, "A summoned minion dies to any single hit, even 1 same-color damage")
 	await _ticks(65)
 	_check(_round.call("_alive_count") == 4 and not _round.get("_summon_pending"),
 		"A dead minion leaves a vacancy during the random wait")
@@ -371,13 +377,14 @@ func _test_tide() -> void:
 			break
 		await physics_frame
 	_check(_round.get("_summon_pending"), "Replacement uses a spawn warning after the random wait")
+	var stray := _round.call("_spawn_projectile", _player.global_position + Vector2(200, 0), Vector2.LEFT, false,
+		5.0, GREEN) as ShooterProjectile
 	_boss.take_damage(_boss.health)
+	_check(_round.call("_alive_count") == 0 and stray != null and stray.is_queued_for_deletion(),
+		"Boss defeat clears the living minions and enemy bullets at once")
 	await _ticks(220)
-	_check(not arena.exit_open and attacks.get_child_count() == 0 and _round.call("_alive_count") == 3,
-		"Boss defeat cancels pending reinforcements and leaves three living minions")
-	_round.call("_kill_all_enemies")
-	await _ticks(3)
-	_check(arena.exit_open, "Defeating remaining minions unlocks the exit")
+	_check(attacks.get_child_count() == 0 and not _round.get("_summon_pending") and arena.exit_open,
+		"Boss defeat cancels pending reinforcements and opens the exit")
 	_round.call("_respawn_at_checkpoint")
 	await scene_changed
 	_bind()
@@ -692,13 +699,13 @@ func _test_config() -> void:
 	field.value = 27.0
 	ramp.value = 3.0
 	var loaded: String = menu.call("_load_rogue_file", export_path)
-	_check(saved.begins_with("已导出") and loaded.begins_with("肉鸽测试配置已导入") and field.value == 38.0
+	_check(saved == GameText.t("已导出肉鸽测试配置（含实验和肉鸽参数）。") and loaded.begins_with(GameText.t("肉鸽测试配置已导入，选择「继续」或「重开」应用。")) and field.value == 38.0
 		and is_equal_approx(ramp.value, 0.01), "Boss tuning and the minimum sword spin ramp round-trip through exported JSON")
 	var default_path := repo.path_join("rogue-config.json")
 	loaded = menu.call("_load_rogue_file", default_path)
 	var defaults: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(default_path))
 	var default_dash_damage: float = defaults["rogue"]["Rogue_boss_triangle_dash_damage"]
-	_check(loaded.begins_with("肉鸽测试配置已导入") and not loaded.contains("缺") and field.value == default_dash_damage,
+	_check(loaded == GameText.t("肉鸽测试配置已导入，选择「继续」或「重开」应用。") and field.value == default_dash_damage,
 		"Checked-in team config provides every default")
 	var old := defaults.duplicate(true)
 	var old_rogue: Dictionary = old["rogue"]
@@ -711,7 +718,7 @@ func _test_config() -> void:
 	file.close()
 	field.value = 48.0
 	loaded = menu.call("_load_rogue_file", export_path)
-	_check(loaded.begins_with("肉鸽测试配置已导入") and loaded.contains("缺") and field.value == 48.0,
+	_check(loaded.begins_with(GameText.t("肉鸽测试配置已导入，选择「继续」或「重开」应用。")) and loaded.length() > GameText.t("肉鸽测试配置已导入，选择「继续」或「重开」应用。").length() and field.value == 48.0,
 		"Older configs ignore the retired vine length and preserve current values for missing Boss fields")
 	DirAccess.remove_absolute(export_path)
 

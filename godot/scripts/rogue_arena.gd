@@ -235,14 +235,14 @@ func _draw_room_details() -> void:
 		ShooterVfx.centered(_room_details, ShooterVfx.SPAWN_GLOW, spawn_marks[index], Vector2(46, 46), Color(tint, pulse))
 	if not _lighting_enabled:
 		_room_details.draw_rect(ROOM, Color("#6b8691"), false, 2.0)
-	_draw_door(ENTRY_DOOR, Color("#6b8691"), "入口")
-	_draw_door(EXIT_DOOR, DOOR_OPEN if exit_open else DOOR_LOCKED, "出口")
+	_draw_door(ENTRY_DOOR, Color("#6b8691"), GameText.t("入口"))
+	_draw_door(EXIT_DOOR, DOOR_OPEN if exit_open else DOOR_LOCKED, GameText.t("出口"))
 	if branch_hidden and not branch_revealed:
 		_draw_crack(BRANCH_DOOR)
 	elif branch_hidden:
-		_draw_door(BRANCH_DOOR, DOOR_BRANCH, "暗门")
+		_draw_door(BRANCH_DOOR, DOOR_BRANCH, GameText.t("暗门"))
 	elif has_branch:
-		_draw_door(BRANCH_DOOR, DOOR_BRANCH if exit_open else DOOR_LOCKED, "岔路")
+		_draw_door(BRANCH_DOOR, DOOR_BRANCH if exit_open else DOOR_LOCKED, GameText.t("岔路"))
 
 
 ## 岔路能不能走进去：普通岔路清房后开，隐藏岔路显出暗门后开。

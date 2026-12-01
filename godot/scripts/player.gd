@@ -299,9 +299,13 @@ func _take_weapon(pickup: ShooterWeaponPickup) -> void:
 	var taken := pickup.weapon
 	if taken.special:
 		var old: ShooterWeapon = player_state.special_weapon
+		var old_ammo := player_state.rainbow_ammo
 		player_state.special_weapon = taken
+		player_state.rainbow_ammo = pickup.rainbow_ammo if taken.kind == ShooterWeapon.Kind.RAINBOW else 0
 		if old != null:
 			pickup.weapon = old
+			pickup.rainbow_ammo = old_ammo
+			pickup.lost = false
 		else:
 			_remove_weapon_pickup(pickup)
 	else:
@@ -554,8 +558,11 @@ func _update_weapon_pickup() -> void:
 		changed = true
 	elif nearby_weapon != null and _weapon_windup == 0.0 and not spinning() and Input.is_action_just_pressed("swap_weapon"):
 		var previous := weapon
+		var previous_ammo := player_state.rainbow_ammo
 		weapon = nearby_weapon.weapon
+		player_state.rainbow_ammo = nearby_weapon.rainbow_ammo if weapon.kind == ShooterWeapon.Kind.RAINBOW else 0
 		nearby_weapon.weapon = previous
+		nearby_weapon.rainbow_ammo = previous_ammo
 		_automatic_fire_time = 0.0
 		changed = true
 	if changed:
@@ -593,12 +600,18 @@ func _update_weapon_attack(delta: float, shooting: bool) -> void:
 func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 	if attack_weapon == null:
 		attack_weapon = configured_weapon()
+	var rainbow := attack_weapon.kind == ShooterWeapon.Kind.RAINBOW
+	var shot_count := attack_weapon.projectile_count
+	if rainbow:
+		shot_count = mini(shot_count, player_state.rainbow_ammo)
+		if shot_count <= 0:
+			return
 	var damage := weapon_output(attack_weapon)
 	var attack_color := combat_color
 	if (attack_color in ShooterColor.PIGMENTS and experiment_settings.pigment_per_damage <= 0.0
 			and attack_weapon.kind != ShooterWeapon.Kind.RAINBOW):
 		_set_pigment(attack_color, pigment_amount(attack_color) - attack_weapon.pigment_cost)
-	if attack_weapon.projectile_count == 0:
+	if shot_count == 0:
 		_swing(damage, attack_color, attack_weapon.reach,
 			deg_to_rad(attack_weapon.sweep_degrees) * 0.5, attack_weapon)
 	else:
@@ -606,16 +619,23 @@ func _fire_weapon(attack_weapon: ShooterWeapon = null) -> void:
 		var automatic := attack_weapon.kind in [ShooterWeapon.Kind.AUTOMATIC, ShooterWeapon.Kind.RAINBOW]
 		if automatic:
 			half_spread *= clampf(_automatic_fire_time / attack_weapon.spread_ramp_time, 0.0, 1.0)
-		for index in range(attack_weapon.projectile_count):
+		for index in range(shot_count):
 			var angle := 0.0
-			if automatic or attack_weapon.projectile_count == 1:
+			if automatic or shot_count == 1:
 				angle = randf_range(-half_spread, half_spread) if half_spread > 0.0 else 0.0
-			elif attack_weapon.projectile_count > 1:
-				angle = lerpf(-half_spread, half_spread, float(index) / (attack_weapon.projectile_count - 1))
+			else:
+				angle = lerpf(-half_spread, half_spread, float(index) / (shot_count - 1))
 			weapon_projectile_requested.emit(global_position, facing.rotated(angle), damage, attack_color,
 				attack_weapon.projectile_speed, attack_weapon.reach)
 	if attack_weapon.player_displacement != 0.0:
 		move_and_collide(facing * attack_weapon.player_displacement)
+	if rainbow:
+		player_state.rainbow_ammo -= shot_count
+		if player_state.rainbow_ammo == 0:
+			player_state.special_weapon = null
+			weapon = player_state.weapons[0] if not player_state.weapons.is_empty() else DEFAULT_WEAPON
+			_automatic_fire_time = 0.0
+			weapon_context_changed.emit()
 
 
 func configured_weapon() -> ShooterWeapon:
@@ -1181,7 +1201,7 @@ func _draw() -> void:
 	draw_brace_feedback()
 	if player_state.splash_left > 0.0:
 		var splash_tint := ShooterColor.PALETTE[combat_color]
-		var splash_text := "溅色 · 不能换色 %.1fs" % (ceilf(player_state.splash_left * 10.0) / 10.0)
+		var splash_text := GameText.f("溅色 · 不能换色 %.1fs", (ceilf(player_state.splash_left * 10.0) / 10.0))
 		draw_circle(Vector2.ZERO, BODY_RADIUS + 7.0, splash_tint, false, 3.0, true)
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-90, -46), splash_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 180, 15, 4, Color("#121820"))
@@ -1192,13 +1212,13 @@ func _draw() -> void:
 	if _revive_guard > 0.0:
 		draw_arc(Vector2.ZERO, BODY_RADIUS + 9.0, 0.0, TAU, 32, Color("#ffe299", _revive_guard / REVIVE_GUARD), 3.0, true)
 	if player_state.parry_left > 0.0:
-		var parry_text := "招架！硬直 %.1fs" % (ceilf(player_state.parry_left * 10.0) / 10.0)
+		var parry_text := GameText.f("招架！硬直 %.1fs", (ceilf(player_state.parry_left * 10.0) / 10.0))
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-80, -40), parry_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 4, Color("#121820"))
 		draw_string(ThemeDB.fallback_font, Vector2(-80, -40), parry_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color("#ffe299"))
 	if player_state.bleed_left > 0.0:
-		var bleed_text := "流血 %.1fs" % (ceilf(player_state.bleed_left * 10.0) / 10.0)
+		var bleed_text := GameText.f("流血 %.1fs", (ceilf(player_state.bleed_left * 10.0) / 10.0))
 		for drop in range(3):
 			var at := Vector2(-8.0 + drop * 8.0, BODY_RADIUS + 4.0 + fposmod(_body_glow_time * 30.0 + drop * 7.0, 14.0))
 			draw_circle(at, 2.2, BLEED_TINT, true, -1.0, true)
@@ -1207,7 +1227,7 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(-60, 46), bleed_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 120, 14, BLEED_TINT)
 	if player_state.weakness_left > 0.0:
-		var marker := "硬直 · 虚弱 %.1fs" if player_state.stagger_left > 0.0 else "虚弱 %.1fs"
+		var marker := GameText.t("硬直 · 虚弱 %.1fs") if player_state.stagger_left > 0.0 else GameText.t("虚弱 %.1fs")
 		var seconds := ceilf(player_state.weakness_left * 10.0) / 10.0
 		draw_circle(Vector2.ZERO, BODY_RADIUS + 4.0, WEAKNESS_TINT, false, 2.0, true)
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-72, -28), marker % seconds,
@@ -1233,7 +1253,7 @@ func _draw_spin() -> void:
 	var blade := Vector2.from_angle(_spin_angle)
 	draw_line(blade * (BODY_RADIUS + 2.0), blade * reach, Color(tint.lightened(0.35), 0.95), 5.0, true)
 	draw_line(blade * (BODY_RADIUS + 2.0), blade * reach, Color("#fff6e6"), 1.6, true)
-	var text := "旋转 %.1f / %.0fs" % [_spin_time, sword.spin_max_time]
+	var text := GameText.f("旋转 %.1f / %.0fs", [_spin_time, sword.spin_max_time])
 	draw_string_outline(ThemeDB.fallback_font, Vector2(-70, -reach - 8.0), text,
 		HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color("#121820"))
 	draw_string(ThemeDB.fallback_font, Vector2(-70, -reach - 8.0), text,
@@ -1245,7 +1265,7 @@ func _draw_dizzy() -> void:
 	for index in range(3):
 		var at := Vector2(0.0, -BODY_RADIUS - 12.0) + Vector2.from_angle(turn + TAU * index / 3.0) * Vector2(16.0, 6.0)
 		draw_circle(at, 3.0, Color("#ffe299"), true, -1.0, true)
-	var text := "眩晕 %.1fs" % (ceilf(player_state.dizzy_left * 10.0) / 10.0)
+	var text := GameText.f("眩晕 %.1fs", (ceilf(player_state.dizzy_left * 10.0) / 10.0))
 	draw_string_outline(ThemeDB.fallback_font, Vector2(-60, -40), text,
 		HORIZONTAL_ALIGNMENT_CENTER, 120, 15, 4, Color("#121820"))
 	draw_string(ThemeDB.fallback_font, Vector2(-60, -40), text,

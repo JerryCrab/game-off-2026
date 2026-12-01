@@ -8,7 +8,7 @@ extends RefCounted
 ## push 为普通攻击命中时把玩家击退的距离（px），kb 为受玩家击退和停顿的倍率（精英更稳）。
 ## weapon 为它用的武器（只用于设置菜单显示，敌人不再掉武器）。
 ## size 为体型缩放；loot 为颜料与回血掉落倍率（色虫成群出现，单只掉得少）。
-const TYPES := {
+static var TYPES := {
 	"T01": {"name": "训练木桩", "ranged": false, "hp": 10, "speed": 0.0, "damage": 0, "interval": 9.0,
 		"windup": 0.3, "range": 48.0},
 	"M01": {"name": "白色游荡者", "ranged": false, "hp": 40, "speed": 80.0, "damage": 8, "interval": 1.2,
@@ -78,7 +78,7 @@ const BOSS_BUCKETS := {
 		[2, 4, "R", 40, 1], [22, 12, "G", 40, 1], [22, 4, "B", 40, 1]],
 }
 
-const ROOMS := [
+static var ROOMS := [
 	{
 		"id": "1", "name": "颜色与武器", "group": "第 1 关 · 教学", "tier": 0, "checkpoint": true, "tutorial": true,
 		"hud_intro": "在教学房练习基础操作、颜色克制和武器切换。",

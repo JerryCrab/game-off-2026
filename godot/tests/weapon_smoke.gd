@@ -103,7 +103,7 @@ func _test_pistol_and_swap_cooldown() -> void:
 	_player.position = pistol.global_position
 	await _ticks(2)
 	var hint: Label = _round.get_node("HUD/WeaponHint")
-	_check(hint.visible and hint.text.contains("手枪") and hint.text.contains("3"),
+	_check(hint.visible and hint.text.contains(GameText.t("手枪")) and hint.text.contains("3"),
 		"The nearby pickup prompt names the handgun and its pigment cost")
 	await _key(KEY_E)
 	_check(_player.weapon.kind == KIND.PISTOL and pistol.weapon.kind == KIND.KNIFE,

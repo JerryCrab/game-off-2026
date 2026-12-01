@@ -3,13 +3,13 @@ extends ColorRect
 
 signal continue_requested
 
-const FIELDS := {
-	&"enemy_move_speed": "敌人移速",
-	&"enemy_attack_speed": "敌人攻速",
-	&"enemy_health": "敌人最大生命",
-	&"enemy_damage": "敌人攻击力",
-	&"player_shot_damage": "玩家射击伤害",
-	&"player_melee_damage": "玩家近战伤害",
+static var FIELDS := {
+	&"enemy_move_speed": GameText.t("敌人移速"),
+	&"enemy_attack_speed": GameText.t("敌人攻速"),
+	&"enemy_health": GameText.t("敌人最大生命"),
+	&"enemy_damage": GameText.t("敌人攻击力"),
+	&"player_shot_damage": GameText.t("玩家射击伤害"),
+	&"player_melee_damage": GameText.t("玩家近战伤害"),
 }
 
 @onready var _fields: GridContainer = %Fields
@@ -26,6 +26,7 @@ var _spawn_defaults: ShooterTuning.SpawnSettings
 
 
 func _ready() -> void:
+	GameText.translate_tree(self)
 	for field: StringName in FIELDS:
 		var input := _add_input(_fields, field, FIELDS[field])
 		input.min_value = 0.25
@@ -33,16 +34,16 @@ func _ready() -> void:
 		input.step = 0.05
 		input.suffix = "×"
 		_inputs[field] = input
-	_add_loot_input(&"drop_chance", "掉落概率", 0, 100, "%")
-	_add_loot_input(&"health_drop_share", "掉落中回血物品占比", 0, 100, "%")
-	_add_loot_input(&"heal_amount", "单次回血量", 1, 1000, "")
-	_add_loot_input(&"coin_amount", "每枚金币价值", 1, 1000, "")
+	_add_loot_input(&"drop_chance", GameText.t("掉落概率"), 0, 100, "%")
+	_add_loot_input(&"health_drop_share", GameText.t("掉落中回血物品占比"), 0, 100, "%")
+	_add_loot_input(&"heal_amount", GameText.t("单次回血量"), 1, 1000, "")
+	_add_loot_input(&"coin_amount", GameText.t("每枚金币价值"), 1, 1000, "")
 
 	_continue.pressed.connect(continue_requested.emit)
 	_reset.pressed.connect(_reset_values)
-	_spawn_mode.add_item("混合", ShooterTuning.SpawnMode.MIXED)
-	_spawn_mode.add_item("仅近战", ShooterTuning.SpawnMode.MELEE_ONLY)
-	_spawn_mode.add_item("仅远程", ShooterTuning.SpawnMode.RANGED_ONLY)
+	_spawn_mode.add_item(GameText.t("混合"), ShooterTuning.SpawnMode.MIXED)
+	_spawn_mode.add_item(GameText.t("仅近战"), ShooterTuning.SpawnMode.MELEE_ONLY)
+	_spawn_mode.add_item(GameText.t("仅远程"), ShooterTuning.SpawnMode.RANGED_ONLY)
 
 
 func _add_input(grid: GridContainer, field: StringName, title: String) -> SpinBox:

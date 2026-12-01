@@ -24,6 +24,8 @@ var _settings: ShooterRogueDisplayMenu
 var _settings_button: Button
 var _credits_page: VBoxContainer
 var _credits_button: Button
+var _language_label: Label
+var _language_picker: OptionButton
 
 
 func _ready() -> void:
@@ -40,14 +42,14 @@ func _ready() -> void:
 	if victory:
 		var title := Label.new()
 		title.name = "PageTitle"
-		title.text = "无尽挑战结束" if RogueRound.endless_stage > 0 else "感谢游玩"
+		title.text = GameText.t("无尽挑战结束") if RogueRound.endless_stage > 0 else GameText.t("感谢游玩")
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.add_theme_font_size_override("font_size", 92)
 		_actions.add_child(title)
 		if RogueRound.endless_stage > 0:
 			var progress := Label.new()
 			progress.name = "EndlessProgress"
-			progress.text = "到达第 %d 大关 · 第 %d/5 小关" % [RogueRound.endless_stage, RogueRound.run_step + 1]
+			progress.text = GameText.f("到达第 %d 大关 · 第 %d/5 小关", [RogueRound.endless_stage, RogueRound.run_step + 1])
 			progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			progress.add_theme_font_size_override("font_size", 30)
 			_actions.add_child(progress)
@@ -73,6 +75,14 @@ func _ready() -> void:
 		_button("StartGame", "进入游戏", _play).grab_focus()
 		_settings_button = _button("Settings", "设置", _open_settings)
 		_button("QuitGame", "退出游戏", get_tree().quit)
+		var language_row := HBoxContainer.new()
+		language_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		language_row.add_theme_constant_override("separation", 12)
+		_buttons.add_child(language_row)
+		_language_label = Label.new()
+		GameText.bind_text(_language_label, "语言")
+		language_row.add_child(_language_label)
+		_language_picker = GameText.language_picker(language_row, _change_language)
 		_settings = ShooterRogueDisplayMenu.new()
 		_settings.name = "DisplaySettings"
 		_settings.back_requested.connect(_close_settings)
@@ -104,12 +114,12 @@ func _build_credits(center: CenterContainer) -> void:
 	_credits_page.add_theme_constant_override("separation", 20)
 	center.add_child(_credits_page)
 	_credits_page.hide()
-	_credit_line("制作人名单", 64)
+	_credit_line(GameText.t("制作人名单"), 64)
 	for producer: String in CREDITS.data:
 		_credit_line(producer, 32)
 	var back := Button.new()
 	back.name = "Back"
-	back.text = "返回"
+	back.text = GameText.t("返回")
 	back.custom_minimum_size.y = 58.0
 	back.add_theme_font_size_override("font_size", 26)
 	back.pressed.connect(_close_credits)
@@ -173,7 +183,7 @@ func _wordmark() -> HBoxContainer:
 func _button(id: String, caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.name = id
-	button.text = caption
+	GameText.bind_text(button, caption)
 	button.custom_minimum_size.y = 66.0
 	button.add_theme_font_size_override("font_size", 26)
 	_buttons.add_child(button)
@@ -202,6 +212,13 @@ func _close_settings() -> void:
 	_settings.hide()
 	_actions.show()
 	_settings_button.grab_focus()
+
+
+func _change_language(code: String) -> void:
+	GameText.set_language(code)
+	GameText.refresh_texts(_actions)
+	_language_picker.accessibility_name = _language_label.text
+	_settings.refresh_language()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -4,7 +4,9 @@ extends Resource
 ## RAINBOW 彩虹枪：以自动枪为模板（按住连射、散布随连射增长），子弹命中时自动变成克制目标的颜色（扣那种颜料），
 ## 目标是白色、黑色或没有那种颜料时按白色算。
 enum Kind { KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW }
+const RAINBOW_AMMO := 100
 
+## 保存中文原文，显示时按当前语言查表。
 @export var title: String
 @export var thumbnail: Texture2D
 ## 特殊武器（彩虹枪）：不进常驻武器栏，单独占最后一格；拿到另一把特殊武器时旧的留在地上，阵亡时掉在原地。
@@ -43,3 +45,7 @@ enum Kind { KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW }
 @export var spin_damage_scale := 0.5
 @export var spin_pigment_rate := 2.0
 @export var spin_dizzy_time := 2.0
+
+
+func display_title() -> String:
+	return GameText.t(title)

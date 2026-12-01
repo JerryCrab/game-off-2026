@@ -16,7 +16,7 @@ signal move_changed
 enum Move { NONE, KNIFE, SWORD, PISTOL, SHOTGUN, AUTO, DASH, BACKFLIP, PARRY }
 enum Step { REST, WINDUP, ACTIVE }
 
-const LABELS := {
+static var LABELS := {
 	Move.NONE: "", Move.KNIFE: "小刀", Move.SWORD: "剑", Move.PISTOL: "手枪", Move.SHOTGUN: "散弹枪",
 	Move.AUTO: "自动枪", Move.DASH: "冲刺", Move.BACKFLIP: "回跳", Move.PARRY: "招架！",
 }
@@ -100,14 +100,14 @@ func _value(field: String) -> float:
 
 func current_label() -> String:
 	if not _engaged:
-		return "守着宝库"
+		return GameText.t("守着宝库")
 	var names: Array[String] = []
 	if move != Move.NONE:
-		names.append(LABELS[move])
+		names.append(GameText.t(LABELS[move]))
 	for next in _combo:
-		names.append(LABELS[next])
+		names.append(GameText.t(LABELS[next]))
 	if names.is_empty():
-		return "观察"
+		return GameText.t("观察")
 	return " → ".join(names)
 
 
@@ -411,7 +411,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 26.0, 0.0, TAU, 24, Color(0.75, 0.85, 1.0, 0.6), 2.0, true)
 	if _stun_left > 0.0:
 		draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, minf(0.8, _stun_left * 4.0)), 2.0, true)
-	var label: String = LABELS[move]
+	var label := GameText.t(LABELS[move])
 	if not label.is_empty():
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-60.0, -46.0), label,
 			HORIZONTAL_ALIGNMENT_CENTER, 120.0, 15, 4, Color("#121820"))

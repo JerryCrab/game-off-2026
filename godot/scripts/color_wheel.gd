@@ -93,32 +93,32 @@ func _draw_wheel() -> void:
 		var title := ShooterColor.LABELS[hue]
 		var detail := ""
 		if hue == ShooterColor.Hue.BLACK:
-			detail = "未解锁"
+			detail = GameText.t("未解锁")
 		elif hue == ShooterColor.Hue.WHITE:
-			detail = "不耗颜料"
+			detail = GameText.t("不耗颜料")
 		elif player != null:
 			detail = "%d / %d" % [roundi(player.pigment_amount(hue)), roundi(player.pigment_limit(hue))]
 			if not available:
-				detail = "空"
+				detail = GameText.t("空")
 		var text_color := Color("#101219") if active and hue != ShooterColor.Hue.BLACK else Color(1, 1, 1, 0.95 if available else 0.45)
 		_canvas.draw_string(font, label_at + Vector2(-60.0, -2.0), title, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 30, text_color)
 		_canvas.draw_string(font, label_at + Vector2(-60.0, 24.0), detail, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 16, text_color)
 	_canvas.draw_circle(center, INNER_RADIUS - 8.0, Color(0.04, 0.06, 0.08, 0.9), true, -1.0, true)
-	var title_text := "保持当前颜色"
-	var hint := "鼠标移到格子上选择"
+	var title_text := GameText.t("保持当前颜色")
+	var hint := GameText.t("鼠标移到格子上选择")
 	if selected >= 0:
 		var hue := ORDER[selected]
-		title_text = ShooterColor.LABELS[hue] + "色"
+		title_text = ShooterColor.LABELS[hue] + GameText.t("色")
 		match hue:
 			ShooterColor.Hue.WHITE:
-				hint = "打黑色 ×1 · 不耗颜料"
+				hint = GameText.t("打黑色 ×1 · 不耗颜料")
 			ShooterColor.Hue.RED:
-				hint = "红克绿"
+				hint = GameText.t("红克绿")
 			ShooterColor.Hue.GREEN:
-				hint = "绿克蓝"
+				hint = GameText.t("绿克蓝")
 			ShooterColor.Hue.BLUE:
-				hint = "蓝克红"
+				hint = GameText.t("蓝克红")
 	_canvas.draw_string(font, center + Vector2(-90.0, -4.0), title_text, HORIZONTAL_ALIGNMENT_CENTER, 180.0, 26, Color.WHITE)
 	_canvas.draw_string(font, center + Vector2(-90.0, 24.0), hint, HORIZONTAL_ALIGNMENT_CENTER, 180.0, 15, Color("#b7cdd4"))
-	_canvas.draw_string(font, Vector2(0.0, _canvas.size.y - 40.0), "子弹时间 · 鼠标指向选择 · 松开 Shift 确认",
+	_canvas.draw_string(font, Vector2(0.0, _canvas.size.y - 40.0), GameText.t("子弹时间 · 鼠标指向选择 · 松开 Shift 确认"),
 		HORIZONTAL_ALIGNMENT_CENTER, _canvas.size.x, 18, Color(1, 1, 1, 0.7))

@@ -15,6 +15,19 @@ var _checks := 0
 var _failed := 0
 
 
+## v0.6.47：文本查表换成英文，不显示的条目为空，英文删掉的占位符不报错。
+func _check_game_text() -> void:
+	var previous_language := GameText.language()
+	GameText.set_language("en")
+	_check(GameText.t("小刀") == "Knife" and SWORD.display_title() == "Sword" and ShooterColor.LABELS[ShooterColor.Hue.RED] == "Red",
+		"Code literals, weapon resources and color constants read English from the text table")
+	_check(GameText.t("射程比枪手远，站在掩体后一个个点掉") == "" and GameText.f("溅色 · 不能换色 %.1fs", 2.5) == "Stained · Can't change color",
+		"Unticked entries are empty and dropped placeholders ignore their arguments")
+	_check(GameText.f("第 %d 波", 3) == "Wave 3" and GameText.t("没有这条中文") == "没有这条中文",
+		"Format strings keep their arguments and unknown text falls back to the original")
+	GameText.set_language(previous_language)
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -24,6 +37,7 @@ func _run() -> void:
 		push_error("Upgrade test timed out")
 		quit(1))
 	_check_inventory()
+	_check_game_text()
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
 	await scene_changed
@@ -109,6 +123,18 @@ func _run() -> void:
 	_bind()
 	_check(_round.get("room_index") == ROOMS.index_of("S") and _stacks(SPEED) == carried_rate and _stacks(ATTACK) == carried_attack,
 		"Entering the hidden branch carries the upgrades")
+	_player.global_position = RogueArena.EXIT_DOOR.get_center()
+	await scene_changed
+	_bind()
+	var returned_arena := _round.get("_rogue_arena") as RogueArena
+	_check(_round.get("room_index") == ROOMS.index_of("4") and _round.get("_cleared") and _round.call("_alive_count") == 0
+		and returned_arena.exit_open and returned_arena.branch_revealed and _stacks(SPEED) == carried_rate
+		and _options().is_empty(),
+		"Leaving the vault without beating the Weapon Master returns to the already cleared Stage 4")
+	_player.global_position = RogueArena.BRANCH_DOOR.get_center()
+	await scene_changed
+	_bind()
+	_check(_round.get("room_index") == ROOMS.index_of("S"), "The hidden door in the returned Stage 4 leads back into the vault")
 	await _clear_room([SPEED, MOVE])
 	_check(_options().size() == 2, "Clearing the optional vault also offers a reward")
 	await _take(MOVE.id)
@@ -135,10 +161,8 @@ func _run() -> void:
 	for frame in range(20):
 		await physics_frame
 	Input.action_release("move_down")
-	var stats := _round.get_node("HUD/RogueHUD/WeaponStats") as Label
-	_check(is_equal_approx(_player.velocity.y, expected_speed)
-		and stats.text.contains("移速  %s px/s" % ShooterRogueHUD._number(expected_speed)),
-		"Actual movement and the HUD agree on the boosted speed")
+	_check(is_equal_approx(_player.velocity.y, expected_speed) and is_equal_approx(_player.movement_speed_limit(false), expected_speed),
+		"Actual movement matches the boosted speed")
 	_round.call("_start_new_run")
 	await scene_changed
 	_bind()
@@ -162,7 +186,7 @@ func _check_default_knife_attack() -> void:
 	var previous_player_position := _player.global_position
 	var previous_health := target.health
 	_player.global_position = target.global_position - Vector2(48, 0)
-	var pointer := target.global_position + Vector2(ShooterRogueHUD.BOARD_POSITION - RogueArena.ROOM.position)
+	var pointer: Vector2 = _round.call("battle_canvas_position", target.global_position)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.position = pointer

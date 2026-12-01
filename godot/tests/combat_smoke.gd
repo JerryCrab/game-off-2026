@@ -516,7 +516,7 @@ func _test_enemy_colors() -> void:
 func _test_color_combat() -> void:
 	var color_label: Label = _round.get_node("HUD/Status/PlayerColor")
 	var outside := Vector2(420, 365)
-	_check(_player.combat_color == ShooterColor.Hue.WHITE and color_label.text.ends_with("白"),
+	_check(_player.combat_color == ShooterColor.Hue.WHITE and color_label.text.ends_with(GameText.t("白")),
 		"The player and HUD start white")
 	for hue: ShooterColor.Hue in ShooterArena.COLOR_ZONES:
 		var region: Rect2 = ShooterArena.COLOR_ZONES[hue]
@@ -657,7 +657,7 @@ func _restart_round() -> void:
 		and _shots.get_child_count() == 0 and _timer.time_left > 1.0,
 		"R resets health, enemies, shots and the first spawn timer")
 	var color_label: Label = _round.get_node("HUD/Status/PlayerColor")
-	_check(_player.combat_color == ShooterColor.Hue.WHITE and color_label.text.ends_with("白"),
+	_check(_player.combat_color == ShooterColor.Hue.WHITE and color_label.text.ends_with(GameText.t("白")),
 		"R resets the player and color HUD to white")
 
 

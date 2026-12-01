@@ -24,7 +24,7 @@ func _run() -> void:
 		return
 	await scene_changed
 	_bind_round()
-	_check(_coin_label.text == "金币  0", "A round starts with no coins")
+	_check(_coin_label.text == GameText.f("金币  %d", 0), "A round starts with no coins")
 
 	await _key(KEY_ESCAPE)
 	_loot_input("drop_chance").value = 0
@@ -100,12 +100,12 @@ func _run() -> void:
 	_check(not is_instance_valid(enemy) and _pickups.get_child_count() == 1,
 		"A normal player shot triggers loot on a ranged enemy kill")
 	var coin := _pickups.get_child(0) as ShooterPickup
-	_check(coin.kind == ShooterPickup.Kind.COIN and coin.amount == 3 and _coin_label.text == "金币  0",
+	_check(coin.kind == ShooterPickup.Kind.COIN and coin.amount == 3 and _coin_label.text == GameText.f("金币  %d", 0),
 		"Coin value is awarded only at pickup")
 	Input.action_press("move_right")
 	await _ticks(22)
 	Input.action_release("move_right")
-	_check(not is_instance_valid(coin) and _coin_label.text == "金币  3",
+	_check(not is_instance_valid(coin) and _coin_label.text == GameText.f("金币  %d", 3),
 		"Walking over a coin increments the HUD once")
 
 	enemy = _spawn(ShooterTuning.SpawnMode.MELEE_ONLY)
@@ -115,7 +115,7 @@ func _run() -> void:
 	_check(not _player.heal(50), "A dead player cannot be revived by healing")
 	await _key(KEY_R)
 	_bind_round()
-	_check(_coin_label.text == "金币  0" and _pickups.get_child_count() == 0,
+	_check(_coin_label.text == GameText.f("金币  %d", 0) and _pickups.get_child_count() == 0,
 		"Restart clears pickups and the run's coin count")
 	await _key(KEY_ESCAPE)
 	_check(_loot_input("drop_chance").value == 100 and _loot_input("heal_amount").value == 37

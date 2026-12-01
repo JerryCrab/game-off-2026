@@ -16,7 +16,7 @@ const MEMBER_SPACING := 32.0
 const ENTRY := RogueArena.ORIGIN + Vector2(2.0, 8.0) * RogueArena.TILE
 
 const ROOM_ORDER := ["2", Rooms.MID_BOSS_ROOM, "2", Rooms.MID_BOSS_ROOM, Rooms.FINAL_BOSS_ROOM]
-const ROOM_DESCRIPTIONS := {
+static var ROOM_DESCRIPTIONS := {
 	Rooms.Encounter.NORMAL: [
 		"【占位】小怪关说明 1",
 		"【占位】小怪关说明 2",

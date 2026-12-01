@@ -6,18 +6,18 @@ signal clear_enemies_requested
 signal clear_drops_requested
 signal refill_requested
 
-const PROFILE_LABELS := {
-	ShooterExperimentSettings.Profile.COLOR_MELEE: "彩色近战",
-	ShooterExperimentSettings.Profile.COLOR_RANGED: "彩色远程",
-	ShooterExperimentSettings.Profile.WHITE: "白色",
-	ShooterExperimentSettings.Profile.BLACK: "黑色",
+static var PROFILE_LABELS := {
+	ShooterExperimentSettings.Profile.COLOR_MELEE: GameText.t("彩色近战"),
+	ShooterExperimentSettings.Profile.COLOR_RANGED: GameText.t("彩色远程"),
+	ShooterExperimentSettings.Profile.WHITE: GameText.t("白色"),
+	ShooterExperimentSettings.Profile.BLACK: GameText.t("黑色"),
 }
-const BEHAVIOR_TITLES := {
-	ShooterEnemyBehavior.Preset.RANGED_STATIONARY: "就位射击",
-	ShooterEnemyBehavior.Preset.RANGED_INTERMITTENT: "间歇追击射击",
-	ShooterEnemyBehavior.Preset.MELEE_CHASE: "持续追击",
-	ShooterEnemyBehavior.Preset.MELEE_ALERT: "范围警戒",
-	ShooterEnemyBehavior.Preset.WANDER_DISCOVERY: "游荡发现",
+static var BEHAVIOR_TITLES := {
+	ShooterEnemyBehavior.Preset.RANGED_STATIONARY: GameText.t("就位射击"),
+	ShooterEnemyBehavior.Preset.RANGED_INTERMITTENT: GameText.t("间歇追击射击"),
+	ShooterEnemyBehavior.Preset.MELEE_CHASE: GameText.t("持续追击"),
+	ShooterEnemyBehavior.Preset.MELEE_ALERT: GameText.t("范围警戒"),
+	ShooterEnemyBehavior.Preset.WANDER_DISCOVERY: GameText.t("游荡发现"),
 }
 const ExperimentConfigFile := preload("res://scripts/experiment_config_file.gd")
 
@@ -68,7 +68,7 @@ func _ready() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
 	panel.add_child(content)
-	var title := _label(content, "实验设置")
+	var title := _label(content, GameText.t("实验设置"))
 	title.add_theme_font_size_override("font_size", 27)
 	var tabs := TabContainer.new()
 	tabs.name = "Tabs"
@@ -84,22 +84,22 @@ func _ready() -> void:
 
 	var actions := HBoxContainer.new()
 	content.add_child(actions)
-	_button(actions, "ImportConfig", "导入配置").pressed.connect(_open_config_dialog.bind(false))
-	_button(actions, "ExportConfig", "导出配置").pressed.connect(_open_config_dialog.bind(true))
-	_button(actions, "Reset", "恢复默认").pressed.connect(_reset)
-	_continue = _button(actions, "Continue", "继续")
+	_button(actions, "ImportConfig", GameText.t("导入配置")).pressed.connect(_open_config_dialog.bind(false))
+	_button(actions, "ExportConfig", GameText.t("导出配置")).pressed.connect(_open_config_dialog.bind(true))
+	_button(actions, "Reset", GameText.t("恢复默认")).pressed.connect(_reset)
+	_continue = _button(actions, "Continue", GameText.t("继续"))
 	_continue.pressed.connect(apply_requested.emit.bind(false))
-	_button(actions, "Restart", "重开").pressed.connect(apply_requested.emit.bind(true))
+	_button(actions, "Restart", GameText.t("重开")).pressed.connect(apply_requested.emit.bind(true))
 	_config_dialog = FileDialog.new()
 	_config_dialog.name = "ConfigFileDialog"
 	_config_dialog.access = FileDialog.ACCESS_FILESYSTEM
-	_config_dialog.add_filter("*.json", "JSON 配置")
+	_config_dialog.add_filter("*.json", GameText.t("JSON 配置"))
 	_config_dialog.file_selected.connect(_config_file_selected)
 	add_child(_config_dialog)
 
 
 func _build_spawn_page(tabs: TabContainer) -> void:
-	var page := _page(tabs, "怪物生成")
+	var page := _page(tabs, GameText.t("怪物生成"))
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 340.0
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -109,16 +109,16 @@ func _build_spawn_page(tabs: TabContainer) -> void:
 	options.columns = 2
 	options.add_theme_constant_override("v_separation", 7)
 	left.add_child(options)
-	_label(options, "生成模式")
-	_strategy = _option(options, "Strategy", ["随机无限", "固定批次"])
+	_label(options, GameText.t("生成模式"))
+	_strategy = _option(options, "Strategy", [GameText.t("随机无限"), GameText.t("固定批次")])
 	_strategy.item_selected.connect(_on_strategy_changed)
-	_label(options, "随机敌人类型")
-	_mode = _option(options, "EnemyType", ["混合", "仅近战", "仅远程"])
-	_interval = _named_number(options, "SpawnInterval", "随机刷新间隔（秒）", 0.1, 30.0, 0.05)
-	_limit = _named_number(options, "SpawnLimit", "随机场上上限", 1, 24)
-	_button(left, "ClearEnemies", "清除场上所有怪物").pressed.connect(clear_enemies_requested.emit)
-	_button(left, "ClearDrops", "清除掉落物").pressed.connect(clear_drops_requested.emit)
-	_button(left, "RefillPigment", "补充燃料").pressed.connect(refill_requested.emit)
+	_label(options, GameText.t("随机敌人类型"))
+	_mode = _option(options, "EnemyType", [GameText.t("混合"), GameText.t("仅近战"), GameText.t("仅远程")])
+	_interval = _named_number(options, "SpawnInterval", GameText.t("随机刷新间隔（秒）"), 0.1, 30.0, 0.05)
+	_limit = _named_number(options, "SpawnLimit", GameText.t("随机场上上限"), 1, 24)
+	_button(left, "ClearEnemies", GameText.t("清除场上所有怪物")).pressed.connect(clear_enemies_requested.emit)
+	_button(left, "ClearDrops", GameText.t("清除掉落物")).pressed.connect(clear_drops_requested.emit)
+	_button(left, "RefillPigment", GameText.t("补充燃料")).pressed.connect(refill_requested.emit)
 
 	var fixed := VBoxContainer.new()
 	fixed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,7 +129,7 @@ func _build_spawn_page(tabs: TabContainer) -> void:
 	counts.add_theme_constant_override("h_separation", 12)
 	counts.add_theme_constant_override("v_separation", 5)
 	fixed.add_child(counts)
-	for title in ["颜色", "近战", "远程"]:
+	for title in [GameText.t("颜色"), GameText.t("近战"), GameText.t("远程")]:
 		_label(counts, title).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var capacity := ShooterArena.FIXED_SPAWN_POINTS.size()
 	for hue: ShooterColor.Hue in ShooterExperimentSettings.BATCH_HUES:
@@ -144,7 +144,7 @@ func _build_spawn_page(tabs: TabContainer) -> void:
 		melee.value_changed.connect(_update_batch_limits)
 		ranged.value_changed.connect(_update_batch_limits)
 		_count_inputs[hue] = [melee, ranged]
-	_button(fixed, "QueueBatch", "生成一批").pressed.connect(_queue_batch)
+	_button(fixed, "QueueBatch", GameText.t("生成一批")).pressed.connect(_queue_batch)
 
 
 func _update_batch_limits(_value := 0.0) -> void:
@@ -158,45 +158,45 @@ func _update_batch_limits(_value := 0.0) -> void:
 	for pair in _count_inputs.values():
 		for spin: SpinBox in pair:
 			spin.max_value = spin.value + remaining
-	_batch_total.text = "固定批次  %d / %d 只" % [total, capacity]
+	_batch_total.text = GameText.f("固定批次  %d / %d 只", [total, capacity])
 
 
 func _build_parameter_page(tabs: TabContainer) -> void:
 	var scroll := ScrollContainer.new()
-	scroll.name = "数值参数"
+	scroll.name = GameText.t("数值参数")
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tabs.add_child(scroll)
 	var page := VBoxContainer.new()
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_theme_constant_override("separation", 10)
 	scroll.add_child(page)
-	var player := _section(page, "玩家", 2)
-	_parameter(player, "player_speed", "PlayerSpeed", "移速（px/s）", 1, 1000)
-	_parameter(player, "player_health", "PlayerHealth", "生命上限", 1, 1000)
-	_parameter(player, "player_acceleration", "PlayerAcceleration", "起步加速度（px/s²，0 为立即到速）", 0, 20000)
-	_parameter(player, "player_deceleration", "PlayerDeceleration", "停下减速度（px/s²，0 为立即停下）", 0, 20000)
-	_parameter(player, "player_trail_time", "PlayerTrailTime", "移动拖尾时长（秒，0 为关闭）", 0, 2, 0.01)
-	_parameter(player, "switch_interval", "SwitchInterval", "换色冷却（秒）", 0, 10, 0.01)
-	_parameter(player, "shift_hold_time", "ShiftHoldTime", "长按 Shift 呼出轮盘（秒）", 0.05, 2, 0.01)
-	_parameter(player, "shift_double_time", "ShiftDoubleTime", "双击 Shift 切白色的间隔（秒）", 0.05, 2, 0.01)
-	_parameter(player, "wheel_time_scale", "WheelTimeScale", "轮盘子弹时间倍率", 0.01, 1, 0.01)
-	_parameter(player, "pigment_per_damage", "PigmentPerDamage", "每点伤害消耗颜料（0 为按发射扣武器消耗）", 0, 5, 0.01)
-	_parameter(player, "stagger_duration", "StaggerDuration", "破韧硬直（秒）", 0, 10, 0.01)
-	_parameter(player, "guard_break_distance", "GuardBreakDistance", "破韧击退距离（px）", 0, 1000)
-	_parameter(player, "knockback_time", "KnockbackTime", "击退位移时长（秒，敌我共用）", 0, 2, 0.01)
-	_parameter(player, "weakness_duration", "WeaknessDuration", "虚弱时长（秒）", 0, 30, 0.05)
-	_parameter(player, "weakness_taken", "WeaknessTaken", "虚弱受伤倍率", 0, 10, 0.01)
-	_parameter(player, "weakness_dealt", "WeaknessDealt", "虚弱输出倍率", 0, 10, 0.01)
+	var player := _section(page, GameText.t("玩家"), 2)
+	_parameter(player, "player_speed", "PlayerSpeed", GameText.t("移速（px/s）"), 1, 1000)
+	_parameter(player, "player_health", "PlayerHealth", GameText.t("生命上限"), 1, 1000)
+	_parameter(player, "player_acceleration", "PlayerAcceleration", GameText.t("起步加速度（px/s²，0 为立即到速）"), 0, 20000)
+	_parameter(player, "player_deceleration", "PlayerDeceleration", GameText.t("停下减速度（px/s²，0 为立即停下）"), 0, 20000)
+	_parameter(player, "player_trail_time", "PlayerTrailTime", GameText.t("移动拖尾时长（秒，0 为关闭）"), 0, 2, 0.01)
+	_parameter(player, "switch_interval", "SwitchInterval", GameText.t("换色冷却（秒）"), 0, 10, 0.01)
+	_parameter(player, "shift_hold_time", "ShiftHoldTime", GameText.t("长按 Shift 呼出轮盘（秒）"), 0.05, 2, 0.01)
+	_parameter(player, "shift_double_time", "ShiftDoubleTime", GameText.t("双击 Shift 切白色的间隔（秒）"), 0.05, 2, 0.01)
+	_parameter(player, "wheel_time_scale", "WheelTimeScale", GameText.t("轮盘子弹时间倍率"), 0.01, 1, 0.01)
+	_parameter(player, "pigment_per_damage", "PigmentPerDamage", GameText.t("每点伤害消耗颜料（0 为按发射扣武器消耗）"), 0, 5, 0.01)
+	_parameter(player, "stagger_duration", "StaggerDuration", GameText.t("破韧硬直（秒）"), 0, 10, 0.01)
+	_parameter(player, "guard_break_distance", "GuardBreakDistance", GameText.t("破韧击退距离（px）"), 0, 1000)
+	_parameter(player, "knockback_time", "KnockbackTime", GameText.t("击退位移时长（秒，敌我共用）"), 0, 2, 0.01)
+	_parameter(player, "weakness_duration", "WeaknessDuration", GameText.t("虚弱时长（秒）"), 0, 30, 0.05)
+	_parameter(player, "weakness_taken", "WeaknessTaken", GameText.t("虚弱受伤倍率"), 0, 10, 0.01)
+	_parameter(player, "weakness_dealt", "WeaknessDealt", GameText.t("虚弱输出倍率"), 0, 10, 0.01)
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		var color := ShooterColor.LABELS[hue]
 		var limit := _array_parameter(player, "pigment_limits", "PigmentLimit%d" % hue,
-			color + "色颜料上限", 1, 1000)
+			color + GameText.t("色颜料上限"), 1, 1000)
 		var initial := _array_parameter(player, "initial_pigments", "InitialPigment%d" % hue,
-			color + "色初始颜料（重开生效）", 0, 1000)
+			color + GameText.t("色初始颜料（重开生效）"), 0, 1000)
 		limit.value_changed.connect(func(value: float) -> void: initial.max_value = value)
 
-	var enemies := _section(page, "敌人", 5)
-	for heading in ["类型", "移速 px/s", "生命", "伤害", "攻击间隔（秒）"]:
+	var enemies := _section(page, GameText.t("敌人"), 5)
+	for heading in [GameText.t("类型"), GameText.t("移速 px/s"), GameText.t("生命"), GameText.t("伤害"), GameText.t("攻击间隔（秒）")]:
 		_label(enemies, heading)
 	for profile: ShooterExperimentSettings.Profile in PROFILE_LABELS:
 		_label(enemies, PROFILE_LABELS[profile])
@@ -208,20 +208,20 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 		]
 	var enemy_options := _grid(page, 2, 0)
 	for index in range(2):
-		var kind := ["近战", "远程"][index] as String
+		var kind := [GameText.t("近战"), GameText.t("远程")][index] as String
 		_array_parameter(enemy_options, "enemy_windups", "EnemyWindup%d" % index,
-			kind + "前摇（秒，最多为间隔的一半）", 0, 5, 0.01)
+			kind + GameText.t("前摇（秒，最多为间隔的一半）"), 0, 5, 0.01)
 		_array_parameter(enemy_options, "enemy_ranges", "EnemyRange%d" % index,
-			kind + "攻击距离（px）", 1, 1200)
-	_parameter(enemy_options, "enemy_projectile_speed", "EnemyProjectileSpeed", "敌人弹速（px/s）", 1, 5000)
+			kind + GameText.t("攻击距离（px）"), 1, 1200)
+	_parameter(enemy_options, "enemy_projectile_speed", "EnemyProjectileSpeed", GameText.t("敌人弹速（px/s）"), 1, 5000)
 
 	for weapon in ShooterExperimentSettings.WEAPONS:
 		_build_weapon_section(page, weapon)
 
-	var rules := _section(page, "战斗规则", 2)
-	_parameter(rules, "projectile_lifetime", "ProjectileLifetime", "敌我子弹存续（秒）", 0.05, 30, 0.05)
+	var rules := _section(page, GameText.t("战斗规则"), 2)
+	_parameter(rules, "projectile_lifetime", "ProjectileLifetime", GameText.t("敌我子弹存续（秒）"), 0.05, 30, 0.05)
 	var multipliers := _grid(page, 6, 0)
-	_label(multipliers, "伤害倍率（攻 → 防）")
+	_label(multipliers, GameText.t("伤害倍率（攻 → 防）"))
 	for target in ShooterColor.LABELS:
 		_label(multipliers, target)
 	for attack: int in range(ShooterColor.LABELS.size()):
@@ -232,7 +232,7 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 				ShooterColor.LABELS[attack], ShooterColor.LABELS[target]]
 			_multiplier_inputs.append(input)
 	var knock_table := _grid(page, 6, 0)
-	_label(knock_table, "击退倍率（攻 → 防）")
+	_label(knock_table, GameText.t("击退倍率（攻 → 防）"))
 	for target in ShooterColor.LABELS:
 		_label(knock_table, target)
 	for attack: int in range(ShooterColor.LABELS.size()):
@@ -242,60 +242,60 @@ func _build_parameter_page(tabs: TabContainer) -> void:
 			input.get_line_edit().accessibility_name = "%s推%s击退倍率" % [
 				ShooterColor.LABELS[attack], ShooterColor.LABELS[target]]
 			_knockback_inputs.append(input)
-	var knock_hint := _label(page, "击退倍率同时乘在击退距离和停顿时间上，敌人推玩家也用这张表。为 0 时推不动，被打的一方头上显示「顶住」。")
+	var knock_hint := _label(page, GameText.t("击退倍率同时乘在击退距离和停顿时间上，敌人推玩家也用这张表。为 0 时推不动，被打的一方头上显示「顶住」。"))
 	knock_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	knock_hint.add_theme_color_override("font_color", Color("#b7cdd4"))
 
-	var pickups := _section(page, "补给与掉落", 2)
-	_parameter(pickups, "pigment_drop_chance", "PigmentDropChance", "颜料掉落概率（%）", 0, 100)
-	_parameter(pickups, "pigment_drop_amount", "PigmentDropAmount", "每份掉落补充颜料", 0, 1000)
-	_parameter(pickups, "heal_amount", "DropHealing", "每份颜料回血量", 0, 1000)
-	_parameter(pickups, "barrel_amount", "BarrelAmount", "每桶补充颜料", 0, 1000)
+	var pickups := _section(page, GameText.t("补给与掉落"), 2)
+	_parameter(pickups, "pigment_drop_chance", "PigmentDropChance", GameText.t("颜料掉落概率（%）"), 0, 100)
+	_parameter(pickups, "pigment_drop_amount", "PigmentDropAmount", GameText.t("每份掉落补充颜料"), 0, 1000)
+	_parameter(pickups, "heal_amount", "DropHealing", GameText.t("每份颜料回血量"), 0, 1000)
+	_parameter(pickups, "barrel_amount", "BarrelAmount", GameText.t("每桶补充颜料"), 0, 1000)
 
-	var arena := _section(page, "场地与刷新", 2)
-	_label(arena, "固定障碍物（重开生效）")
+	var arena := _section(page, GameText.t("场地与刷新"), 2)
+	_label(arena, GameText.t("固定障碍物（重开生效）"))
 	_obstacles = CheckBox.new()
 	_obstacles.name = "ObstaclesEnabled"
-	_obstacles.text = "开启"
+	_obstacles.text = GameText.t("开启")
 	arena.add_child(_obstacles)
 	_config_file.register(_obstacles)
-	_parameter(arena, "first_spawn_delay", "FirstSpawnDelay", "随机首刷延迟（秒，重开生效）", 0.05, 30, 0.05)
-	_parameter(arena, "spawn_safe_distance", "SpawnSafeDistance", "随机刷怪安全距离（px）", 0, 1200)
+	_parameter(arena, "first_spawn_delay", "FirstSpawnDelay", GameText.t("随机首刷延迟（秒，重开生效）"), 0.05, 30, 0.05)
+	_parameter(arena, "spawn_safe_distance", "SpawnSafeDistance", GameText.t("随机刷怪安全距离（px）"), 0, 1200)
 
 
 func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
-	var grid := _section(page, "武器 · " + weapon.title, 2)
+	var grid := _section(page, GameText.t("武器 · ") + weapon.display_title(), 2)
 	var options := {
-		"damage": ["基础伤害", 1, 1000, 1],
-		"interval": ["攻击间隔（秒）", 0.01, 10, 0.01],
-		"pigment_cost": ["每次攻击消耗颜料", 0, 1000, 1],
-		"reach": ["攻击距离 / 射程（px）", 1, 1500, 1],
-		"windup": ["攻击前摇（秒）", 0, 10, 0.01],
-		"player_displacement": ["攻击后位移（px）", -500, 500, 1],
-		"firing_move_scale": ["攻击时移速系数", 0, 2, 0.01],
-		"knockback": ["命中击退敌人（px）", 0, 500, 1],
-		"hit_stun": ["命中敌人停顿（秒）", 0, 5, 0.01],
-		"hit_slow": ["命中减速比例（0.5 为移速减半，0 为不减速）", 0, 0.9, 0.05],
-		"slow_time": ["减速持续（秒）", 0, 10, 0.1],
+		"damage": [GameText.t("基础伤害"), 1, 1000, 1],
+		"interval": [GameText.t("攻击间隔（秒）"), 0.01, 10, 0.01],
+		"pigment_cost": [GameText.t("每次攻击消耗颜料"), 0, 1000, 1],
+		"reach": [GameText.t("攻击距离 / 射程（px）"), 1, 1500, 1],
+		"windup": [GameText.t("攻击前摇（秒）"), 0, 10, 0.01],
+		"player_displacement": [GameText.t("攻击后位移（px）"), -500, 500, 1],
+		"firing_move_scale": [GameText.t("攻击时移速系数"), 0, 2, 0.01],
+		"knockback": [GameText.t("命中击退敌人（px）"), 0, 500, 1],
+		"hit_stun": [GameText.t("命中敌人停顿（秒）"), 0, 5, 0.01],
+		"hit_slow": [GameText.t("命中减速比例（0.5 为移速减半，0 为不减速）"), 0, 0.9, 0.05],
+		"slow_time": [GameText.t("减速持续（秒）"), 0, 10, 0.1],
 	}
 	var melee := weapon.kind in [ShooterWeapon.Kind.KNIFE, ShooterWeapon.Kind.SWORD]
 	if melee:
-		options["sweep_degrees"] = ["扫击角（度）", 1, 360, 1]
+		options["sweep_degrees"] = [GameText.t("扫击角（度）"), 1, 360, 1]
 	if weapon.kind == ShooterWeapon.Kind.SWORD:
-		options["spin_max_time"] = ["按住旋转：最长转几秒（0 为不能转）", 0, 60, 0.1]
-		options["spin_ramp_time"] = ["旋转加速到最快的时间（秒）", 0.01, 30, 0.01]
-		options["spin_start_turns"] = ["刚开始的转速（圈 / 秒）", 0, 20, 0.05]
-		options["spin_max_turns"] = ["最快转速（圈 / 秒）", 0.05, 20, 0.05]
-		options["spin_damage_scale"] = ["旋转每次扫中的伤害倍率（乘基础伤害）", 0, 10, 0.05]
-		options["spin_pigment_rate"] = ["彩色旋转每秒额外消耗颜料", 0, 100, 0.1]
-		options["spin_dizzy_time"] = ["转完眩晕（秒，提前松开按转过的时长折算）", 0, 10, 0.1]
+		options["spin_max_time"] = [GameText.t("按住旋转：最长转几秒（0 为不能转）"), 0, 60, 0.1]
+		options["spin_ramp_time"] = [GameText.t("旋转加速到最快的时间（秒）"), 0.01, 30, 0.01]
+		options["spin_start_turns"] = [GameText.t("刚开始的转速（圈 / 秒）"), 0, 20, 0.05]
+		options["spin_max_turns"] = [GameText.t("最快转速（圈 / 秒）"), 0.05, 20, 0.05]
+		options["spin_damage_scale"] = [GameText.t("旋转每次扫中的伤害倍率（乘基础伤害）"), 0, 10, 0.05]
+		options["spin_pigment_rate"] = [GameText.t("彩色旋转每秒额外消耗颜料"), 0, 100, 0.1]
+		options["spin_dizzy_time"] = [GameText.t("转完眩晕（秒，提前松开按转过的时长折算）"), 0, 10, 0.1]
 	if not melee:
-		options["projectile_count"] = ["子弹数", 1, 30, 1]
-		options["projectile_speed"] = ["子弹速度（px/s）", 1, 5000, 1]
-		options["spread_degrees"] = ["散布角（度）", 0, 180, 1]
-		options["knockback_stack"] = ["击退按命中弹数叠加（满额颗数，1 为不叠加）", 1, 30, 1]
+		options["projectile_count"] = [GameText.t("子弹数"), 1, 30, 1]
+		options["projectile_speed"] = [GameText.t("子弹速度（px/s）"), 1, 5000, 1]
+		options["spread_degrees"] = [GameText.t("散布角（度）"), 0, 180, 1]
+		options["knockback_stack"] = [GameText.t("击退按命中弹数叠加（满额颗数，1 为不叠加）"), 1, 30, 1]
 		if weapon.kind in [ShooterWeapon.Kind.AUTOMATIC, ShooterWeapon.Kind.RAINBOW]:
-			options["spread_ramp_time"] = ["持续射击散布增长时间（秒）", 0.01, 10, 0.01]
+			options["spread_ramp_time"] = [GameText.t("持续射击散布增长时间（秒）"), 0.01, 10, 0.01]
 	var inputs: Dictionary[String, SpinBox]
 	for field: String in options:
 		var spec: Array = options[field]
@@ -306,22 +306,22 @@ func _build_weapon_section(page: VBoxContainer, weapon: ShooterWeapon) -> void:
 
 func _build_preset_page(tabs: TabContainer) -> void:
 	var margin := MarginContainer.new()
-	margin.name = "行为预设"
+	margin.name = GameText.t("行为预设")
 	tabs.add_child(margin)
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
 	margin.add_child(page)
-	_label(page, "按敌人的出生颜色选择预设。新生成的敌人采用新预设。")
+	_label(page, GameText.t("按敌人的出生颜色选择预设。新生成的敌人采用新预设。"))
 	var tables := HBoxContainer.new()
 	tables.add_theme_constant_override("separation", 22)
 	page.add_child(tables)
-	_build_preset_table(tables, "近战", _melee_preset_groups,
+	_build_preset_table(tables, GameText.t("近战"), _melee_preset_groups,
 		[ShooterEnemyBehavior.Preset.MELEE_CHASE, ShooterEnemyBehavior.Preset.MELEE_ALERT,
 			ShooterEnemyBehavior.Preset.WANDER_DISCOVERY])
-	_build_preset_table(tables, "远程", _ranged_preset_groups,
+	_build_preset_table(tables, GameText.t("远程"), _ranged_preset_groups,
 		[ShooterEnemyBehavior.Preset.RANGED_STATIONARY, ShooterEnemyBehavior.Preset.RANGED_INTERMITTENT,
 			ShooterEnemyBehavior.Preset.WANDER_DISCOVERY])
-	var hint := _label(page, "随机模式只生成红、绿、蓝和黑色近战，以及红、绿、蓝色远程。可用固定批次测试其余类型。")
+	var hint := _label(page, GameText.t("随机模式只生成红、绿、蓝和黑色近战，以及红、绿、蓝色远程。可用固定批次测试其余类型。"))
 	hint.add_theme_color_override("font_color", Color("#b7cdd4"))
 
 
@@ -332,7 +332,7 @@ func _build_preset_table(parent: HBoxContainer, title: String, groups: Array[But
 	parent.add_child(column)
 	_label(column, title).add_theme_font_size_override("font_size", 19)
 	var grid := _grid(column, presets.size() + 1, 0)
-	_label(grid, "颜色")
+	_label(grid, GameText.t("颜色"))
 	for preset in presets:
 		_label(grid, BEHAVIOR_TITLES[preset]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for hue in range(ShooterColor.LABELS.size()):
@@ -340,10 +340,10 @@ func _build_preset_table(parent: HBoxContainer, title: String, groups: Array[But
 		_label(grid, color)
 		var group := ButtonGroup.new()
 		groups.append(group)
-		_config_file.register_preset("%sPreset%d" % ["Melee" if title == "近战" else "Ranged", hue], group)
+		_config_file.register_preset("%sPreset%d" % ["Melee" if title == GameText.t("近战") else "Ranged", hue], group)
 		for preset in presets:
 			var radio := Button.new()
-			radio.name = "Preset%s%d_%d" % ["Melee" if title == "近战" else "Ranged", hue, preset]
+			radio.name = "Preset%s%d_%d" % ["Melee" if title == GameText.t("近战") else "Ranged", hue, preset]
 			radio.accessibility_name = "%s色%s · %s" % [color, title, BEHAVIOR_TITLES[preset]]
 			radio.set_meta("preset", preset)
 			radio.toggle_mode = true
@@ -357,7 +357,7 @@ func _build_preset_table(parent: HBoxContainer, title: String, groups: Array[But
 
 func _build_behavior_parameters_page(tabs: TabContainer) -> void:
 	var scroll := ScrollContainer.new()
-	scroll.name = "行为参数"
+	scroll.name = GameText.t("行为参数")
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tabs.add_child(scroll)
@@ -365,37 +365,37 @@ func _build_behavior_parameters_page(tabs: TabContainer) -> void:
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_theme_constant_override("separation", 10)
 	scroll.add_child(page)
-	var hint := _label(page, "继续后，场上和之后生成的敌人共用这些参数。已开始的蓄力和冷却按原计时结束。")
+	var hint := _label(page, GameText.t("继续后，场上和之后生成的敌人共用这些参数。已开始的蓄力和冷却按原计时结束。"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Color("#b7cdd4"))
-	var behavior_grid := _section(page, "行为条件", 2)
-	_behavior_number(behavior_grid, "alert_distance", "AlertDistance", "警戒距离（px）", 1, 1200)
-	_behavior_number(behavior_grid, "discovery_distance", "DiscoveryDistance", "发现距离（px）", 1, 1200)
-	_behavior_number(behavior_grid, "lose_sight_time", "LoseSightTime", "丢失视线等待（秒）", 0, 30, 0.05)
-	_behavior_number(behavior_grid, "wander_radius", "WanderRadius", "游荡范围（px）", 1, 1200)
-	_behavior_number(behavior_grid, "wander_interval", "WanderInterval", "重选游荡点间隔（秒）", 0.05, 30, 0.05)
-	_behavior_number(behavior_grid, "pursuit_chance", "PursuitChance", "攻击后短追击概率（%）", 0, 100)
-	_behavior_number(behavior_grid, "pursuit_time", "PursuitTime", "短追击时长（秒）", 0, 20, 0.05)
-	var dash_grid := _section(page, "冲刺（仅近战）", 2)
+	var behavior_grid := _section(page, GameText.t("行为条件"), 2)
+	_behavior_number(behavior_grid, "alert_distance", "AlertDistance", GameText.t("警戒距离（px）"), 1, 1200)
+	_behavior_number(behavior_grid, "discovery_distance", "DiscoveryDistance", GameText.t("发现距离（px）"), 1, 1200)
+	_behavior_number(behavior_grid, "lose_sight_time", "LoseSightTime", GameText.t("丢失视线等待（秒）"), 0, 30, 0.05)
+	_behavior_number(behavior_grid, "wander_radius", "WanderRadius", GameText.t("游荡范围（px）"), 1, 1200)
+	_behavior_number(behavior_grid, "wander_interval", "WanderInterval", GameText.t("重选游荡点间隔（秒）"), 0.05, 30, 0.05)
+	_behavior_number(behavior_grid, "pursuit_chance", "PursuitChance", GameText.t("攻击后短追击概率（%）"), 0, 100)
+	_behavior_number(behavior_grid, "pursuit_time", "PursuitTime", GameText.t("短追击时长（秒）"), 0, 20, 0.05)
+	var dash_grid := _section(page, GameText.t("冲刺（仅近战）"), 2)
 	_build_skill_fields(dash_grid, "dash", "Dash")
-	_behavior_number(dash_grid, "dash_speed", "DashSpeed", "冲刺速度（px/s）", 1, 5000)
-	_behavior_number(dash_grid, "dash_distance", "DashDistance", "最大冲刺距离（px）", 1, 1200)
-	_behavior_number(dash_grid, "dash_damage", "DashDamage", "撞击基础伤害", 0, 1000)
-	_behavior_number(dash_grid, "dash_stun", "DashStun", "冲刺后晕厥（秒）", 0, 10, 0.05)
-	_behavior_number(dash_grid, "dash_knockback", "DashKnockback", "撞中玩家击退（px）", 0, 1000)
-	var react_grid := _section(page, "受击反应（被击退后）", 2)
-	_behavior_number(react_grid, "react_min_knockback", "ReactMinKnockback", "触发反应的最小击退（px）", 0, 1000)
-	_behavior_number(react_grid, "rush_chance", "RushChance", "近战反扑概率（%）", 0, 100)
-	_behavior_number(react_grid, "rush_speed_scale", "RushSpeedScale", "反扑移速倍率", 0.1, 10, 0.05)
-	_behavior_number(react_grid, "rush_time", "RushTime", "反扑最长时间（秒）", 0, 10, 0.05)
-	_behavior_number(react_grid, "cover_chance", "CoverChance", "远程找掩体概率（%）", 0, 100)
-	_behavior_number(react_grid, "cover_time", "CoverTime", "躲藏时长（秒）", 0, 30, 0.05)
-	_behavior_number(react_grid, "cover_distance", "CoverDistance", "找掩体最远距离（px）", 0, 1200)
-	var react_hint := _label(page, "被击退到最小击退以上、停顿结束后触发：近战按移速倍率冲回玩家身边，进入攻击距离或超时后恢复；远程找附近玩家看不到的掩体位置躲起来，躲藏期间不射击，被玩家绕到视线里会换一个掩体，找不到就照常行动。")
+	_behavior_number(dash_grid, "dash_speed", "DashSpeed", GameText.t("冲刺速度（px/s）"), 1, 5000)
+	_behavior_number(dash_grid, "dash_distance", "DashDistance", GameText.t("最大冲刺距离（px）"), 1, 1200)
+	_behavior_number(dash_grid, "dash_damage", "DashDamage", GameText.t("撞击基础伤害"), 0, 1000)
+	_behavior_number(dash_grid, "dash_stun", "DashStun", GameText.t("冲刺后晕厥（秒）"), 0, 10, 0.05)
+	_behavior_number(dash_grid, "dash_knockback", "DashKnockback", GameText.t("撞中玩家击退（px）"), 0, 1000)
+	var react_grid := _section(page, GameText.t("受击反应（被击退后）"), 2)
+	_behavior_number(react_grid, "react_min_knockback", "ReactMinKnockback", GameText.t("触发反应的最小击退（px）"), 0, 1000)
+	_behavior_number(react_grid, "rush_chance", "RushChance", GameText.t("近战反扑概率（%）"), 0, 100)
+	_behavior_number(react_grid, "rush_speed_scale", "RushSpeedScale", GameText.t("反扑移速倍率"), 0.1, 10, 0.05)
+	_behavior_number(react_grid, "rush_time", "RushTime", GameText.t("反扑最长时间（秒）"), 0, 10, 0.05)
+	_behavior_number(react_grid, "cover_chance", "CoverChance", GameText.t("远程找掩体概率（%）"), 0, 100)
+	_behavior_number(react_grid, "cover_time", "CoverTime", GameText.t("躲藏时长（秒）"), 0, 30, 0.05)
+	_behavior_number(react_grid, "cover_distance", "CoverDistance", GameText.t("找掩体最远距离（px）"), 0, 1200)
+	var react_hint := _label(page, GameText.t("被击退到最小击退以上、停顿结束后触发：近战按移速倍率冲回玩家身边，进入攻击距离或超时后恢复；远程找附近玩家看不到的掩体位置躲起来，躲藏期间不射击，被玩家绕到视线里会换一个掩体，找不到就照常行动。"))
 	react_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	react_hint.add_theme_color_override("font_color", Color("#b7cdd4"))
-	_build_skill_fields(_section(page, "变色", 2), "recolor", "Recolor")
-	_label(page, "变色结束时，玩家需处于红、绿或蓝色才会改变敌人的颜色。")
+	_build_skill_fields(_section(page, GameText.t("变色"), 2), "recolor", "Recolor")
+	_label(page, GameText.t("变色结束时，玩家需处于红、绿或蓝色才会改变敌人的颜色。"))
 
 
 func _behavior_number(grid: GridContainer, field: String, id: String, title: String,
@@ -405,22 +405,22 @@ func _behavior_number(grid: GridContainer, field: String, id: String, title: Str
 
 func _build_skill_fields(grid: GridContainer, skill_name: String, id: String) -> void:
 	var toggles := {}
-	for entry in [["enabled", "Enabled", "启用技能"], ["requires_sight", "RequiresSight", "要求视线畅通"]]:
+	for entry in [["enabled", "Enabled", GameText.t("启用技能")], ["requires_sight", "RequiresSight", GameText.t("要求视线畅通")]]:
 		_label(grid, entry[2])
 		var check := CheckBox.new()
 		check.name = id + entry[1]
-		check.text = "是"
+		check.text = GameText.t("是")
 		check.accessibility_name = entry[2]
 		grid.add_child(check)
 		_config_file.register(check)
 		toggles[entry[0]] = check
 	_skill_toggles[skill_name] = toggles
 	_skill_numbers[skill_name] = {
-		"chance": _named_number(grid, id + "Chance", "触发概率（%）", 0, 100),
-		"cooldown": _named_number(grid, id + "Cooldown", "冷却（秒）", 0, 60, 0.05),
-		"minimum_distance": _named_number(grid, id + "MinDistance", "最近触发距离（px）", 0, 1200),
-		"maximum_distance": _named_number(grid, id + "MaxDistance", "最远触发距离（px）", 0, 1200),
-		"charge": _named_number(grid, id + "Charge", "蓄力时长（秒）", 0.05, 20, 0.05),
+		"chance": _named_number(grid, id + "Chance", GameText.t("触发概率（%）"), 0, 100),
+		"cooldown": _named_number(grid, id + "Cooldown", GameText.t("冷却（秒）"), 0, 60, 0.05),
+		"minimum_distance": _named_number(grid, id + "MinDistance", GameText.t("最近触发距离（px）"), 0, 1200),
+		"maximum_distance": _named_number(grid, id + "MaxDistance", GameText.t("最远触发距离（px）"), 0, 1200),
+		"charge": _named_number(grid, id + "Charge", GameText.t("蓄力时长（秒）"), 0.05, 20, 0.05),
 	}
 	var minimum: SpinBox = _skill_numbers[skill_name]["minimum_distance"]
 	var maximum: SpinBox = _skill_numbers[skill_name]["maximum_distance"]
@@ -650,10 +650,10 @@ func _read_number(spin: SpinBox) -> float:
 
 func _queue_batch() -> void:
 	if _strategy.selected != ShooterExperimentSettings.SpawnStrategy.FIXED:
-		show_message("先选择固定批次模式。")
+		show_message(GameText.t("先选择固定批次模式。"))
 		return
 	batch_queued = true
-	show_message("继续时生成一批，重开时按当前配置开局。")
+	show_message(GameText.t("继续时生成一批，重开时按当前配置开局。"))
 
 
 func _on_strategy_changed(_index: int) -> void:
@@ -667,14 +667,14 @@ func _reset() -> void:
 		focused.release_focus()
 	_load(ShooterExperimentSettings.new())
 	batch_queued = false
-	show_message("默认值已填入，继续或重开时应用。")
+	show_message(GameText.t("默认值已填入，继续或重开时应用。"))
 
 
 func _open_config_dialog(exporting: bool) -> void:
 	# Commit any pending number before focus moves into the file dialog.
 	read_settings()
 	_config_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if exporting else FileDialog.FILE_MODE_OPEN_FILE
-	_config_dialog.title = "导出实验配置" if exporting else "导入实验配置"
+	_config_dialog.title = GameText.t("导出实验配置") if exporting else GameText.t("导入实验配置")
 	_config_dialog.current_file = "shooter-config.json" if exporting else ""
 	_config_dialog.popup_centered_ratio(0.82)
 
@@ -682,7 +682,7 @@ func _open_config_dialog(exporting: bool) -> void:
 func _config_file_selected(path: String) -> void:
 	if _config_dialog.file_mode == FileDialog.FILE_MODE_SAVE_FILE:
 		var error := _config_file.save(path, _read_number)
-		show_message("已导出配置。" if error.is_empty() else error)
+		show_message(GameText.t("已导出配置。") if error.is_empty() else error)
 		return
 	var result := _config_file.load_values(path, _read_number)
 	if result.has("error"):
@@ -697,8 +697,8 @@ func _config_file_selected(path: String) -> void:
 	_update_batch_limits()
 	batch_queued = false
 	var missing := int(result.get("missing", 0))
-	show_message("配置已导入，选择「继续」或「重开」应用。" + (
-		"" if missing == 0 else "文件里缺 %d 项新参数，已保留当前值。" % missing))
+	show_message(GameText.t("配置已导入，选择「继续」或「重开」应用。") + (
+		"" if missing == 0 else GameText.f("文件里缺 %d 项新参数，已保留当前值。", missing)))
 
 
 func close_spawn_choices() -> bool:

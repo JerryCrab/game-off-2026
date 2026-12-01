@@ -5,6 +5,12 @@ signal back_requested
 
 const DESIGN_SIZE := ShooterRogueHUD.DESIGN_SIZE
 const PREFERENCES := "user://rogue-display.cfg"
+const EMBEDDED_NOTE := "当前由 Godot 编辑器控制窗口。请在 Game 菜单关闭下次运行时嵌入游戏，然后重新运行以更改显示设置。"
+const DEFAULT_SIZE := Vector2i(1280, 720)
+const RESOLUTIONS: Array[Vector2i] = [
+	Vector2i(640, 360), Vector2i(960, 540), Vector2i(1024, 768), Vector2i(1280, 720),
+	Vector2i(1280, 800), Vector2i(1440, 900), Vector2i(1600, 900), Vector2i(1920, 1080),
+]
 
 static var _remembered_size := Vector2i.ZERO
 static var _fullscreen := false
@@ -13,12 +19,9 @@ var visual_preview := false
 var embedded := false
 
 var _mode: OptionButton
-var _width: SpinBox
-var _height: SpinBox
+var _resolution: OptionButton
 var _note: Label
-var _save_timer: Timer
-var _applying := false
-var _size_dirty := false
+var _note_key := ""
 
 
 func _ready() -> void:
@@ -61,33 +64,39 @@ func _ready() -> void:
 	_label(controls, "显示模式")
 	_mode = OptionButton.new()
 	_mode.name = "DisplayMode"
-	_mode.add_item("窗口化")
-	_mode.add_item("当前显示器全屏")
+	_mode.add_item(GameText.t("窗口化"))
+	_mode.add_item(GameText.t("当前显示器全屏"))
+	_mode.disabled = Engine.is_embedded_in_editor()
 	_mode.item_selected.connect(func(_index: int) -> void: _update_edits())
 	controls.add_child(_mode)
-	_width = _dimension(controls, "窗口宽度", "WindowWidth")
-	_height = _dimension(controls, "窗口高度", "WindowHeight")
+	_label(controls, "窗口分辨率")
+	_resolution = OptionButton.new()
+	_resolution.name = "WindowResolution"
+	_resolution.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for preset in RESOLUTIONS:
+		var aspect := "16:9"
+		if preset.x * 3 == preset.y * 4:
+			aspect = "4:3"
+		elif preset.x * 10 == preset.y * 16:
+			aspect = "16:10"
+		_resolution.add_item("%d × %d · %s" % [preset.x, preset.y, aspect])
+	controls.add_child(_resolution)
 	_note = _label(content, "")
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var actions := HBoxContainer.new()
 	content.add_child(actions)
 	var apply := _button(actions, "应用并预览", "ApplyDisplay")
 	apply.pressed.connect(_apply_edits)
-	apply.disabled = visual_preview
+	apply.disabled = visual_preview or Engine.is_embedded_in_editor()
 	if not embedded:
 		_button(actions, "返回", "BackDisplay").pressed.connect(back_requested.emit)
-	_save_timer = Timer.new()
-	_save_timer.one_shot = true
-	_save_timer.wait_time = 0.45
-	_save_timer.timeout.connect(_save_preferences)
-	add_child(_save_timer)
-	if not visual_preview and DisplayServer.get_name() != "headless":
+	if not apply.disabled and DisplayServer.get_name() != "headless":
 		_initialize_preferences()
-		get_window().size_changed.connect(_on_resize)
 
 
 func _label(parent: Control, text: String) -> Label:
 	var label := Label.new()
-	label.text = text
+	GameText.bind_text(label, text)
 	parent.add_child(label)
 	return label
 
@@ -95,100 +104,88 @@ func _label(parent: Control, text: String) -> Label:
 func _button(parent: Control, text: String, id: String) -> Button:
 	var button := Button.new()
 	button.name = id
-	button.text = text
+	GameText.bind_text(button, text)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size.y = 36
 	parent.add_child(button)
 	return button
 
 
-func _dimension(parent: Control, title: String, id: String) -> SpinBox:
-	_label(parent, title)
-	var input := SpinBox.new()
-	input.name = id
-	input.min_value = 1
-	input.max_value = 16384
-	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	input.suffix = "px"
-	input.get_line_edit().accessibility_name = title
-	parent.add_child(input)
-	return input
-
-
 func open() -> void:
 	var fullscreen := _is_fullscreen()
 	_mode.select(1 if fullscreen else 0)
 	var available := _usable_size()
-	_width.max_value = available.x
-	_height.max_value = available.y
-	_width.min_value = mini(480, available.x)
-	_height.min_value = mini(300, available.y)
-	var size_to_show := _remembered_size if fullscreen else get_window().size
-	_width.value = size_to_show.x
-	_height.value = size_to_show.y
+	for index in RESOLUTIONS.size():
+		_resolution.set_item_disabled(index, not _fits(RESOLUTIONS[index], available))
+	var fallback := _remembered_size if _remembered_size != Vector2i.ZERO else DEFAULT_SIZE
+	_resolution.select(RESOLUTIONS.find(_nearest_preset(fallback, available)))
 	_update_edits()
-	_note.text = "显示器可用窗口区域 %d × %d px" % [available.x, available.y]
+	_note_key = EMBEDDED_NOTE if Engine.is_embedded_in_editor() else ""
+	refresh_language()
 	show()
 	_mode.grab_focus()
 
 
 func close_popup() -> bool:
-	if not _mode.get_popup().visible:
-		return false
-	_mode.get_popup().hide()
-	return true
+	for picker in [_mode, _resolution]:
+		if picker.get_popup().visible:
+			picker.get_popup().hide()
+			return true
+	return false
 
 
 func _update_edits() -> void:
-	_width.editable = _mode.selected == 0
-	_height.editable = _mode.selected == 0
+	_resolution.disabled = _mode.disabled or _mode.selected != 0 or _resolution.selected < 0
+
+
+func refresh_language() -> void:
+	GameText.refresh_texts(self)
+	_mode.set_item_text(0, GameText.t("窗口化"))
+	_mode.set_item_text(1, GameText.t("当前显示器全屏"))
+	_resolution.accessibility_name = GameText.t("窗口分辨率")
+	var available := _usable_size()
+	_note.text = GameText.f("显示器可用窗口区域 %d × %d px", [available.x, available.y]) \
+		if _note_key.is_empty() else GameText.t(_note_key)
 
 
 func _apply_edits() -> void:
-	_width.apply()
-	_height.apply()
-	if DisplayServer.get_name() == "headless":
+	if visual_preview or Engine.is_embedded_in_editor() or DisplayServer.get_name() == "headless":
 		return
-	_save_timer.stop()
-	if not _is_fullscreen():
-		_remembered_size = _clamp_size(get_window().size)
-	if _mode.selected == 0:
-		_remembered_size = _clamp_size(Vector2i(int(_width.value), int(_height.value)))
+	if _mode.selected == 0 and _resolution.selected >= 0:
+		_remembered_size = RESOLUTIONS[_resolution.selected]
 	_fullscreen = _mode.selected == 1
 	_apply_window()
-	_note.text = "已应用 · 战斗使用原有逻辑像素"
-	_save_preferences()
+	_note_key = "已应用 · 战斗使用原有逻辑像素"
+	if not _save_preferences():
+		_note_key = "已预览 · 当前环境无法保存显示偏好"
+	refresh_language()
 
 
 func _initialize_preferences() -> void:
-	var usable := _usable_size()
-	get_window().min_size = Vector2i(mini(480, usable.x), mini(300, usable.y))
+	get_window().unresizable = true
 	if _remembered_size == Vector2i.ZERO:
 		var config := ConfigFile.new()
 		config.load(PREFERENCES)
-		var available := _usable_size()
-		var factor := minf(1.0, minf(float(available.x) / DESIGN_SIZE.x, float(available.y) / DESIGN_SIZE.y))
-		var fallback := Vector2i(Vector2(DESIGN_SIZE) * factor)
-		var stored: Variant = config.get_value("window", "size", fallback)
-		_remembered_size = _clamp_size(stored if stored is Vector2i else fallback)
+		var stored: Variant = config.get_value("window", "size", DEFAULT_SIZE)
+		_remembered_size = _nearest_preset(stored if stored is Vector2i else DEFAULT_SIZE, _usable_size())
 		_fullscreen = config.get_value("window", "fullscreen", false) == true
 		_apply_window()
 
 
 func _apply_window() -> void:
 	var window := get_window()
-	_applying = true
 	if _fullscreen:
 		window.mode = Window.MODE_FULLSCREEN
 	else:
-		var was_fullscreen := _is_fullscreen()
 		var usable := DisplayServer.screen_get_usable_rect(window.current_screen)
 		window.mode = Window.MODE_WINDOWED
-		window.size = _remembered_size
-		if was_fullscreen or usable.size.x > 0:
-			# Position once on apply so a larger size does not extend past the screen edge.
-			window.position = usable.position + (usable.size - _remembered_size) / 2
-	_applying = false
+		var available := _usable_size()
+		var preset := _nearest_preset(_remembered_size, available)
+		if preset == Vector2i.ZERO:
+			var scale := maxi(1, mini(available.x / 16, available.y / 9))
+			preset = Vector2i(16, 9) * scale
+		window.size = preset
+		window.position = usable.position + (usable.size - preset) / 2
 
 
 func _is_fullscreen() -> bool:
@@ -204,32 +201,23 @@ func _usable_size() -> Vector2i:
 	return Vector2i(maxi(1, region.x - 16), maxi(1, region.y - 48))
 
 
-func _clamp_size(requested: Vector2i) -> Vector2i:
-	var available := _usable_size()
-	return Vector2i(clampi(requested.x, mini(480, available.x), available.x),
-		clampi(requested.y, mini(300, available.y), available.y))
+static func _fits(preset: Vector2i, available: Vector2i) -> bool:
+	return preset.x <= available.x and preset.y <= available.y
 
 
-func _on_resize() -> void:
-	if _applying or get_window().mode != Window.MODE_WINDOWED:
-		return
-	_remembered_size = _clamp_size(get_window().size)
-	_size_dirty = true
-	if visible and _mode.selected == 0:
-		_width.value = _remembered_size.x
-		_height.value = _remembered_size.y
-	_save_timer.start()
+static func _nearest_preset(requested: Vector2i, available: Vector2i) -> Vector2i:
+	var selected := Vector2i.ZERO
+	var distance := INF
+	for preset in RESOLUTIONS:
+		var candidate_distance := Vector2(preset).distance_squared_to(Vector2(requested))
+		if _fits(preset, available) and candidate_distance < distance:
+			selected = preset
+			distance = candidate_distance
+	return selected
 
 
-func _save_preferences() -> void:
-	_size_dirty = false
+func _save_preferences() -> bool:
 	var config := ConfigFile.new()
 	config.set_value("window", "size", _remembered_size)
 	config.set_value("window", "fullscreen", _fullscreen)
-	if config.save(PREFERENCES) != OK:
-		_note.text = "已预览 · 当前环境无法保存显示偏好"
-
-
-func _exit_tree() -> void:
-	if _size_dirty:
-		_save_preferences()
+	return config.save(PREFERENCES) == OK

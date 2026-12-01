@@ -18,6 +18,22 @@ func _initialize() -> void:
 
 func _run() -> void:
 	create_timer(30).timeout.connect(func() -> void: quit(1))
+	var previous_language := GameText.language()
+	change_scene_to_file("res://scenes/title_screen.tscn")
+	await scene_changed
+	var title_language := current_scene.find_child("Language", true, false) as OptionButton
+	var start := current_scene.find_child("StartGame", true, false) as Button
+	title_language.select(1)
+	title_language.item_selected.emit(1)
+	_check(start.text == "进入游戏", "The title picker switches the title menu to Chinese")
+	title_language.select(0)
+	title_language.item_selected.emit(0)
+	_check(start.text == "PLAY", "The title picker switches back to English")
+	if DisplayServer.get_name() != "headless":
+		if Engine.is_embedded_in_editor():
+			_inspect_embedded_window_settings()
+		else:
+			await _inspect_window_presets()
 	change_scene_to_file("res://scenes/rogue_demo.tscn")
 	await scene_changed
 	await scene_changed
@@ -27,8 +43,61 @@ func _run() -> void:
 	_inspect_pause_and_weapon_scroll()
 	_inspect_color_wheel()
 	await _inspect_route()
+	GameText.set_language(previous_language)
 	print("Rogue HUD smoke checks: %d total, %d failed" % [_count, _failed])
 	quit(1 if _failed != 0 else 0)
+
+
+func _inspect_window_presets() -> void:
+	(current_scene.find_child("Settings", true, false) as Button).pressed.emit()
+	var picker := current_scene.find_child("WindowResolution", true, false) as OptionButton
+	var mode := current_scene.find_child("DisplayMode", true, false) as OptionButton
+	var apply := current_scene.find_child("ApplyDisplay", true, false) as Button
+	var previous_mode := mode.selected
+	var previous_preset := picker.selected
+	mode.select(0)
+	mode.item_selected.emit(0)
+	for preset in [Vector2i(960, 540), Vector2i(1024, 768)]:
+		var index := ShooterRogueDisplayMenu.RESOLUTIONS.find(preset)
+		if picker.is_item_disabled(index):
+			continue
+		picker.select(index)
+		apply.pressed.emit()
+		await _ticks(3)
+		_check(root.size == preset and root.unresizable and root.content_scale_size == ShooterRogueHUD.DESIGN_SIZE,
+			"Applying %s sets the native window size without changing the game canvas" % preset)
+	mode.select(1)
+	mode.item_selected.emit(1)
+	apply.pressed.emit()
+	await _ticks(5)
+	_check(picker.disabled and root.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN],
+		"Fullscreen uses the display's actual mode")
+	mode.select(0)
+	mode.item_selected.emit(0)
+	picker.select(previous_preset)
+	apply.pressed.emit()
+	await _ticks(5)
+	_check(root.mode == Window.MODE_WINDOWED, "The windowed preset applies again after fullscreen")
+	if previous_mode == 1:
+		mode.select(1)
+		mode.item_selected.emit(1)
+		apply.pressed.emit()
+	(current_scene.find_child("BackDisplay", true, false) as Button).pressed.emit()
+
+
+func _inspect_embedded_window_settings() -> void:
+	(current_scene.find_child("Settings", true, false) as Button).pressed.emit()
+	var display := current_scene.find_child("DisplaySettings", true, false) as ShooterRogueDisplayMenu
+	_check(display._mode.disabled and display._resolution.disabled
+		and (display.find_child("ApplyDisplay", true, false) as Button).disabled
+		and display._note.text == GameText.t(ShooterRogueDisplayMenu.EMBEDDED_NOTE),
+		"Embedded play disables window controls and explains how to test them")
+	var original_size := root.size
+	display._mode.select(1)
+	display._apply_edits()
+	_check(root.mode == Window.MODE_WINDOWED and root.size == original_size,
+		"Embedded play skips native window changes even if Apply is called directly")
+	(current_scene.find_child("BackDisplay", true, false) as Button).pressed.emit()
 
 
 func _bind() -> void:
@@ -38,111 +107,128 @@ func _bind() -> void:
 
 
 func _inspect_hud() -> void:
+	var design := Vector2(root.content_scale_size)
 	var viewport := _round.get_node("BattleViewport") as SubViewport
-	var field: Rect2 = _round.call("playfield_canvas_rect")
-	_check(viewport.size == Vector2i(1024, 720) and viewport.world_2d != root.world_2d
-		and field.size == Vector2(936, 624), "Battle viewport isolates the unchanged logical playfield")
-	_check(field.get_center() == Vector2(root.content_scale_size) * 0.5, "The actual battle map is centered on both axes")
-	_check(ShooterRogueHUD.PANEL_BOUNDS.end.x < field.position.x
-		and ShooterRogueHUD.PANEL_BOUNDS.size.x < 220.0, "The left panel fits beside the centered map")
-	_check(ShooterRogueHUD.BOSS_BOUNDS.end.y < field.position.y
-		and ShooterRogueHUD.SIDE_BOUNDS.position.x > field.end.x
-		and ShooterRogueHUD.FOOTER_BOUNDS.position.y > field.end.y, "Combat information stays beyond the arena edges")
-	_check(_round.call("battle_pointer_position", field.position) == RogueArena.ROOM.position
-		and _round.call("battle_pointer_position", field.end) == RogueArena.ROOM.end, "Both board corners map into world coordinates")
-	var stats := _hud.get_node("WeaponStats") as Label
-	_check(_hud.get_node("WeaponThumbnails/WeaponSlot1").tooltip_text == "小刀", "Initial weapon thumbnail identifies the knife")
-	_check(stats.text.contains("攻击间隔  0.3 s"), "Weapon attack interval uses the s unit")
-	# 教学房默认只持有小刀和手枪，模拟之后取得其他常驻武器。
+	var display := _round.get_node("HUD/BattleDisplay") as TextureRect
+	_check(Vector2(viewport.size) == design and viewport.world_2d != root.world_2d
+		and display.get_rect() == Rect2(Vector2.ZERO, design), "The isolated battle view fills the whole screen")
+	_check(_round.get_node_or_null("HUD/RogueHUD/WeaponStats") == null and _round.get_node_or_null("HUD/RogueHUD/WeaponThumbnails") == null,
+		"The old sidebar is gone")
+	# 摄像机跟随玩家，但玩家在房间任何位置时整个房间（含一圈边）都在画面里。
+	var camera := viewport.get_node("BattleCamera") as Camera2D
+	var map := RogueArena.ROOM.grow((_round.get_script() as GDScript).get_script_constant_map()["CAMERA_MAP_MARGIN"])
+	var view := design / camera.zoom
+	var saved_position := _player.global_position
+	var targets: Array[Vector2] = []
+	var always_visible := true
+	for corner in [RogueArena.ROOM.position, RogueArena.ROOM.end, Vector2(RogueArena.ROOM.position.x, RogueArena.ROOM.end.y),
+			Vector2(RogueArena.ROOM.end.x, RogueArena.ROOM.position.y), RogueArena.ROOM.get_center()]:
+		_player.global_position = corner
+		var target: Vector2 = _round.call("camera_target")
+		targets.append(target)
+		always_visible = always_visible and Rect2(target - view * 0.5, view).grow(0.5).encloses(map)
+	_check(camera.is_current() and camera.zoom.x > 1.0 and always_visible,
+		"The zoomed camera keeps the whole room visible from every corner")
+	_check(targets[0].x < targets[4].x and targets[1].x > targets[4].x and targets[0].y <= targets[4].y,
+		"The camera follows the player toward each side")
+	_player.global_position = RogueArena.ROOM.end - Vector2(30, 30)
+	_round.call("_snap_camera")
+	await process_frame
+	await process_frame
+	var room_on_screen := Rect2(_round.call("battle_canvas_position", RogueArena.ROOM.position), Vector2.ZERO)
+	room_on_screen = room_on_screen.expand(_round.call("battle_canvas_position", RogueArena.ROOM.end))
+	_check(Rect2(Vector2.ZERO, design).encloses(room_on_screen) and room_on_screen.size.x > RogueArena.ROOM.size.x,
+		"After snapping to a far corner the enlarged room is still fully on screen")
+	var world_point := RogueArena.ROOM.get_center() + Vector2(37, -21)
+	var screen_point: Vector2 = _round.call("battle_canvas_position", world_point)
+	_check((_round.call("battle_pointer_position", screen_point) as Vector2).is_equal_approx(world_point),
+		"Screen and world coordinates map both ways through the camera")
+	_player.global_position = saved_position
+	_round.call("_snap_camera")
+	# 左上：生命条和三条颜料槽，下面是强化图标。
+	var vitals := _hud.get_node("PlayerVitals") as Control
+	var health := vitals.get_node("PlayerHealth") as Label
+	_check(vitals.get_rect().position == Vector2(ShooterRogueHUD.MARGIN, ShooterRogueHUD.MARGIN)
+		and health.text == "%s / %d" % [ShooterRogueHUD._number(_player.health), _player.max_health]
+		and vitals.get_node("PlayerPigment2") is Label, "Health and the three pigment bars sit in the top-left corner")
+	_check(vitals.find_children("*", "Label", false, false).any(func(node: Node) -> bool: return (node as Label).text == GameText.t("血")),
+		"The health bar is tagged like the sketch")
+	var upgrades := _hud.get_node("UpgradeInventory") as GridContainer
+	_check(upgrades.position.y >= vitals.get_rect().end.y and upgrades.position.x < 40.0,
+		"Upgrade icons sit under the bars")
+	var inventory := ShooterUpgradeInventory.new()
+	for upgrade: ShooterUpgrade in _round.get("upgrade_pool") + _round.get("rare_pool"):
+		inventory.grant(upgrade)
+	inventory.grant(_round.get("upgrade_pool")[0])
+	_hud.refresh_upgrades(inventory)
+	await process_frame
+	var first_badge := upgrades.get_child(0) as Control
+	var first_upgrade: ShooterUpgrade = inventory.definition(StringName(first_badge.name))
+	_check(upgrades.get_child_count() >= 12 and first_badge.mouse_filter == Control.MOUSE_FILTER_STOP
+		and first_badge.tooltip_text.begins_with(first_upgrade.display_title())
+		and first_badge.tooltip_text.contains(first_upgrade.display_description()),
+		"Hovering an upgrade icon shows its name, stacks and description")
+	_hud.refresh_upgrades(_player.player_state.upgrades)
+	# 右下：武器轮换预览，切换时上下滚动。
+	var carousel := _hud.get_node("WeaponCarousel") as ShooterWeaponCarousel
+	_check(carousel.get_rect().end.is_equal_approx(design - Vector2(ShooterRogueHUD.MARGIN, ShooterRogueHUD.MARGIN))
+		and carousel.slots == _player.weapon_slots() and carousel.current_index == 0, "The weapon preview sits in the bottom-right corner")
 	_player.player_state.weapons.append_array([SWORD, SHOTGUN, AUTOMATIC])
-	_player.equip_slot(_player.weapon_slots().find(SWORD))
+	await process_frame
+	var switched_forward := _player.cycle_weapon_slots(1)
 	await process_frame
 	await process_frame
-	var sword := _player.configured_weapon()
-	_check(_hud.get_node("WeaponThumbnails/WeaponSlot3").tooltip_text == "剑" and stats.text.contains("攻击前摇  %s" % ShooterRogueHUD._number(sword.windup)),
-		"Sword shows configured windup")
-	_player.equip_slot(_player.weapon_slots().find(SHOTGUN))
+	var forward := carousel.scroll
+	await _ticks(30)
+	_check(switched_forward and carousel.current_index == 1 and forward > 0.0 and is_zero_approx(carousel.scroll),
+		"Switching to the next weapon scrolls the preview up into place")
+	var switched_back := _player.cycle_weapon_slots(-1)
 	await process_frame
 	await process_frame
-	var shotgun := _player.configured_weapon()
-	_check(stats.text.contains("%s / 颗 · %d 颗" % [ShooterRogueHUD._number(shotgun.damage), shotgun.projectile_count]),
-		"Shotgun shows damage per pellet and count")
+	var backward := carousel.scroll
+	await _ticks(30)
+	_check(switched_back and carousel.current_index == 0 and backward < 0.0 and is_zero_approx(carousel.scroll),
+		"Switching back scrolls the other way")
+	_player.equip_slot(_player.weapon_slots().size() - 1)
+	await process_frame
+	await process_frame
+	_check(carousel.scroll < 0.0 and carousel.scroll >= -1.0, "Wrapping from the first to the last slot takes the short way round")
+	await _ticks(30)
+	## 后面的输入测试沿用旧流程：拿着最后一格的自动枪。
 	_player.equip_slot(_player.weapon_slots().find(AUTOMATIC))
-	_player.player_state.weakness_left = 1.8
-	_player.player_state.splash_left = 1.25
-	await process_frame
-	await process_frame
-	var status_scroll := _hud.get_node("CombatStatusScroll") as ScrollContainer
-	var statuses := status_scroll.get_node("CombatStatuses") as Label
-	var automatic := _player.configured_weapon()
-	var fire_speed := _player.move_speed * automatic.firing_move_scale
-	var weak_damage := automatic.damage * _player.experiment_settings.weakness_dealt
-	_check(stats.text.contains("攻击时移速  %s" % ShooterRogueHUD._number(fire_speed))
-		and stats.text.contains("攻击力  %s" % ShooterRogueHUD._number(weak_damage))
-		and statuses.text.contains("虚弱") and statuses.text.contains("溅色锁色"), "Live stats show active damage penalty and automatic fire movement limit")
-	_check(ShooterRogueHUD.PANEL_BOUNDS.encloses(stats.get_rect())
-		and ShooterRogueHUD.PANEL_BOUNDS.encloses(status_scroll.get_rect()), "Live readouts fit in the narrower panel")
-	var last_bar_bottom := ShooterRogueHUD.PANEL_BOUNDS.position.y + ShooterRogueHUD.PIGMENT_BAR_TOP \
-		+ 2.0 * ShooterRogueHUD.PIGMENT_ROW_HEIGHT + ShooterRogueHUD.PIGMENT_BAR_HEIGHT
-	var heading := _hud.get_node("WeaponHeading") as Label
-	var weapons := _hud.get_node("WeaponThumbnails") as GridContainer
-	_check(is_equal_approx(heading.position.y - last_bar_bottom, ShooterRogueHUD.GROUP_GAP)
-		and is_equal_approx(stats.position.y - weapons.get_rect().end.y, ShooterRogueHUD.GROUP_GAP)
-		and is_equal_approx(status_scroll.position.y - stats.get_rect().end.y, ShooterRogueHUD.GROUP_GAP),
-		"Pigments, weapon slots, weapon stats and combat status use the same visible gap")
-	var upgrade_heading := _hud.get_node("UpgradeHeading") as Label
-	var upgrades := _hud.get_node("UpgradeInventory") as ScrollContainer
-	_check(is_equal_approx(upgrade_heading.position.y - status_scroll.get_rect().end.y, ShooterRogueHUD.GROUP_GAP)
-		and ShooterRogueHUD.PANEL_BOUNDS.encloses(upgrades.get_rect()), "Upgrades follow active statuses inside the sidebar")
+	await _ticks(30)
+	# 玩家走到面板下面时面板变淡。
+	for frame in 12:
+		_hud.set_player_screen_position(Vector2(60, 40))
+	var faded := vitals.modulate.a
+	for frame in 12:
+		_hud.set_player_screen_position(design - Vector2(60, 60))
+	_check(faded < 0.5 and carousel.modulate.a < 0.5 and vitals.modulate.a > 0.9,
+		"Panels fade while the player is underneath them")
 	var footer := _round.get_node("HUD/RoomMessageScroll") as ScrollContainer
 	var footer_banner := footer.get_node("RoomMessages/RoomBanner") as Label
-	_check(footer.get_rect() == ShooterRogueHUD.FOOTER_BOUNDS and footer_banner.get_theme_font_size("font_size") > 16,
-		"Room messages use larger type inside a bounded footer")
+	_check(footer.get_rect() == ShooterRogueHUD.FOOTER_BOUNDS and footer_banner.get_theme_font_size("font_size") > 16
+		and not footer.get_rect().intersects(ShooterRogueHUD.CAROUSEL_BOUNDS), "Room messages use larger type in the bottom middle")
 	var saved_banner := footer_banner.text
-	footer_banner.text = "连续多行教学说明\n".repeat(8).strip_edges()
+	footer_banner.text = "连续多行教学说明\n".repeat(12).strip_edges()
 	await process_frame
 	await process_frame
 	var scrollbar := footer.get_v_scroll_bar()
 	_check(footer.get_rect() == ShooterRogueHUD.FOOTER_BOUNDS and scrollbar.max_value > scrollbar.page,
 		"Wrapped messages stay within the screen and remain reachable through scrolling")
 	footer_banner.text = saved_banner
-	_player.player_state.weakness_left = 0.0
-	_player.player_state.splash_left = 0.0
-	await process_frame
-	await process_frame
-	_check(stats.text.contains("攻击力  %s" % ShooterRogueHUD._number(automatic.damage))
-		and statuses.text.is_empty(), "Expired effects clear and restore normal output")
-	_check(is_equal_approx(upgrade_heading.position.y - stats.get_rect().end.y, ShooterRogueHUD.GROUP_GAP),
-		"Upgrades move into the freed status space")
-	var inventory := ShooterUpgradeInventory.new()
-	for upgrade: ShooterUpgrade in _round.get("upgrade_pool") + _round.get("rare_pool"):
-		inventory.grant(upgrade)
-	_hud.refresh_upgrades(inventory)
-	await process_frame
-	await process_frame
-	var grid := upgrades.get_child(0) as GridContainer
-	_check(grid.get_child_count() >= 12 and upgrades.size.y >= (grid.get_child(4) as Control).get_rect().end.y,
-		"At least two full upgrade rows are visible with the automatic weapon's expanded stats")
-	_player.equip_slot(0)
-	await process_frame
-	await process_frame
-	_check(upgrades.size.y >= (grid.get_child(8) as Control).get_rect().end.y,
-		"Three full upgrade rows are visible with the starting weapon's stats")
-	_hud.refresh_upgrades(_player.player_state.upgrades)
-	_player.equip_slot(_player.weapon_slots().find(AUTOMATIC))
 	_check(not _hud.get_node("BossStatus").visible, "Ordinary rooms keep boss row empty")
+	var route_map := _hud.get_node("RouteMap") as Control
+	_check(route_map.visible and route_map.get_rect().get_center().x == design.x * 0.5
+		and route_map.get_rect().end.y < ShooterRogueHUD.BOSS_BOUNDS.position.y,
+		"The campaign route is centered above the boss bar")
 	_hud.set_boss("测试目标", 35.0, 70.0, "阶段 2")
-	var phase := _hud.find_child("RoomPhase", true, false) as Label
-	_check(_hud.get_node("BossStatus").text.contains("35 / 70") and _hud.get_node("BossStatus").visible
-		and phase.text.contains("阶段 2") and phase.visible, "Boss health is above the map and phase is in the right column")
-	var previous_title := _hud.room_label.text
-	_hud.room_label.text = "第 3 关 · 双色 Boss\n1/1 波"
-	await process_frame
-	await process_frame
-	_check(_hud.room_label.get_line_count() >= 3 and _hud.room_label.get_rect().end.y < phase.position.y,
-		"A wrapped room title does not overlap the phase text")
-	_hud.room_label.text = previous_title
+	_check(_hud.get_node("BossStatus").text.contains("35 / 70") and _hud.get_node("BossStatus").text.contains("阶段 2")
+		and _hud.get_node("BossStatus").visible and ShooterRogueHUD.BOSS_BOUNDS.get_center().x == design.x * 0.5,
+		"Boss health and phase share the top-middle bar")
 	_hud.set_boss("", 0.0, 0.0, "")
+	_check(ShooterRogueHUD.ROOM_INFO_BOUNDS.end.x == design.x - ShooterRogueHUD.MARGIN and _hud.room_label.visible,
+		"Room and wave status stay in the top-right corner")
 
 
 func _inspect_input() -> void:
@@ -150,14 +236,13 @@ func _inspect_input() -> void:
 	_player.weapon_projectile_requested.connect(
 		func(_position: Vector2, direction: Vector2, _damage: float, _hue: int, _speed: float, _reach: float) -> void:
 			fired.append(direction))
-	var field: Rect2 = _round.call("playfield_canvas_rect")
-	var in_board := field.position + (_player.global_position - RogueArena.ROOM.position) + Vector2(120, 0)
-	_press(ShooterRogueHUD.PANEL_BOUNDS.get_center(), true)
+	var in_board: Vector2 = _round.call("battle_canvas_position", _player.global_position + Vector2(120, 0))
+	_press(Vector2(-30, 300), true)
 	Input.action_press("shoot")
 	await _ticks(8)
 	_motion(in_board)
 	await _ticks(8)
-	_check(fired.is_empty(), "Left panel press and hold into the board does not fire")
+	_check(fired.is_empty(), "A press outside the window and hold into the board does not fire")
 	_press(in_board, false)
 	Input.action_release("shoot")
 	await _ticks(2)
@@ -166,7 +251,7 @@ func _inspect_input() -> void:
 	await _ticks(8)
 	_check(not fired.is_empty() and fired[0].is_equal_approx(Vector2.RIGHT), "A genuine board press aims from mapped world position")
 	var shot_count := fired.size()
-	_motion(field.end + Vector2(2, -250))
+	_motion(Vector2(-30, -30))
 	await _ticks(12)
 	_motion(in_board)
 	await _ticks(12)
@@ -206,8 +291,32 @@ func _inspect_pause_and_weapon_scroll() -> void:
 	_check(paused and menu.visible and display.visible and not help.visible, "Display settings switch pages in one window")
 	_round.call("_input", scroll)
 	_check(_player.weapon == slots.back(), "A menu wheel event never changes the weapon")
-	(menu.find_child("TestConfiguration", true, false) as Button).pressed.emit()
-	_check(paused and not menu.visible and _round.get_node("HUD/RogueMenu").visible, "Test controls have a separate entry")
+	_check(menu.find_child("TestConfiguration", true, false) == null, "The pause menu has no test configuration entry")
+	var resolution := display.find_child("WindowResolution", true, false) as OptionButton
+	var mode := display.find_child("DisplayMode", true, false) as OptionButton
+	_check(resolution.item_count == ShooterRogueDisplayMenu.RESOLUTIONS.size()
+		and display.find_child("WindowWidth", true, false) == null, "Window size is chosen from fixed presets")
+	_check(ShooterRogueDisplayMenu._nearest_preset(Vector2i(1408, 840), Vector2i(1500, 1000)) == Vector2i(1440, 900)
+		and ShooterRogueDisplayMenu._nearest_preset(Vector2i(1920, 1080), Vector2i(1000, 700)) == Vector2i(960, 540),
+		"Legacy window dimensions and larger preferences resolve to a supported preset that fits")
+	mode.select(1)
+	mode.item_selected.emit(1)
+	_check(resolution.disabled, "Fullscreen uses the current display resolution")
+	mode.select(0)
+	mode.item_selected.emit(0)
+	var position_before := _player.global_position
+	var health_before := _player.health
+	var language := menu.find_child("Language", true, false) as OptionButton
+	language.select(1)
+	language.item_selected.emit(1)
+	_check(paused and display.visible and GameText.language() == "zh" and mode.get_item_text(0) == "窗口化"
+		and _hud.room_label.text.contains("颜色与武器") and _player.weapon.display_title() == "自动枪"
+		and _player.global_position == position_before and _player.health == health_before,
+		"Pause language changes menus, room text and weapon names without changing the run")
+	language.select(0)
+	language.item_selected.emit(0)
+	_check(GameText.language() == "en" and not _hud.room_label.text.contains("颜色与武器"),
+		"Changing back restores English in the same room")
 	_round.call("_close_menu")
 
 
@@ -222,15 +331,15 @@ func _inspect_color_wheel() -> void:
 
 
 func _inspect_route() -> void:
-	_check(_hud.room_label.text.contains("1/6 波") and _hud._route_step == 0,
+	_check(_hud.room_label.text.contains(GameText.f("%d/%d 波", [1, 6])) and _hud._route_step == 0,
 		"Initially spawned tutorial wave 0 appears as the first real wave")
 	_round.call("_choose_room", ROOMS.index_of("4"))
 	await scene_changed
 	_bind()
-	_check(_hud.room_label.text.contains("待开战") and _hud._route[_hud._route_step]["id"] == "4",
+	_check(_hud.room_label.text.contains(GameText.t("待开战")) and _hud._route[_hud._route_step]["id"] == "4",
 		"Room jump updates the selected route while the first wave is pending")
 	await _ticks(90)
-	_check(_hud.room_label.text.contains("1/3 波"), "The HUD counts wave one after the enemies spawn")
+	_check(_hud.room_label.text.contains(GameText.f("%d/%d 波", [1, 3])), "The HUD counts wave one after the enemies spawn")
 	var arena := _round.find_child("Arena", true, false) as RogueArena
 	var no_rare: Array[ShooterUpgrade] = []
 	_round.set("rare_pool", no_rare)

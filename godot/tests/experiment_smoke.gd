@@ -458,20 +458,20 @@ func _test_config_files() -> void:
 	file.store_string("{invalid")
 	file.close()
 	_select_config_file(dialog, "ImportConfig", copy)
-	_check((_menu.get("_message") as Label).text.contains("JSON 格式错误"), "Invalid JSON has a visible error")
+	_check((_menu.get("_message") as Label).text.contains(GameText.t("JSON 格式错误（第 %d 行）。").split("%d")[0]), "Invalid JSON has a visible error")
 	parsed["version"] = 999
 	file = FileAccess.open(copy, FileAccess.WRITE)
 	file.store_string(JSON.stringify(parsed))
 	file.close()
 	_select_config_file(dialog, "ImportConfig", copy)
-	_check((_menu.get("_message") as Label).text.contains("版本不受支持"), "Unsupported versions are rejected")
+	_check((_menu.get("_message") as Label).text.contains(GameText.t("此配置文件版本不受支持。")), "Unsupported versions are rejected")
 	parsed["version"] = 1
 	values["RangedCount0"] = 20
 	file = FileAccess.open(copy, FileAccess.WRITE)
 	file.store_string(JSON.stringify(parsed))
 	file.close()
 	_select_config_file(dialog, "ImportConfig", copy)
-	_check((_menu.get("_message") as Label).text.contains("总数超出上限")
+	_check((_menu.get("_message") as Label).text.contains(GameText.t("固定批次敌人总数超出上限。"))
 		and _menu.read_settings().batch_size() == 3, "Out-of-range batches leave the current draft intact")
 	_press("Restart")
 	await scene_changed

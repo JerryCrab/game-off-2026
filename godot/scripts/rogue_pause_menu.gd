@@ -1,14 +1,14 @@
 extends ColorRect
 
 signal resume_requested
-signal test_requested
 signal title_requested
+signal language_changed
 
-var test_tools_enabled := false
 var visual_preview := false
 var display: ShooterRogueDisplayMenu
 var _help: VBoxContainer
 var _help_button: Button
+var _language: OptionButton
 
 
 func _ready() -> void:
@@ -38,12 +38,14 @@ func _ready() -> void:
 	stack.add_child(pages)
 	_help_button = _button(pages, "操作说明", "ControlsHelp", show_help)
 	_button(pages, "显示设置", "DisplaySettings", show_display)
+	_language = GameText.language_picker(pages, _change_language)
+	_language.disabled = visual_preview
 	_help = VBoxContainer.new()
 	_help.name = "ControlsPage"
 	_help.custom_minimum_size.y = 230
 	stack.add_child(_help)
 	var label := Label.new()
-	label.text = "WASD 移动 · 鼠标瞄准 · 左键攻击\nE 拾取武器 · 在奖励弹窗中选择能力\n数字键或滚轮切换武器 · 长按 Tab 打开武器轮盘\n左 Shift 单击换色、双击回白、长按打开换色轮盘\n阵亡后按 R 回到存档点"
+	GameText.bind_text(label, "WASD 移动 · 鼠标瞄准 · 左键攻击\nE 拾取武器 · 在奖励弹窗中选择能力\n数字键或滚轮切换武器 · 长按 Tab 打开武器轮盘\n左 Shift 单击换色、双击回白、长按打开换色轮盘\n阵亡后按 R 回到存档点")
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_constant_override("line_spacing", 10)
 	_help.add_child(label)
@@ -54,8 +56,6 @@ func _ready() -> void:
 	stack.add_child(display)
 	var actions := HBoxContainer.new()
 	stack.add_child(actions)
-	if test_tools_enabled:
-		_button(actions, "测试配置", "TestConfiguration", test_requested.emit)
 	_button(actions, "返回标题界面", "ReturnToTitle", title_requested.emit)
 	_button(actions, "继续", "ResumeGame", resume_requested.emit)
 	hide()
@@ -64,7 +64,7 @@ func _ready() -> void:
 func _button(row: HBoxContainer, title: String, id: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.name = id
-	button.text = title
+	GameText.bind_text(button, title)
 	button.custom_minimum_size.y = 36
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(action)
@@ -86,3 +86,18 @@ func show_help() -> void:
 func show_display() -> void:
 	_help.hide()
 	display.open()
+
+
+func close_popup() -> bool:
+	if _language.get_popup().visible:
+		_language.get_popup().hide()
+		return true
+	return display.visible and display.close_popup()
+
+
+func _change_language(code: String) -> void:
+	GameText.set_language(code)
+	GameText.refresh_texts(self)
+	_language.accessibility_name = GameText.t("语言")
+	display.refresh_language()
+	language_changed.emit()

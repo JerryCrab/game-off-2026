@@ -1,0 +1,3254 @@
+{
+	"当前由 Godot 编辑器控制窗口。请在 Game 菜单关闭下次运行时嵌入游戏，然后重新运行以更改显示设置。": {
+		"en": "The Godot editor controls this window. In the Game menu, turn off Embed Game on Next Play, then run the game again to change display settings.",
+		"show": true
+	},
+	"语言": {
+		"en": "Language",
+		"show": true
+	},
+	"窗口分辨率": {
+		"en": "Window Resolution",
+		"show": true
+	},
+	"弹药 %d/%d": {
+		"en": "Ammo %d/%d",
+		"show": true
+	},
+	" · 剩余 %d 发，用尽后消失；子弹自动变成克制色": {
+		"en": " · %d rounds left. Breaks when empty. Bullets counter the target's color.",
+		"show": true
+	},
+	"E 换为 %s · 剩余 %d 发，用尽后消失；子弹自动变成克制色并消耗对应颜料，对白色和黑色使用白弹": {
+		"en": "E: Equip %s · %d rounds left. Breaks when empty. Bullets use matching counter-color paint and turn white against white or black foes.",
+		"show": true
+	},
+	"虚色之核掉落了彩虹枪，靠近后按 E 拾取": {
+		"en": "The Void Core dropped a Rainbow Gun. Approach and press E to pick it up.",
+		"show": true
+	},
+	"武器大师掉落了彩虹枪（%d 发），靠近后按 E 拾取，再走右边出口": {
+		"en": "The Weapon Master dropped a Rainbow Gun (%d rounds). Press E to pick it up, then take the exit on the right.",
+		"show": true
+	},
+	"无尽挑战结束": {
+		"en": "Endless Run Over",
+		"show": true
+	},
+	"感谢游玩": {
+		"en": "Thanks for Playing",
+		"show": true
+	},
+	"到达第 %d 大关 · 第 %d/5 小关": {
+		"en": "Reached Act %d · Room %d/5",
+		"show": true
+	},
+	"回到标题界面": {
+		"en": "Back to Title",
+		"show": true
+	},
+	"继续游玩": {
+		"en": "Keep Playing",
+		"show": true
+	},
+	"再来一把": {
+		"en": "Play Again",
+		"show": true
+	},
+	"制作人名单": {
+		"en": "Credits",
+		"show": true
+	},
+	"进入游戏": {
+		"en": "PLAY",
+		"show": true
+	},
+	"设置": {
+		"en": "Settings",
+		"show": true
+	},
+	"退出游戏": {
+		"en": "Quit",
+		"show": true
+	},
+	"返回": {
+		"en": "Back",
+		"show": true
+	},
+	"显示设置": {
+		"en": "Display",
+		"show": true
+	},
+	"显示模式": {
+		"en": "Display Mode",
+		"show": true
+	},
+	"窗口化": {
+		"en": "Windowed",
+		"show": true
+	},
+	"当前显示器全屏": {
+		"en": "Fullscreen (Current Monitor)",
+		"show": true
+	},
+	"窗口宽度": {
+		"en": "Window Width",
+		"show": true
+	},
+	"窗口高度": {
+		"en": "Window Height",
+		"show": true
+	},
+	"应用并预览": {
+		"en": "Apply & Preview",
+		"show": true
+	},
+	"显示器可用窗口区域 %d × %d px": {
+		"en": "Usable screen area: %d × %d px",
+		"show": true
+	},
+	"已应用 · 战斗使用原有逻辑像素": {
+		"en": "Applied · Combat keeps its original logical pixels",
+		"show": true
+	},
+	"已预览 · 当前环境无法保存显示偏好": {
+		"en": "Previewed · Display settings can't be saved here",
+		"show": true
+	},
+	"操作说明": {
+		"en": "Controls",
+		"show": true
+	},
+	"WASD 移动 · 鼠标瞄准 · 左键攻击\nE 拾取武器 · 在奖励弹窗中选择能力\n数字键或滚轮切换武器 · 长按 Tab 打开武器轮盘\n左 Shift 单击换色、双击回白、长按打开换色轮盘\n阵亡后按 R 回到存档点": {
+		"en": "WASD move · Mouse aim · Left click attack\nE pick up weapon · Choose abilities in the reward window\nNumber keys or mouse wheel switch weapons · Hold Tab for the weapon wheel\nLeft Shift: tap to cycle color, double-tap for white, hold for the color wheel\nAfter you fall, press R to return to the checkpoint",
+		"show": true
+	},
+	"测试配置": {
+		"en": "Test Setup",
+		"show": true
+	},
+	"返回标题界面": {
+		"en": "Back to Title",
+		"show": true
+	},
+	"继续": {
+		"en": "Resume",
+		"show": true
+	},
+	"玩家状态": {
+		"en": "Player",
+		"show": true
+	},
+	"武器": {
+		"en": "Weapons",
+		"show": true
+	},
+	"强化与遗物": {
+		"en": "Upgrades",
+		"show": true
+	},
+	"暂无强化": {
+		"en": "No upgrades yet",
+		"show": true
+	},
+	"生命   %s / %d": {
+		"en": "HP   %s / %d",
+		"show": true
+	},
+	"当前颜色   ": {
+		"en": "Color   ",
+		"show": true
+	},
+	"移速  %s px/s": {
+		"en": "Speed  %s px/s",
+		"show": true
+	},
+	"\n攻击时移速  %s px/s": {
+		"en": "\nSpeed while attacking  %s px/s",
+		"show": true
+	},
+	"攻击力  %s": {
+		"en": "Damage  %s",
+		"show": true
+	},
+	" / 颗 · %d 颗": {
+		"en": " per shot · %d shots",
+		"show": true
+	},
+	"攻击间隔  %s s": {
+		"en": "Attack interval  %s s",
+		"show": true
+	},
+	"\n攻击前摇  %s 秒": {
+		"en": "\nWind-up  %s s",
+		"show": true
+	},
+	"%s  %.1f 秒": {
+		"en": "%s  %.1f s",
+		"show": true
+	},
+	"%s（%d 层）\n%s": {
+		"en": "%s (x%d)\n%s",
+		"show": true
+	},
+	"稀": {
+		"en": "R",
+		"show": true
+	},
+	"能": {
+		"en": "A",
+		"show": true
+	},
+	"终": {
+		"en": "End",
+		"show": true
+	},
+	"无尽第 %d 大关": {
+		"en": "Endless Act %d",
+		"show": true
+	},
+	" · 已继承上一房间的生命、颜料和武器": {
+		"en": " · HP, paint and weapons carried over from the last room",
+		"show": true
+	},
+	"第 %d 波": {
+		"en": "Wave %d",
+		"show": true
+	},
+	"阶段 %d": {
+		"en": "Phase %d",
+		"show": true
+	},
+	"转场 · 无敌": {
+		"en": "Transition · Invincible",
+		"show": true
+	},
+	"这是%s Boss 的关卡和阶段介绍": {
+		"en": "Boss stage and phase notes for %s",
+		"show": true
+	},
+	"武器大师": {
+		"en": "Weapon Master",
+		"show": true
+	},
+	"无尽第 %d 大关 · 第 %d/5 小关 · 种子 %d": {
+		"en": "Endless Act %d · Room %d/5 · Seed %d",
+		"show": true
+	},
+	"（岔路 %s）": {
+		"en": " (side path %s)",
+		"show": true
+	},
+	"本局路线：%s → 通关\n存档点：%s    最近存档：%s    方括号为当前房间": {
+		"en": "This run: %s → Finish\nCheckpoints: %s    Last checkpoint: %s    [brackets] = current room",
+		"show": true
+	},
+	"待开战": {
+		"en": "Not started",
+		"show": true
+	},
+	"Boss 战": {
+		"en": "Boss fight",
+		"show": true
+	},
+	"%d/%d 波": {
+		"en": "Wave %d/%d",
+		"show": true
+	},
+	" · 已清空": {
+		"en": " · Cleared",
+		"show": true
+	},
+	"到达存档点 · 之后阵亡会回到这里，按默认状态重来": {
+		"en": "Checkpoint reached · If you fall, you restart here with the default loadout",
+		"show": true
+	},
+	"Boss 房：生命回到 %d": {
+		"en": "Boss room: HP restored to %d",
+		"show": true
+	},
+	"颜料保底：不足 %d 的颜色已补到 %d": {
+		"en": "Paint top-up: colors below %d refilled to %d",
+		"show": true
+	},
+	"虚色之核 · 躲避转场弹幕": {
+		"en": "Void Core · Dodge the transition barrage",
+		"show": true
+	},
+	"赤焰三角 · 第二阶段 · 双重火焰环与双波火球": {
+		"en": "Blaze Triangle · Phase 2 · Double fire rings and twin fireball waves",
+		"show": true
+	},
+	"藤蔓方阵 · 第二阶段 · 双色攻势与双波激光": {
+		"en": "Vine Grid · Phase 2 · Two-color attacks and twin laser waves",
+		"show": true
+	},
+	"虚色之核 · 第二阶段 · 用火痕染色": {
+		"en": "Void Core · Phase 2 · Lure it into fire trails to color it",
+		"show": true
+	},
+	"潮汐圆环 · 第二阶段 · 蓝色防御": {
+		"en": "Tide Ring · Phase 2 · Blue defense",
+		"show": true
+	},
+	"房间清空！走进右边的绿色出口进入下一个房间": {
+		"en": "Room cleared! Walk into the green exit on the right",
+		"show": true
+	},
+	"房间清空！走进右边的绿色出口进入下一大关": {
+		"en": "Room cleared! Walk into the green exit on the right to reach the next act",
+		"show": true
+	},
+	"房间清空！先离开门口，再走进绿色出口": {
+		"en": "Room cleared! Step away from the door, then walk into the green exit",
+		"show": true
+	},
+	"最后一个房间清空！": {
+		"en": "Final room cleared!",
+		"show": true
+	},
+	"。上方墙上好像有道裂缝": {
+		"en": ". There seems to be a crack in the top wall",
+		"show": true
+	},
+	"，上方黄色岔路通往%s": {
+		"en": ", the yellow side path at the top leads to %s",
+		"show": true
+	},
+	"武器大师倒下了，掉出%s（按住连射，子弹自动变克制色）！走过去按 E 拿起，再走右边出口": {
+		"en": "The Weapon Master fell and dropped the %s (hold to fire, bullets turn the counter color)! Press E to pick it up, then take the exit on the right",
+		"show": true
+	},
+	"\n没捡的武器已放进武器栏：%s（数字键或 Tab 切换）": {
+		"en": "\nWeapons you skipped were added to your loadout: %s (number keys or Tab to switch)",
+		"show": true
+	},
+	"发现暗门！通往%s（%s）。可选，里面随时能走": {
+		"en": "Hidden door found! Leads to %s (%s). Optional, you can leave any time",
+		"show": true
+	},
+	"先离开门口，再走进绿色出口开启无尽模式": {
+		"en": "Step away from the door, then walk into the green exit to start Endless mode",
+		"show": true
+	},
+	"走进右边的绿色出口开启无尽模式": {
+		"en": "Walk into the green exit on the right to start Endless mode",
+		"show": true
+	},
+	"你倒下了": {
+		"en": "You Fell",
+		"show": true
+	},
+	"按 R 回到存档点 %s %s · %s\n满血、按该房间设定的颜料重来，武器栏和强化回到存档点时的状态": {
+		"en": "Press R to return to checkpoint %s %s · %s\nFull HP and the room's starting paint; weapons and upgrades revert to the checkpoint",
+		"show": true
+	},
+	"\n%s留在了倒下的地方，再走到这个房间还能捡回来": {
+		"en": "\nYour %s was left where you fell; come back to this room to pick it up",
+		"show": true
+	},
+	"　·　": {
+		"en": " · ",
+		"show": true
+	},
+	"　＋　": {
+		"en": " + ",
+		"show": true
+	},
+	"、": {
+		"en": ", ",
+		"show": true
+	},
+	"选择稀有能力": {
+		"en": "Choose a Rare Ability",
+		"show": true
+	},
+	"选择清房能力": {
+		"en": "Choose a Room Reward",
+		"show": true
+	},
+	"不屈 · 你又站起来了（这项能力已用掉）": {
+		"en": "Unyielding · You got back up (ability used up)",
+		"show": true
+	},
+	"稀有 · ": {
+		"en": "Rare · ",
+		"show": true
+	},
+	"获得能力 · ": {
+		"en": "Ability gained · ",
+		"show": true
+	},
+	"获得稀有能力 · ": {
+		"en": "Rare ability gained · ",
+		"show": true
+	},
+	"获得强化 · ": {
+		"en": "Upgrade gained · ",
+		"show": true
+	},
+	"分身被打散了（「分身」能力已失去，之后可能再掉）": {
+		"en": "Your clone was destroyed (Clone lost; it may drop again later)",
+		"show": true
+	},
+	"受到伤害 −6%": {
+		"en": "Damage Taken −6%",
+		"show": true
+	},
+	"每层受到的伤害 −6%（最多减到 40%）。": {
+		"en": "Each stack: take 6% less damage (down to 40% at most).",
+		"show": true
+	},
+	"伤害 +10%": {
+		"en": "Damage +10%",
+		"show": true
+	},
+	"每层使所有武器造成的伤害 +10%（乘在基础伤害上，所有武器同比例提升）。": {
+		"en": "Each stack: +10% damage with every weapon (multiplies base damage).",
+		"show": true
+	},
+	"攻速 +10%": {
+		"en": "Attack Speed +10%",
+		"show": true
+	},
+	"每层增加 10% 攻速，攻击间隔和前摇按相同倍率缩短。": {
+		"en": "Each stack: +10% attack speed; attack interval and wind-up shrink by the same rate.",
+		"show": true
+	},
+	"克制伤害 +0.2": {
+		"en": "Counter Damage +0.2",
+		"show": true
+	},
+	"每层让克制倍率 +0.2（2.0 → 2.2），只对你打敌人生效。": {
+		"en": "Each stack: counter multiplier +0.2 (2.0 → 2.2). Only applies to your attacks.",
+		"show": true
+	},
+	"击退距离 +15%": {
+		"en": "Knockback +15%",
+		"show": true
+	},
+	"每层你打出的击退距离 +15%（颜色击退表照常生效）。": {
+		"en": "Each stack: your knockback +15% (color knockback rules still apply).",
+		"show": true
+	},
+	"吸收范围 +20%": {
+		"en": "Pickup Range +20%",
+		"show": true
+	},
+	"每层掉落物吸附半径 +20%。": {
+		"en": "Each stack: pickup magnet radius +20%.",
+		"show": true
+	},
+	"生命上限 +10": {
+		"en": "Max HP +10",
+		"show": true
+	},
+	"每层生命上限 +10，拿到时同时回 10 血。": {
+		"en": "Each stack: Max HP +10, and heal 10 when picked up.",
+		"show": true
+	},
+	"移速 +5%": {
+		"en": "Move Speed +5%",
+		"show": true
+	},
+	"每层移速 +5%，攻击时按当前武器的移速倍率计算。": {
+		"en": "Each stack: move speed +5%; while attacking, your weapon's speed modifier still applies.",
+		"show": true
+	},
+	"颜料消耗 −8%": {
+		"en": "Paint Cost −8%",
+		"show": true
+	},
+	"每层让每点伤害消耗的颜料 −8%（最多减到 20%），转剑每秒的消耗也算。": {
+		"en": "Each stack: paint spent per damage −8% (down to 20% at most); sword spin drain counts too.",
+		"show": true
+	},
+	"爆裂弹": {
+		"en": "Burst Rounds",
+		"show": true
+	},
+	"你的子弹命中后分裂出红、绿、蓝三颗小弹（每颗 30% 伤害），所有枪都适用。": {
+		"en": "Your bullets split into red, green and blue shards on hit (30% damage each). Works with every gun.",
+		"show": true
+	},
+	"连锁反应": {
+		"en": "Chain Reaction",
+		"show": true
+	},
+	"用克制色打死的怪会炸开，对周围敌人造成同色伤害；炸死的怪如果也被克制，会接着炸。": {
+		"en": "Enemies killed with their counter color explode, damaging nearby enemies in that color; countered kills keep the chain going.",
+		"show": true
+	},
+	"分身": {
+		"en": "Clone",
+		"show": true
+	},
+	"身边跟一个半透明分身，和你同色、同步出招，伤害 50%，生命是你上限的 50%。分身被打死后这项能力消失，之后才可能再掉。": {
+		"en": "A translucent clone follows you, copies your color and attacks at 50% damage, with 50% of your Max HP. If it dies, the ability is lost until it drops again.",
+		"show": true
+	},
+	"永远不会停下你": {
+		"en": "Never Gonna Give You Stop",
+		"show": true
+	},
+	"剑可以一直转：不限时间，不额外耗颜料，颜料用完也不停，松手才停（松手眩晕最多 2 秒）。": {
+		"en": "Your sword spins forever: no time limit, no extra paint cost, keeps going on empty paint; stops only when you let go (dizzy for up to 2 s).",
+		"show": true
+	},
+	"大人时代没变": {
+		"en": "Times Haven't Changed",
+		"show": true
+	},
+	"小刀一刀砍死 Boss 以外的远程敌人。": {
+		"en": "The knife kills any ranged enemy except bosses in one hit.",
+		"show": true
+	},
+	"吸血": {
+		"en": "Lifesteal",
+		"show": true
+	},
+	"每层：造成伤害的 10% 回成生命。": {
+		"en": "Each stack: heal for 10% of damage dealt.",
+		"show": true
+	},
+	"完美主义": {
+		"en": "Perfectionist",
+		"show": true
+	},
+	"满血且三色颜料全满时，造成 200% 伤害（最后结算）。": {
+		"en": "At full HP with all three paints full, deal 200% damage (applied last).",
+		"show": true
+	},
+	"魔术技巧": {
+		"en": "Magic Trick",
+		"show": true
+	},
+	"每层：三色颜料每秒各自然恢复 1 点。": {
+		"en": "Each stack: each paint color regenerates 1 per second.",
+		"show": true
+	},
+	"不屈": {
+		"en": "Unyielding",
+		"show": true
+	},
+	"倒下时以一半生命原地站起一次（1 秒无敌）。用掉后这项能力消失，之后才可能再掉。": {
+		"en": "When you fall, get back up once with half HP (1 s invincible). Lost once used, until it drops again.",
+		"show": true
+	},
+	"冲击波！": {
+		"en": "Shockwave!",
+		"show": true
+	},
+	"每次换色，以自己为中心炸开一圈新颜色的冲击波，推开并伤害周围的怪，冷却 2 秒。": {
+		"en": "Every color switch releases a shockwave in the new color that pushes back and damages nearby enemies. 2 s cooldown.",
+		"show": true
+	},
+	"剑气": {
+		"en": "Sword Wave",
+		"show": true
+	},
+	"剑转到最快速度后，每转一圈朝鼠标方向甩出一道剑气（飞 360 px，带剑一半的击退）。": {
+		"en": "At top spin speed, each full turn flings a sword wave toward the mouse (travels 360 px, half the sword's knockback).",
+		"show": true
+	},
+	"克制返还 +10%": {
+		"en": "Counter Refund +10%",
+		"show": true
+	},
+	"每层克制返还 +10 个百分点（默认 75% → 85%）。": {
+		"en": "Each stack: counter refund +10 percentage points (default 75% → 85%).",
+		"show": true
+	},
+	"射程比枪手远，站在掩体后一个个点掉": {
+		"en": "Outranges gunners: stay behind cover and pick them off one by one",
+		"show": false
+	},
+	"贴近一枪喷倒一群，打成群的色虫最爽": {
+		"en": "Get close and blast",
+		"show": true
+	},
+	"按住连射，专打血厚的单个目标，打散开的群就浪费": {
+		"en": "Hold to fire",
+		"show": true
+	},
+	"按住左键旋转：打退周围的怪、弹开子弹，转太久会晕": {
+		"en": "Hold left click to spin: knock back nearby enemies and deflect bullets; spining too long will get dizzy",
+		"show": true
+	},
+	"拿起特殊武器 · %s（按 %d 或 Tab 切换，阵亡时会掉在原地）": {
+		"en": "Special weapon picked up · %s (press %d or Tab to switch; dropped where you fall)",
+		"show": true
+	},
+	"获得武器 · %s（之后一直持有，按 %d 或 Tab 切换）": {
+		"en": "Weapon gained · %s (press %d or Tab to switch)",
+		"show": true
+	},
+	"新武器：%s（地上，按 E 拿起，之后一直持有）—— %s": {
+		"en": "New weapon: %s (press E to pick it up and keep it) — %s",
+		"show": true
+	},
+	"武器  ": {
+		"en": "Weapon  ",
+		"show": true
+	},
+	"E 拿起特殊武器 %s  ·  单独占一格%s": {
+		"en": "E pick up special weapon %s  ·  takes its own slot%s",
+		"show": true
+	},
+	"，手上的%s留在地上": {
+		"en": ", your %s stays on the floor",
+		"show": true
+	},
+	"  ·  子弹自动变成克制目标的颜色": {
+		"en": "  ·  bullets turn the target's counter color",
+		"show": true
+	},
+	"%s 已在武器栏  ·  E 切过去": {
+		"en": "%s is already in your loadout  ·  E to switch",
+		"show": true
+	},
+	"E 拿起 %s  ·  之后一直持有，按 %d 或 Tab 切换": {
+		"en": "E pick up %s  ·  yours to keep, press %d or Tab to switch",
+		"show": true
+	},
+	"E 换为 %s  ·  子弹自动变成克制目标的颜色，扣那种颜料；打白色、黑色按白色算": {
+		"en": "E swap to %s  ·  bullets turn the target's counter color and spend that paint; white and black targets count as white",
+		"show": true
+	},
+	"E 换为 %s  ·  颜料按打出的伤害扣，打空不扣": {
+		"en": "E swap to %s  ·  paint is spent per damage dealt; misses are free",
+		"show": true
+	},
+	"E 换为 %s  ·  每次消耗 %d 颜料": {
+		"en": "E swap to %s  ·  costs %d paint per attack",
+		"show": true
+	},
+	"遗落": {
+		"en": "Dropped",
+		"show": true
+	},
+	" · 特殊": {
+		"en": " · Special",
+		"show": true
+	},
+	"保持当前武器": {
+		"en": "Keep current weapon",
+		"show": true
+	},
+	"子弹时间 · 鼠标指向选择 · 松开 Tab 确认": {
+		"en": "Slow motion · Point to choose · Release Tab to confirm",
+		"show": true
+	},
+	"自动枪": {
+		"en": "Auto Rifle",
+		"show": true
+	},
+	"小刀": {
+		"en": "Knife",
+		"show": true
+	},
+	"手枪": {
+		"en": "Pistol",
+		"show": true
+	},
+	"彩虹枪": {
+		"en": "Rainbow Gun",
+		"show": true
+	},
+	"散弹枪": {
+		"en": "Shotgun",
+		"show": true
+	},
+	"剑": {
+		"en": "Sword",
+		"show": true
+	},
+	"【占位】小怪关说明 1": {
+		"en": "[Placeholder] Monster room note 1",
+		"show": true
+	},
+	"【占位】小怪关说明 2": {
+		"en": "[Placeholder] Monster room note 2",
+		"show": true
+	},
+	"【占位】小怪关说明 3": {
+		"en": "[Placeholder] Monster room note 3",
+		"show": true
+	},
+	"【占位】赤焰三角说明 1": {
+		"en": "[Placeholder] Blaze Triangle note 1",
+		"show": true
+	},
+	"【占位】赤焰三角说明 2": {
+		"en": "[Placeholder] Blaze Triangle note 2",
+		"show": true
+	},
+	"【占位】赤焰三角说明 3": {
+		"en": "[Placeholder] Blaze Triangle note 3",
+		"show": true
+	},
+	"【占位】潮汐圆环说明 1": {
+		"en": "[Placeholder] Tide Ring note 1",
+		"show": true
+	},
+	"【占位】潮汐圆环说明 2": {
+		"en": "[Placeholder] Tide Ring note 2",
+		"show": true
+	},
+	"【占位】潮汐圆环说明 3": {
+		"en": "[Placeholder] Tide Ring note 3",
+		"show": true
+	},
+	"【占位】藤蔓方阵说明 1": {
+		"en": "[Placeholder] Vine Grid note 1",
+		"show": true
+	},
+	"【占位】藤蔓方阵说明 2": {
+		"en": "[Placeholder] Vine Grid note 2",
+		"show": true
+	},
+	"【占位】藤蔓方阵说明 3": {
+		"en": "[Placeholder] Vine Grid note 3",
+		"show": true
+	},
+	"【占位】虚色之核说明 1": {
+		"en": "[Placeholder] Void Core note 1",
+		"show": true
+	},
+	"【占位】虚色之核说明 2": {
+		"en": "[Placeholder] Void Core note 2",
+		"show": true
+	},
+	"【占位】虚色之核说明 3": {
+		"en": "[Placeholder] Void Core note 3",
+		"show": true
+	},
+	"怪群遭遇": {
+		"en": "Monster Swarm",
+		"show": true
+	},
+	"颜色与武器": {
+		"en": "Colors & Weapons",
+		"show": true
+	},
+	"第 1 关 · 教学": {
+		"en": "Stage 1 · Beginning",
+		"show": true
+	},
+	"在教学房练习基础操作、颜色克制和武器切换。": {
+		"en": "Practice the basics, color counters and weapon switching.",
+		"show": true
+	},
+	"红克绿 · 绿克蓝 · 蓝克红": {
+		"en": "Red beats Green · Green beats Blue · Blue beats Red",
+		"show": true
+	},
+	"① 打掉木桩：WASD 移动，鼠标瞄准，左键攻击": {
+		"en": "① Break the dummy: WASD to move, mouse to aim, left click to attack",
+		"show": true
+	},
+	"② 单击 左Shift 换色，红 → 绿 → 蓝 轮流。红克绿：换成红色打绿色": {
+		"en": "② Tap Left Shift to change colors: Red → Green → Blue. Red beats Green",
+		"show": true
+	},
+	"③ 绿克蓝：再单击 左Shift 换到绿色": {
+		"en": "③ Green beats Blue: tap Left Shift again for green",
+		"show": true
+	},
+	"④ 蓝克红：换到蓝色。枪手会开枪，躲到掩体后面": {
+		"en": "④ Blue beats Red: switch to blue. Gunners will shoot, take cover",
+		"show": true
+	},
+	"⑤ 远处枪手按 2 换手枪，近身刀兵按 1 换小刀（Tab 也能换，长按出轮盘）": {
+		"en": "⑤ Weapon Switch: Num keys or hold Tab",
+		"show": true
+	},
+	"⑥ 三种颜色一起来：长按 左Shift 打开轮盘，时间变慢，鼠标指向要的颜色后松开": {
+		"en": "⑥ Color Wheel: hold Left Shift, time slows, point at a color and release",
+		"show": true
+	},
+	"三色三波": {
+		"en": "Trinity",
+		"show": true
+	},
+	"第 2 关": {
+		"en": "Stage 2",
+		"show": true
+	},
+	"依次迎战红、绿、蓝三拨敌人，集齐常规武器。": {
+		"en": "Face red, green and blue waves in turn and collect every standard weapon.",
+		"show": false
+	},
+	"第 1 波 · 红色为主：蓝克红。刀兵围上来时捡剑按住左键转，推开它们、弹开枪手子弹": {
+		"en": "Wave 1 · Mostly red: Blue beats Red. When blades close in, grab the sword and hold left click to spin, pushing them off and deflecting gunfire",
+		"show": false
+	},
+	"第 2 波 · 绿色为主：红克绿。两群色虫冲过来，换散弹枪贴近喷。头顶橙色双箭头的会冲刺，往侧面躲": {
+		"en": "Wave 2 · Mostly green: Red beats Green. Two swarms of color bugs rush in; switch to the shotgun and blast them up close. Orange double arrows mean a dash, so sidestep",
+		"show": false
+	},
+	"第 3 波 · 蓝色为主：绿克蓝。重刃血厚，用自动枪按住打。头顶三色点的会变色，三色圈转完赶紧换色": {
+		"en": "Wave 3 · Mostly blue: Green beats Blue. Heavy blades are tanky, so hold fire with the auto rifle. Three colored dots mean it will change color; switch fast when the ring completes",
+		"show": false
+	},
+	"双色 Boss": {
+		"en": "Duo",
+		"show": true
+	},
+	"第 3 关": {
+		"en": "Stage 3",
+		"show": true
+	},
+	"本局的双色对手从三位 Boss 中随机选出。": {
+		"en": "1 of 3 BOSS",
+		"show": false
+	},
+	"黑潮": {
+		"en": "Black Tide",
+		"show": true
+	},
+	"第 4 关": {
+		"en": "Stage 4",
+		"show": true
+	},
+	"黑色敌人加入战斗，几拨敌人会相互重叠。": {
+		"en": "Black enemies join the fight, and waves start to overlap.",
+		"show": false
+	},
+	"四面围上来：按数字键或 Tab 换剑，按住左键转起来把怪推开。黑色敌人双击 左Shift 换白色打": {
+		"en": "Surrounded: switch to the sword with number keys or Tab and hold left click to spin them away. For black enemies, double-tap Left Shift to go white",
+		"show": false
+	},
+	"第 2 波 · 溅色精英和重刃血厚：数字键或 Tab 换自动枪按住打。被精英砍中会被染色 3 秒": {
+		"en": "Wave 2 · Splash elites and heavy blades are tanky: switch to the auto rifle and hold fire. Elite hits stain you for 3 s",
+		"show": false
+	},
+	"第 3 波 · 四群色虫：换散弹枪贴近喷，每群颜色不同，记得换克制色": {
+		"en": "Wave 3 · Four bug swarms: blast them with the shotgun up close; each swarm has its own color, so switch to the counter",
+		"show": false
+	},
+	"黑色宝库": {
+		"en": "Black Vault",
+		"show": true
+	},
+	"第 4.5 关 · 岔路": {
+		"en": "Stage 4.5 · Side Path",
+		"show": true
+	},
+	"这是武器大师的关卡和阶段介绍。": {
+		"en": "Stage and phase notes for the Weapon Master.",
+		"show": false
+	},
+	"武器大师守着彩虹枪：看它头上的武器名躲连招，双击 左Shift 换白色打。不想打随时走出口": {
+		"en": "The Weapon Master guards the Rainbow Gun. You may leave by the exit any time",
+		"show": true
+	},
+	"虚色之核": {
+		"en": "Void Core",
+		"show": true
+	},
+	"第 5 关": {
+		"en": "Stage 5",
+		"show": true
+	},
+	"这是虚色之核 Boss 的关卡和阶段介绍。": {
+		"en": "Stage and phase notes for the Void Core boss.",
+		"show": true
+	},
+	"未解锁": {
+		"en": "Locked",
+		"show": true
+	},
+	"不耗颜料": {
+		"en": "No paint cost",
+		"show": true
+	},
+	"空": {
+		"en": "Empty",
+		"show": true
+	},
+	"保持当前颜色": {
+		"en": "Keep current color",
+		"show": true
+	},
+	"鼠标移到格子上选择": {
+		"en": "Point at a slot to choose",
+		"show": true
+	},
+	"色": {
+		"en": "",
+		"show": true
+	},
+	"打黑色 ×1 · 不耗颜料": {
+		"en": "×1 vs black · No paint cost",
+		"show": true
+	},
+	"红克绿": {
+		"en": "Red beats Green",
+		"show": true
+	},
+	"绿克蓝": {
+		"en": "Green beats Blue",
+		"show": true
+	},
+	"蓝克红": {
+		"en": "Blue beats Red",
+		"show": true
+	},
+	"子弹时间 · 鼠标指向选择 · 松开 Shift 确认": {
+		"en": "Slow motion · Point to choose · Release Shift to confirm",
+		"show": true
+	},
+	"白": {
+		"en": "White",
+		"show": true
+	},
+	"红": {
+		"en": "Red",
+		"show": true
+	},
+	"绿": {
+		"en": "Green",
+		"show": true
+	},
+	"蓝": {
+		"en": "Blue",
+		"show": true
+	},
+	"黑": {
+		"en": "Black",
+		"show": true
+	},
+	"双击 左Shift 换成白色 · 白色打黑色不耗颜料": {
+		"en": "Double-tap Left Shift for white · White hits black for free",
+		"show": true
+	},
+	"按 左Shift 换成%s色 · %s克%s": {
+		"en": "Press Left Shift for %s · %s beats %s",
+		"show": true
+	},
+	"顶住": {
+		"en": "Countered",
+		"show": true
+	},
+	"免疫": {
+		"en": "IMMUNE",
+		"show": true
+	},
+	"溅色 · 不能换色 %.1fs": {
+		"en": "Stained · Can't change color",
+		"show": true
+	},
+	"招架！硬直 %.1fs": {
+		"en": "Parry! Stunned %.1fs",
+		"show": true
+	},
+	"流血 %.1fs": {
+		"en": "Bleeding %.1fs",
+		"show": true
+	},
+	"硬直 · 虚弱 %.1fs": {
+		"en": "Stunned · Weak %.1fs",
+		"show": true
+	},
+	"虚弱 %.1fs": {
+		"en": "Weak %.1fs",
+		"show": true
+	},
+	"旋转 %.1f / %.0fs": {
+		"en": "Spin %.1f / %.0fs",
+		"show": true
+	},
+	"眩晕 %.1fs": {
+		"en": "Dizzy %.1fs",
+		"show": true
+	},
+	"破韧硬直": {
+		"en": "Guard break",
+		"show": true
+	},
+	"虚弱": {
+		"en": "Weak",
+		"show": true
+	},
+	"溅色锁色": {
+		"en": "Stained",
+		"show": true
+	},
+	"受击位移": {
+		"en": "Knocked back",
+		"show": true
+	},
+	"眩晕": {
+		"en": "Dizzy",
+		"show": true
+	},
+	"流血": {
+		"en": "Bleeding",
+		"show": true
+	},
+	"招架硬直": {
+		"en": "Parry stun",
+		"show": true
+	},
+	"入口": {
+		"en": "IN",
+		"show": true
+	},
+	"出口": {
+		"en": "EXIT",
+		"show": true
+	},
+	"暗门": {
+		"en": "HIDDEN",
+		"show": true
+	},
+	"岔路": {
+		"en": "SIDE",
+		"show": true
+	},
+	"无敌": {
+		"en": "INVINCIBLE",
+		"show": true
+	},
+	"撞墙减速": {
+		"en": "Wall-stunned",
+		"show": true
+	},
+	"冲刺": {
+		"en": "Dash",
+		"show": true
+	},
+	"回跳": {
+		"en": "Back-flip",
+		"show": true
+	},
+	"招架！": {
+		"en": "Parry!",
+		"show": true
+	},
+	"守着宝库": {
+		"en": "Guarding the vault",
+		"show": true
+	},
+	"观察": {
+		"en": "Watching",
+		"show": true
+	},
+	"赤焰三角": {
+		"en": "Blaze Triangle",
+		"show": true
+	},
+	"潮汐圆环": {
+		"en": "Tide Ring",
+		"show": true
+	},
+	"藤蔓方阵": {
+		"en": "Vine Grid",
+		"show": true
+	},
+	"第 3 关 Boss（测试）": {
+		"en": "Stage 3 boss (test)",
+		"show": true
+	},
+	"随机": {
+		"en": "Random",
+		"show": true
+	},
+	"进入／重开第 3 关": {
+		"en": "Enter / restart Stage 3",
+		"show": true
+	},
+	"无尽大关": {
+		"en": "Endless act",
+		"show": true
+	},
+	"随机种子（可留空）": {
+		"en": "Random seed (optional)",
+		"show": true
+	},
+	"进入无尽测试": {
+		"en": "Start endless test",
+		"show": true
+	},
+	"Shift 换色提示：3 秒没换成克制色时，在屏幕下方提示": {
+		"en": "Shift hint: if you haven't switched to the counter color for 3 s, show a hint at the bottom",
+		"show": true
+	},
+	"跨房间继承状态：换房间时保留生命、颜料、武器和当前颜色；重开本房间回到进入时的状态": {
+		"en": "Carry state between rooms: keep HP, paint, weapons and color when changing rooms; restarting a room reverts to how you entered",
+		"show": true
+	},
+	"无敌（测试用）：生命不会降到 0，方便看完每一波": {
+		"en": "God mode (test): HP never drops to 0, so you can watch every wave",
+		"show": true
+	},
+	"直接添加能力（测试，金色为稀有）": {
+		"en": "Add abilities directly (test; gold = rare)",
+		"show": true
+	},
+	"参数设置": {
+		"en": "Parameters",
+		"show": true
+	},
+	"玩家、武器、敌人、房间规则等全部参数，可导入导出配置": {
+		"en": "All parameters for player, weapons, enemies, room rules and more; supports config import/export",
+		"show": true
+	},
+	"新的一局": {
+		"en": "New run",
+		"show": true
+	},
+	"重新抽取路线，从教学房开始，清空强化、存档点和遗落的武器": {
+		"en": "Re-roll the route and start from the tutorial, clearing upgrades, checkpoints and dropped weapons",
+		"show": true
+	},
+	"清掉场上敌人": {
+		"en": "Kill all enemies",
+		"show": true
+	},
+	"测试用：直接击杀场上所有敌人，房间会按规则进入下一波": {
+		"en": "Test: kill every enemy on the field; the room moves on to the next wave as usual",
+		"show": true
+	},
+	"重开本房间": {
+		"en": "Restart room",
+		"show": true
+	},
+	"跳到下一个": {
+		"en": "Skip to next",
+		"show": true
+	},
+	"返回玩家设置": {
+		"en": "Back to player settings",
+		"show": true
+	},
+	"清空房间并领取奖励后走右侧出口，第五小关的出口通往下一大关。": {
+		"en": "Clear the room and claim the reward, then take the exit on the right. Room 5's exit leads to the next act.",
+		"show": true
+	},
+	"正常流程：清空房间后走进出口进入下一个房间。下面的房间按钮用来直接跳过去测试，开启继承时带着当前生命、颜料和武器。": {
+		"en": "Normal flow: clear the room, then walk into the exit for the next room. The room buttons below jump straight there for testing; with carry-over on, you keep your current HP, paint and weapons.",
+		"show": true
+	},
+	"新手教程，教颜色和武器切换。三色颜料开局就有，武器栏开局有小刀和手枪。木桩学攻击 → 单击 Shift 轮流换红绿蓝，红克绿 → 绿克蓝 → 蓝克红，躲枪手子弹 → 远处两个枪手用手枪（按 2）、冲到身边的刀兵用小刀（按 1），Tab 也能切 → 三色一起来，长按 Shift 用轮盘直接选色。": {
+		"en": "Tutorial for colors and weapon switching. You start with all three paints, plus the knife and pistol. Dummy to learn attacking → tap Shift to cycle red/green/blue: Red beats Green → Green beats Blue → Blue beats Red, dodge gunfire → pistol (2) on the two distant gunners, knife (1) on the blade that rushes you, Tab also switches → all three colors at once, hold Shift to pick a color on the wheel.",
+		"show": true
+	},
+	"3 波，每波主打一种颜色，没有黑色。每波开始时左边地上送一把新武器（捡起后一直持有，没捡的清房时自动放进武器栏），这一波的敌人正好适合它，打到 Boss 前常规武器全部到手。第 1 波红色：三个刀兵围上来、两个枪手在远处开枪，送剑（按住左键旋转，推开近身的，弹开子弹）。第 2 波绿色：两群色虫加冲刺怪冲过来，送散弹枪（一枪喷倒一群）。第 3 波蓝色：血厚的重刃、变色怪，送自动枪（专打单个硬目标）。第 2、3 波大部分是带技能的怪（色虫除外），生命 ×2，头顶有标记。蓝桶开场就有，红桶、绿桶分别在第 1、2 波清完后出现，正好克下一波。": {
+		"en": "3 waves, each focused on one color, no black. Each wave drops a new weapon on the left (kept once picked up; unclaimed ones go to your loadout when the room is cleared), suited to that wave, so you have every standard weapon before the boss. Wave 1 red: three blades close in while two gunners shoot from afar; gives the sword (hold left click to spin, push away anything close, deflect bullets). Wave 2 green: two bug swarms plus dashers; gives the shotgun (one blast drops a pack). Wave 3 blue: tanky heavy blades and color-changers; gives the auto rifle (for single tough targets). Most enemies in waves 2 and 3 have skills (except bugs), 2× HP and a marker overhead. The blue bucket is there from the start; red and green buckets appear after waves 1 and 2, countering the next wave.",
+		"show": true
+	},
+	"每局随机遇到赤焰三角、潮汐圆环或藤蔓方阵。Esc 可指定对手进行测试。": {
+		"en": "Each run meets the Blaze Triangle, Tide Ring or Vine Grid at random. Pick one in Esc for testing.",
+		"show": true
+	},
+	"3 波，比第 2 关更多更挤，上一波剩 2 只就刷下一波。开始出现黑色（双击 Shift 换白色打，不耗颜料，打死掉三色）。常规武器第 2 关已经全部给齐，这里不再送。第 1 波四面围上来，用剑转起来推开（转满 6 秒或颜料用完会晕 2 秒）；第 2 波溅色精英和重刃，用自动枪；第 3 波四群色虫，用散弹枪。每波大部分是冲刺怪、变色怪（色虫除外）。上方墙上有道裂缝，清房后走近能打开暗门通往第 4.5 关。": {
+		"en": "3 waves, bigger and denser than Stage 2; the next wave spawns when 2 enemies are left. Black enemies appear (double-tap Shift for white, no paint cost, they drop all three paints). All standard weapons were handed out in Stage 2, so none here. Wave 1 surrounds you: spin the sword to push them off (dizzy for 2 s after 6 s of spinning or running out of paint); wave 2 has splash elites and heavy blades, use the auto rifle; wave 3 is four bug swarms, use the shotgun. Most are dashers and color-changers (except bugs). A crack in the top wall opens into a hidden door to Stage 4.5 once the room is cleared.",
+		"show": true
+	},
+	"可选关，从第 4 关的暗门进来。守关的是黑色精英「武器大师」，会用全部五种常规武器按距离打连招：贴身小刀划一刀（流血）→ 回跳 → 自动枪扫射；中距离散弹轰退你 → 冲刺贴近 → 剑横扫（虚弱）；远了用手枪连点或冲过来。每一下都有预警，头上写着正在用的武器；同一套招用过后一阵子不会再用。它出剑时你也用剑打它会「招架」：双方硬直 0.5 秒后弹开。用白色打。打赢掉彩虹枪（自动枪手感，子弹自动变克制色），宝库里的三色颜料桶装满。出口一直开着，不想打随时可以走，出去就是第 5 关。": {
+		"en": "Optional stage behind Stage 4's hidden door. Guarded by the black elite Weapon Master, who combos all five standard weapons by range: up close a knife slash (bleed) → back-flip → auto rifle spray; mid range a shotgun blast knocks you back → dash in → sword sweep (weakness); far away pistol bursts or a charge. Every move is telegraphed, with the weapon name over its head; a combo it just used is on cooldown for a while. Hit it with your sword while it swings its own to Parry: both stagger for 0.5 s and bounce apart. Fight in white. Winning drops the Rainbow Gun (fires like the auto rifle, bullets turn the counter color); the vault's paint buckets are full. The exit stays open, so you can leave any time; it leads to Stage 5.",
+		"show": true
+	},
+	"击败虚色之核和它召唤的近战小怪，开启通关出口。": {
+		"en": "Defeat the Void Core and its summoned melee minions to open the final exit.",
+		"show": true
+	},
+	"已添加测试强化 · ": {
+		"en": "Test upgrade added · ",
+		"show": true
+	},
+	"回到存档点，按默认状态重来": {
+		"en": "Back at the checkpoint, restarting with the default loadout",
+		"show": true
+	},
+	"新的一局：路线已重新抽取": {
+		"en": "New run: route re-rolled",
+		"show": true
+	},
+	"已清掉场上敌人。": {
+		"en": "All enemies killed.",
+		"show": true
+	},
+	"已清除敌人掉落的颜料。": {
+		"en": "Enemy paint drops cleared.",
+		"show": true
+	},
+	"设置已应用。敌人数值和房间规则在重开房间后生效": {
+		"en": "Settings applied. Enemy stats and room rules take effect after restarting the room",
+		"show": true
+	},
+	"彩色近战": {
+		"en": "Colored melee",
+		"show": true
+	},
+	"彩色远程": {
+		"en": "Colored ranged",
+		"show": true
+	},
+	"白色": {
+		"en": "White",
+		"show": true
+	},
+	"黑色": {
+		"en": "Black",
+		"show": true
+	},
+	"就位射击": {
+		"en": "Hold & shoot",
+		"show": true
+	},
+	"间歇追击射击": {
+		"en": "Chase & shoot",
+		"show": true
+	},
+	"持续追击": {
+		"en": "Relentless chase",
+		"show": true
+	},
+	"范围警戒": {
+		"en": "Area guard",
+		"show": true
+	},
+	"游荡发现": {
+		"en": "Wander & spot",
+		"show": true
+	},
+	"实验设置": {
+		"en": "Test Settings",
+		"show": true
+	},
+	"导入配置": {
+		"en": "Import config",
+		"show": true
+	},
+	"导出配置": {
+		"en": "Export config",
+		"show": true
+	},
+	"恢复默认": {
+		"en": "Reset to defaults",
+		"show": true
+	},
+	"重开": {
+		"en": "Restart",
+		"show": true
+	},
+	"JSON 配置": {
+		"en": "JSON config",
+		"show": true
+	},
+	"怪物生成": {
+		"en": "Spawning",
+		"show": true
+	},
+	"生成模式": {
+		"en": "Spawn mode",
+		"show": true
+	},
+	"随机无限": {
+		"en": "Random endless",
+		"show": true
+	},
+	"固定批次": {
+		"en": "Fixed batch",
+		"show": true
+	},
+	"随机敌人类型": {
+		"en": "Random enemy types",
+		"show": true
+	},
+	"混合": {
+		"en": "Mixed",
+		"show": true
+	},
+	"仅近战": {
+		"en": "Melee only",
+		"show": true
+	},
+	"仅远程": {
+		"en": "Ranged only",
+		"show": true
+	},
+	"随机刷新间隔（秒）": {
+		"en": "Random spawn interval (s)",
+		"show": true
+	},
+	"随机场上上限": {
+		"en": "Random max on field",
+		"show": true
+	},
+	"清除场上所有怪物": {
+		"en": "Clear all enemies",
+		"show": true
+	},
+	"清除掉落物": {
+		"en": "Clear drops",
+		"show": true
+	},
+	"补充燃料": {
+		"en": "Refill paint",
+		"show": true
+	},
+	"颜色": {
+		"en": "Color",
+		"show": true
+	},
+	"近战": {
+		"en": "Melee",
+		"show": true
+	},
+	"远程": {
+		"en": "Ranged",
+		"show": true
+	},
+	"生成一批": {
+		"en": "Spawn a batch",
+		"show": true
+	},
+	"固定批次  %d / %d 只": {
+		"en": "Fixed batch  %d / %d",
+		"show": true
+	},
+	"数值参数": {
+		"en": "Stats",
+		"show": true
+	},
+	"玩家": {
+		"en": "Player",
+		"show": true
+	},
+	"移速（px/s）": {
+		"en": "Move speed (px/s)",
+		"show": true
+	},
+	"生命上限": {
+		"en": "Max HP",
+		"show": true
+	},
+	"起步加速度（px/s²，0 为立即到速）": {
+		"en": "Acceleration (px/s², 0 = instant)",
+		"show": true
+	},
+	"停下减速度（px/s²，0 为立即停下）": {
+		"en": "Deceleration (px/s², 0 = instant stop)",
+		"show": true
+	},
+	"移动拖尾时长（秒，0 为关闭）": {
+		"en": "Movement trail length (s, 0 = off)",
+		"show": true
+	},
+	"换色冷却（秒）": {
+		"en": "Color switch cooldown (s)",
+		"show": true
+	},
+	"长按 Shift 呼出轮盘（秒）": {
+		"en": "Hold Shift for wheel (s)",
+		"show": true
+	},
+	"双击 Shift 切白色的间隔（秒）": {
+		"en": "Shift double-tap window for white (s)",
+		"show": true
+	},
+	"轮盘子弹时间倍率": {
+		"en": "Wheel slow-motion scale",
+		"show": true
+	},
+	"每点伤害消耗颜料（0 为按发射扣武器消耗）": {
+		"en": "Paint per damage (0 = weapon's cost per attack)",
+		"show": true
+	},
+	"破韧硬直（秒）": {
+		"en": "Guard-break stun (s)",
+		"show": true
+	},
+	"破韧击退距离（px）": {
+		"en": "Guard-break knockback (px)",
+		"show": true
+	},
+	"击退位移时长（秒，敌我共用）": {
+		"en": "Knockback travel time (s, shared)",
+		"show": true
+	},
+	"虚弱时长（秒）": {
+		"en": "Weakness duration (s)",
+		"show": true
+	},
+	"虚弱受伤倍率": {
+		"en": "Weakness damage-taken multiplier",
+		"show": true
+	},
+	"虚弱输出倍率": {
+		"en": "Weakness damage-dealt multiplier",
+		"show": true
+	},
+	"色颜料上限": {
+		"en": " paint cap",
+		"show": true
+	},
+	"色初始颜料（重开生效）": {
+		"en": " starting paint (on restart)",
+		"show": true
+	},
+	"敌人": {
+		"en": "Enemies",
+		"show": true
+	},
+	"类型": {
+		"en": "Type",
+		"show": true
+	},
+	"移速 px/s": {
+		"en": "Speed px/s",
+		"show": true
+	},
+	"生命": {
+		"en": "HP",
+		"show": true
+	},
+	"伤害": {
+		"en": "Damage",
+		"show": true
+	},
+	"攻击间隔（秒）": {
+		"en": "Attack interval (s)",
+		"show": true
+	},
+	"前摇（秒，最多为间隔的一半）": {
+		"en": " wind-up (s, at most half the interval)",
+		"show": true
+	},
+	"攻击距离（px）": {
+		"en": " attack range (px)",
+		"show": true
+	},
+	"敌人弹速（px/s）": {
+		"en": "Enemy bullet speed (px/s)",
+		"show": true
+	},
+	"战斗规则": {
+		"en": "Combat rules",
+		"show": true
+	},
+	"敌我子弹存续（秒）": {
+		"en": "Bullet lifetime (s, all)",
+		"show": true
+	},
+	"伤害倍率（攻 → 防）": {
+		"en": "Damage multiplier (attacker → defender)",
+		"show": true
+	},
+	"击退倍率（攻 → 防）": {
+		"en": "Knockback multiplier (attacker → defender)",
+		"show": true
+	},
+	"击退倍率同时乘在击退距离和停顿时间上，敌人推玩家也用这张表。为 0 时推不动，被打的一方头上显示「顶住」。": {
+		"en": "The knockback multiplier scales both knockback distance and hit-stop, and also applies when enemies push the player. At 0 the target can't be moved and shows BRACED overhead.",
+		"show": true
+	},
+	"补给与掉落": {
+		"en": "Pickups & drops",
+		"show": true
+	},
+	"颜料掉落概率（%）": {
+		"en": "Paint drop chance (%)",
+		"show": true
+	},
+	"每份掉落补充颜料": {
+		"en": "Paint per drop",
+		"show": true
+	},
+	"每份颜料回血量": {
+		"en": "Heal per paint drop",
+		"show": true
+	},
+	"每桶补充颜料": {
+		"en": "Paint per bucket",
+		"show": true
+	},
+	"场地与刷新": {
+		"en": "Arena & spawning",
+		"show": true
+	},
+	"固定障碍物（重开生效）": {
+		"en": "Fixed obstacles (on restart)",
+		"show": true
+	},
+	"开启": {
+		"en": "On",
+		"show": true
+	},
+	"随机首刷延迟（秒，重开生效）": {
+		"en": "Random first-spawn delay (s, on restart)",
+		"show": true
+	},
+	"随机刷怪安全距离（px）": {
+		"en": "Random spawn safe distance (px)",
+		"show": true
+	},
+	"武器 · ": {
+		"en": "Weapon · ",
+		"show": true
+	},
+	"基础伤害": {
+		"en": "Base damage",
+		"show": true
+	},
+	"每次攻击消耗颜料": {
+		"en": "Paint per attack",
+		"show": true
+	},
+	"攻击距离 / 射程（px）": {
+		"en": "Reach / range (px)",
+		"show": true
+	},
+	"攻击前摇（秒）": {
+		"en": "Wind-up (s)",
+		"show": true
+	},
+	"攻击后位移（px）": {
+		"en": "Lunge after attack (px)",
+		"show": true
+	},
+	"攻击时移速系数": {
+		"en": "Move speed while attacking",
+		"show": true
+	},
+	"命中击退敌人（px）": {
+		"en": "Knockback on hit (px)",
+		"show": true
+	},
+	"命中敌人停顿（秒）": {
+		"en": "Hit-stop on enemies (s)",
+		"show": true
+	},
+	"命中减速比例（0.5 为移速减半，0 为不减速）": {
+		"en": "Slow on hit (0.5 = half speed, 0 = none)",
+		"show": true
+	},
+	"减速持续（秒）": {
+		"en": "Slow duration (s)",
+		"show": true
+	},
+	"扫击角（度）": {
+		"en": "Swing arc (°)",
+		"show": true
+	},
+	"按住旋转：最长转几秒（0 为不能转）": {
+		"en": "Hold to spin: max spin time (s, 0 = no spin)",
+		"show": true
+	},
+	"旋转加速到最快的时间（秒）": {
+		"en": "Time to reach top spin speed (s)",
+		"show": true
+	},
+	"刚开始的转速（圈 / 秒）": {
+		"en": "Starting spin speed (turns/s)",
+		"show": true
+	},
+	"最快转速（圈 / 秒）": {
+		"en": "Top spin speed (turns/s)",
+		"show": true
+	},
+	"旋转每次扫中的伤害倍率（乘基础伤害）": {
+		"en": "Spin damage per hit (× base damage)",
+		"show": true
+	},
+	"彩色旋转每秒额外消耗颜料": {
+		"en": "Extra paint per second when spinning in color",
+		"show": true
+	},
+	"转完眩晕（秒，提前松开按转过的时长折算）": {
+		"en": "Dizzy after spin (s, prorated if released early)",
+		"show": true
+	},
+	"子弹数": {
+		"en": "Bullets",
+		"show": true
+	},
+	"子弹速度（px/s）": {
+		"en": "Bullet speed (px/s)",
+		"show": true
+	},
+	"散布角（度）": {
+		"en": "Spread (°)",
+		"show": true
+	},
+	"击退按命中弹数叠加（满额颗数，1 为不叠加）": {
+		"en": "Knockback stacks per pellet hit (pellets for full, 1 = no stacking)",
+		"show": true
+	},
+	"持续射击散布增长时间（秒）": {
+		"en": "Spread ramp-up time while firing (s)",
+		"show": true
+	},
+	"行为预设": {
+		"en": "Behavior presets",
+		"show": true
+	},
+	"按敌人的出生颜色选择预设。新生成的敌人采用新预设。": {
+		"en": "Pick a preset per spawn color. Newly spawned enemies use the new preset.",
+		"show": true
+	},
+	"随机模式只生成红、绿、蓝和黑色近战，以及红、绿、蓝色远程。可用固定批次测试其余类型。": {
+		"en": "Random mode only spawns red, green, blue and black melee, plus red, green and blue ranged. Use fixed batches to test other types.",
+		"show": true
+	},
+	"行为参数": {
+		"en": "Behavior",
+		"show": true
+	},
+	"继续后，场上和之后生成的敌人共用这些参数。已开始的蓄力和冷却按原计时结束。": {
+		"en": "After resuming, enemies on the field and future spawns all use these values. Charges and cooldowns already running finish on their old timers.",
+		"show": true
+	},
+	"行为条件": {
+		"en": "Triggers",
+		"show": true
+	},
+	"警戒距离（px）": {
+		"en": "Alert distance (px)",
+		"show": true
+	},
+	"发现距离（px）": {
+		"en": "Spot distance (px)",
+		"show": true
+	},
+	"丢失视线等待（秒）": {
+		"en": "Lost-sight wait (s)",
+		"show": true
+	},
+	"游荡范围（px）": {
+		"en": "Wander radius (px)",
+		"show": true
+	},
+	"重选游荡点间隔（秒）": {
+		"en": "Wander re-pick interval (s)",
+		"show": true
+	},
+	"攻击后短追击概率（%）": {
+		"en": "Short chase after attack (%)",
+		"show": true
+	},
+	"短追击时长（秒）": {
+		"en": "Short chase duration (s)",
+		"show": true
+	},
+	"冲刺（仅近战）": {
+		"en": "Dash (melee only)",
+		"show": true
+	},
+	"冲刺速度（px/s）": {
+		"en": "Dash speed (px/s)",
+		"show": true
+	},
+	"最大冲刺距离（px）": {
+		"en": "Max dash distance (px)",
+		"show": true
+	},
+	"撞击基础伤害": {
+		"en": "Dash base damage",
+		"show": true
+	},
+	"冲刺后晕厥（秒）": {
+		"en": "Stun after dash (s)",
+		"show": true
+	},
+	"撞中玩家击退（px）": {
+		"en": "Knockback on player hit (px)",
+		"show": true
+	},
+	"受击反应（被击退后）": {
+		"en": "Hit reaction (after knockback)",
+		"show": true
+	},
+	"触发反应的最小击退（px）": {
+		"en": "Min knockback to react (px)",
+		"show": true
+	},
+	"近战反扑概率（%）": {
+		"en": "Melee rush-back chance (%)",
+		"show": true
+	},
+	"反扑移速倍率": {
+		"en": "Rush-back speed multiplier",
+		"show": true
+	},
+	"反扑最长时间（秒）": {
+		"en": "Max rush-back time (s)",
+		"show": true
+	},
+	"远程找掩体概率（%）": {
+		"en": "Ranged take-cover chance (%)",
+		"show": true
+	},
+	"躲藏时长（秒）": {
+		"en": "Hide duration (s)",
+		"show": true
+	},
+	"找掩体最远距离（px）": {
+		"en": "Max cover search distance (px)",
+		"show": true
+	},
+	"被击退到最小击退以上、停顿结束后触发：近战按移速倍率冲回玩家身边，进入攻击距离或超时后恢复；远程找附近玩家看不到的掩体位置躲起来，躲藏期间不射击，被玩家绕到视线里会换一个掩体，找不到就照常行动。": {
+		"en": "Triggers after a knockback above the minimum, once hit-stop ends: melee enemies rush back to the player at the speed multiplier until in range or timed out; ranged enemies hide behind nearby cover out of the player's sight and don't shoot while hiding, switching cover if the player gets line of sight, or act normally if none is found.",
+		"show": true
+	},
+	"变色": {
+		"en": "Color change",
+		"show": true
+	},
+	"变色结束时，玩家需处于红、绿或蓝色才会改变敌人的颜色。": {
+		"en": "When the color change finishes, the enemy only changes color if the player is red, green or blue.",
+		"show": true
+	},
+	"启用技能": {
+		"en": "Skill enabled",
+		"show": true
+	},
+	"要求视线畅通": {
+		"en": "Needs line of sight",
+		"show": true
+	},
+	"是": {
+		"en": "Yes",
+		"show": true
+	},
+	"触发概率（%）": {
+		"en": "Trigger chance (%)",
+		"show": true
+	},
+	"冷却（秒）": {
+		"en": "Cooldown (s)",
+		"show": true
+	},
+	"最近触发距离（px）": {
+		"en": "Min trigger distance (px)",
+		"show": true
+	},
+	"最远触发距离（px）": {
+		"en": "Max trigger distance (px)",
+		"show": true
+	},
+	"蓄力时长（秒）": {
+		"en": "Charge time (s)",
+		"show": true
+	},
+	"先选择固定批次模式。": {
+		"en": "Switch to fixed batch mode first.",
+		"show": true
+	},
+	"继续时生成一批，重开时按当前配置开局。": {
+		"en": "A batch spawns on resume; restarting uses the current config.",
+		"show": true
+	},
+	"默认值已填入，继续或重开时应用。": {
+		"en": "Defaults filled in; they apply on resume or restart.",
+		"show": true
+	},
+	"导出实验配置": {
+		"en": "Export test config",
+		"show": true
+	},
+	"导入实验配置": {
+		"en": "Import test config",
+		"show": true
+	},
+	"已导出配置。": {
+		"en": "Config exported.",
+		"show": true
+	},
+	"配置已导入，选择「继续」或「重开」应用。": {
+		"en": "Config imported. Choose Resume or Restart to apply it.",
+		"show": true
+	},
+	"文件里缺 %d 项新参数，已保留当前值。": {
+		"en": "The file is missing %d new parameters; current values were kept.",
+		"show": true
+	},
+	"移速": {
+		"en": "Speed",
+		"show": true
+	},
+	"攻击间隔": {
+		"en": "Interval",
+		"show": true
+	},
+	"前摇": {
+		"en": "Wind-up",
+		"show": true
+	},
+	"攻击距离": {
+		"en": "Range",
+		"show": true
+	},
+	"弹数": {
+		"en": "Shots",
+		"show": true
+	},
+	"散布角": {
+		"en": "Spread",
+		"show": true
+	},
+	"溅色秒": {
+		"en": "Stain s",
+		"show": true
+	},
+	"击退玩家": {
+		"en": "Push player",
+		"show": true
+	},
+	"受击退倍率": {
+		"en": "Knockback taken",
+		"show": true
+	},
+	"剩几只刷下一波": {
+		"en": "Next wave at",
+		"show": true
+	},
+	"掉落倍率": {
+		"en": "Drop multiplier",
+		"show": true
+	},
+	"进房红": {
+		"en": "Entry red",
+		"show": true
+	},
+	"进房绿": {
+		"en": "Entry green",
+		"show": true
+	},
+	"进房蓝": {
+		"en": "Entry blue",
+		"show": true
+	},
+	"存档点": {
+		"en": "Checkpoint",
+		"show": true
+	},
+	"刷怪预警（秒）": {
+		"en": "Spawn warning (s)",
+		"show": true
+	},
+	"Shift 提示延迟（秒）": {
+		"en": "Shift hint delay (s)",
+		"show": true
+	},
+	"巡逻发现距离（px）": {
+		"en": "Patrol spot distance (px)",
+		"show": true
+	},
+	"克制返还：敌人死后，用克制色打它花掉的颜料返还（%，直接飞回）": {
+		"en": "Counter refund: when an enemy dies, paint you spent hitting it with the counter color flies back (%)",
+		"show": true
+	},
+	"敌人掉自己的颜色（按它的生命折算成颜料的 %，落在地上）": {
+		"en": "Enemies drop their own color (% of their HP as paint, on the floor)",
+		"show": true
+	},
+	"黑色击杀掉落总量（三色，偏向缺得多的）": {
+		"en": "Black kill drop total (all three, favors what you lack)",
+		"show": true
+	},
+	"精英掉落倍率": {
+		"en": "Elite drop multiplier",
+		"show": true
+	},
+	"清房奖励：三色各补": {
+		"en": "Room clear reward: paint per color",
+		"show": true
+	},
+	"清房奖励：回血": {
+		"en": "Room clear reward: heal",
+		"show": true
+	},
+	"进房颜料保底（不足补到）": {
+		"en": "Room entry paint floor (refill up to)",
+		"show": true
+	},
+	"掉落物吸附半径（px，0 为关闭）": {
+		"en": "Pickup magnet radius (px, 0 = off)",
+		"show": true
+	},
+	"带技能（冲刺 / 变色）的敌人生命倍率": {
+		"en": "HP multiplier for skilled enemies (dash / color change)",
+		"show": true
+	},
+	"普通怪掉普通能力（%，教学房不掉）": {
+		"en": "Normal enemies drop a common ability (%, not in tutorial)",
+		"show": true
+	},
+	"精英掉普通能力（%）": {
+		"en": "Elites drop a common ability (%)",
+		"show": true
+	},
+	"精英掉稀有能力（%，Boss 普通、稀有各必掉一个）": {
+		"en": "Elites drop a rare ability (%; bosses always drop one common and one rare)",
+		"show": true
+	},
+	"进 Boss 房回血到（最大生命 %，0 为不回）": {
+		"en": "Heal on boss room entry to (% of max HP, 0 = none)",
+		"show": true
+	},
+	"Boss 每掉多少生命掉一包克制色颜料（最大生命 %，0 为不掉）": {
+		"en": "Boss drops a counter-color paint pack every (% of max HP lost, 0 = never)",
+		"show": true
+	},
+	"Boss 每包颜料量": {
+		"en": "Boss paint per pack",
+		"show": true
+	},
+	"Boss 每包附带回血": {
+		"en": "Boss heal per pack",
+		"show": true
+	},
+	"肉鸽测试设置": {
+		"en": "Roguelike Test Settings",
+		"show": true
+	},
+	"肉鸽测试按房间波次刷怪，这一页的生成设置不生效，只随配置导出。下面三个按钮照常可用。": {
+		"en": "The roguelike test spawns by room waves, so the spawn settings on this page do nothing and are only exported with the config. The three buttons below still work.",
+		"show": true
+	},
+	"肉鸽测试中：敌人数值以「肉鸽敌人」页为准，进房颜料以「肉鸽房间」页为准，「场地与刷新」不生效。其余玩家、武器、倍率和掉落设置都生效，掉落量再乘房间的掉落倍率。": {
+		"en": "In the roguelike test, enemy stats come from the Rogue Enemies page and entry paint from the Rogue Rooms page; Arena & spawning does nothing. Other player, weapon, multiplier and drop settings apply, with drops also scaled by the room's drop multiplier.",
+		"show": true
+	},
+	"肉鸽房间里每组敌人的行为由房间数据决定，这一页不生效。": {
+		"en": "In roguelike rooms each enemy group's behavior comes from the room data, so this page does nothing.",
+		"show": true
+	},
+	"肉鸽测试中：冲刺、变色只给房间数据里带技能的敌人（头顶有标记），这一页的「启用」勾选不生效；概率、冷却、距离和其余参数照常生效。": {
+		"en": "In the roguelike test, dash and color change only go to enemies with skills in the room data (marked overhead), so the Enabled boxes here do nothing; chance, cooldown, distance and the rest still apply.",
+		"show": true
+	},
+	"肉鸽敌人": {
+		"en": "Rogue Enemies",
+		"show": true
+	},
+	"每种敌人的数值，所有房间共用。重开房间后生效。移速 px/s，间隔与前摇单位为秒，攻击距离 px，散布角为度，溅色秒为 0 时不溅色。击退玩家为普通攻击命中时把玩家推开的距离（px，冲刺撞击的击退在「行为参数」页）；受击退倍率乘在玩家武器的击退距离和停顿时间上，0 为不受击退。": {
+		"en": "Stats per enemy type, shared by every room; apply after restarting the room. Speed in px/s, interval and wind-up in seconds, range in px, spread in degrees; Stain s at 0 means no stain. Push player is how far a normal hit pushes the player (px; dash knockback is on the Behavior page). Knockback taken scales the player's weapon knockback distance and hit-stop; 0 means immune.",
+		"show": true
+	},
+	"肉鸽房间": {
+		"en": "Rogue Rooms",
+		"show": true
+	},
+	"全局": {
+		"en": "Global",
+		"show": true
+	},
+	"每个房间的规则，重开房间后生效。「剩几只刷下一波」为 0 表示清完再刷。进房颜料只在不继承状态时使用（新的一局、阵亡后回到存档点、关闭继承），超过颜料上限时按上限算。勾选「存档点」的房间在进入时存档，阵亡后回到最近的存档点，按默认状态重来。\n颜料循环：敌人死后，用克制色打它花掉的颜料按「克制返还」直接飞回来；彩色敌人另按它的生命和「敌人掉自己的颜色」掉它的颜色（掉落概率见「数值参数」页）；黑色敌人掉三色，主要补缺得多的颜色。清房奖励、进房保底只在教学房以外生效，掉落物进入吸附半径且用得上时会飞向玩家。": {
+		"en": "Rules per room; apply after restarting the room. Next wave at 0 means the next wave waits for a full clear. Entry paint is only used without carry-over (new run, back at a checkpoint after falling, carry-over off) and is capped at the paint limit. Rooms marked Checkpoint save on entry; after falling you return to the latest one with the default loadout.\nPaint loop: when an enemy dies, paint spent hitting it with the counter color flies back per Counter refund; colored enemies also drop their own color based on HP and \"Enemies drop their own color\" (drop chance on the Stats page); black enemies drop all three, mostly what you lack. Room clear rewards and the entry floor apply outside the tutorial only; drops inside the magnet radius fly to the player when useful.",
+		"show": true
+	},
+	"房间": {
+		"en": "Room",
+		"show": true
+	},
+	"存档": {
+		"en": "Save",
+		"show": true
+	},
+	"Boss 参数": {
+		"en": "Boss Settings",
+		"show": true
+	},
+	"Boss 参数在重开测试房后生效。": {
+		"en": "Boss settings apply after restarting the test room.",
+		"show": true
+	},
+	"已填入团队默认配置（godot/config/rogue_default.json），继续或重开时应用。": {
+		"en": "Team defaults loaded (godot/config/rogue_default.json); they apply on resume or restart.",
+		"show": true
+	},
+	"默认值已填入（含肉鸽参数），继续或重开时应用。": {
+		"en": "Defaults filled in (including roguelike settings); they apply on resume or restart.",
+		"show": true
+	},
+	"导出肉鸽测试配置": {
+		"en": "Export roguelike test config",
+		"show": true
+	},
+	"导入配置（肉鸽测试或颜料实验）": {
+		"en": "Import config (roguelike test or paint test)",
+		"show": true
+	},
+	"无法写入文件（%s）。": {
+		"en": "Can't write the file (%s).",
+		"show": true
+	},
+	"写入文件失败。": {
+		"en": "Writing the file failed.",
+		"show": true
+	},
+	"已导出肉鸽测试配置（含实验和肉鸽参数）。": {
+		"en": "Roguelike test config exported (test and roguelike settings).",
+		"show": true
+	},
+	"保存文件失败。": {
+		"en": "Saving the file failed.",
+		"show": true
+	},
+	"无法读取文件（%s）。": {
+		"en": "Can't read the file (%s).",
+		"show": true
+	},
+	"文件超出配置文件大小限制。": {
+		"en": "The file is larger than the config size limit.",
+		"show": true
+	},
+	"JSON 格式错误（第 %d 行）。": {
+		"en": "JSON format error (line %d).",
+		"show": true
+	},
+	"文件不是本工程的配置。": {
+		"en": "This file isn't a config for this project.",
+		"show": true
+	},
+	"此配置文件版本不受支持。": {
+		"en": "This config file version isn't supported.",
+		"show": true
+	},
+	"配置字段缺失或格式错误。": {
+		"en": "Config fields are missing or malformed.",
+		"show": true
+	},
+	"肉鸽配置字段缺失或格式错误。": {
+		"en": "Roguelike config fields are missing or malformed.",
+		"show": true
+	},
+	"肉鸽测试配置已导入，选择「继续」或「重开」应用。": {
+		"en": "Roguelike test config imported. Choose Resume or Restart to apply it.",
+		"show": true
+	},
+	"颜料实验配置已导入，肉鸽参数保留，选择「继续」或「重开」应用。": {
+		"en": "Paint test config imported; roguelike settings kept. Choose Resume or Restart to apply it.",
+		"show": true
+	},
+	"（%s）": {
+		"en": " (%s)",
+		"show": true
+	},
+	"训练木桩": {
+		"en": "Training Dummy",
+		"show": true
+	},
+	"白色游荡者": {
+		"en": "White Wanderer",
+		"show": true
+	},
+	"刀兵": {
+		"en": "Blade",
+		"show": true
+	},
+	"枪手": {
+		"en": "Gunner",
+		"show": true
+	},
+	"重刃": {
+		"en": "Heavy Blade",
+		"show": true
+	},
+	"机枪手": {
+		"en": "Machine Gunner",
+		"show": true
+	},
+	"散弹手": {
+		"en": "Shotgunner",
+		"show": true
+	},
+	"黑色小怪": {
+		"en": "Black Grunt",
+		"show": true
+	},
+	"色虫": {
+		"en": "Color Bug",
+		"show": true
+	},
+	"溅色精英": {
+		"en": "Splash Elite",
+		"show": true
+	},
+	"武器大师（Boss 级，数值见 Boss 页）": {
+		"en": "Weapon Master (boss tier, stats on the Boss page)",
+		"show": true
+	},
+	"转阶段无敌（秒）": {
+		"en": "Phase change invincibility (s)",
+		"show": true
+	},
+	"招式后摇（秒）": {
+		"en": "Move recovery (s)",
+		"show": true
+	},
+	"招式冷却（秒）": {
+		"en": "Move cooldown (s)",
+		"show": true
+	},
+	"移动速度（px/s）": {
+		"en": "Move speed (px/s)",
+		"show": true
+	},
+	"冲撞预警（秒）": {
+		"en": "Charge warning (s)",
+		"show": true
+	},
+	"冲撞速度（px/s）": {
+		"en": "Charge speed (px/s)",
+		"show": true
+	},
+	"冲撞伤害": {
+		"en": "Charge damage",
+		"show": true
+	},
+	"冲撞击退（px）": {
+		"en": "Charge knockback (px)",
+		"show": true
+	},
+	"一阶段撞墙减速时长（秒）": {
+		"en": "Phase 1 wall-hit slowdown (s)",
+		"show": true
+	},
+	"撞墙恢复移速倍率": {
+		"en": "Wall-hit recovery speed multiplier",
+		"show": true
+	},
+	"二阶段撞墙恢复时长倍率": {
+		"en": "Phase 2 wall-hit recovery time multiplier",
+		"show": true
+	},
+	"二阶段技能冷却倍率": {
+		"en": "Phase 2 cooldown multiplier",
+		"show": true
+	},
+	"火焰环各层预警（秒）": {
+		"en": "Fire ring warning per layer (s)",
+		"show": true
+	},
+	"火焰弹伤害": {
+		"en": "Fire bullet damage",
+		"show": true
+	},
+	"火焰弹速度（px/s）": {
+		"en": "Fire bullet speed (px/s)",
+		"show": true
+	},
+	"火焰环缺口（度）": {
+		"en": "Fire ring gap (°)",
+		"show": true
+	},
+	"火焰环弹位数": {
+		"en": "Fire ring bullet slots",
+		"show": true
+	},
+	"双环间隔／第二环预警（秒）": {
+		"en": "Double ring interval / 2nd ring warning (s)",
+		"show": true
+	},
+	"双环缺口错开角度": {
+		"en": "Double ring gap offset (°)",
+		"show": true
+	},
+	"火球飞行与落点预警（秒）": {
+		"en": "Fireball flight & landing warning (s)",
+		"show": true
+	},
+	"双波火球落点间隔（秒）": {
+		"en": "Twin fireball wave interval (s)",
+		"show": true
+	},
+	"火球落地伤害": {
+		"en": "Fireball impact damage",
+		"show": true
+	},
+	"火球和地火半径（px）": {
+		"en": "Fireball & ground fire radius (px)",
+		"show": true
+	},
+	"地火存续（秒）": {
+		"en": "Ground fire duration (s)",
+		"show": true
+	},
+	"单次地火伤害": {
+		"en": "Ground fire damage per tick",
+		"show": true
+	},
+	"地火伤害间隔（秒）": {
+		"en": "Ground fire tick interval (s)",
+		"show": true
+	},
+	"弹射速度（px/s）": {
+		"en": "Bounce speed (px/s)",
+		"show": true
+	},
+	"蓝色碰撞伤害": {
+		"en": "Blue contact damage",
+		"show": true
+	},
+	"碰撞伤害间隔（秒）": {
+		"en": "Contact damage interval (s)",
+		"show": true
+	},
+	"二阶段弹射移速倍率": {
+		"en": "Phase 2 bounce speed multiplier",
+		"show": true
+	},
+	"二阶段两波间隔（秒）": {
+		"en": "Phase 2 interval between casts (s)",
+		"show": true
+	},
+	"水墙预警（秒）": {
+		"en": "Water wall warning (s)",
+		"show": true
+	},
+	"水墙速度（px/s）": {
+		"en": "Water wall speed (px/s)",
+		"show": true
+	},
+	"水墙伤害": {
+		"en": "Water wall damage",
+		"show": true
+	},
+	"水墙缺口宽度（px）": {
+		"en": "Water wall gap width (px)",
+		"show": true
+	},
+	"水墙结束后摇（秒）": {
+		"en": "Water wall recovery (s)",
+		"show": true
+	},
+	"泡泡预警（秒）": {
+		"en": "Bubble warning (s)",
+		"show": true
+	},
+	"泡泡数量": {
+		"en": "Bubble count",
+		"show": true
+	},
+	"泡泡生命": {
+		"en": "Bubble HP",
+		"show": true
+	},
+	"泡泡速度（px/s）": {
+		"en": "Bubble speed (px/s)",
+		"show": true
+	},
+	"泡泡存续（秒）": {
+		"en": "Bubble lifetime (s)",
+		"show": true
+	},
+	"泡泡爆裂伤害": {
+		"en": "Bubble burst damage",
+		"show": true
+	},
+	"漩涡预警（秒）": {
+		"en": "Vortex warning (s)",
+		"show": true
+	},
+	"漩涡牵引半径（px）": {
+		"en": "Vortex pull radius (px)",
+		"show": true
+	},
+	"漩涡中心伤害半径（px，受外半径限制）": {
+		"en": "Vortex core damage radius (px, capped by outer radius)",
+		"show": true
+	},
+	"漩涡牵引速度（px/s）": {
+		"en": "Vortex pull speed (px/s)",
+		"show": true
+	},
+	"漩涡存续（秒）": {
+		"en": "Vortex lifetime (s)",
+		"show": true
+	},
+	"单次漩涡伤害": {
+		"en": "Vortex damage per tick",
+		"show": true
+	},
+	"漩涡伤害间隔（秒）": {
+		"en": "Vortex tick interval (s)",
+		"show": true
+	},
+	"二阶段绿色近战目标数量": {
+		"en": "Phase 2 green melee target count",
+		"show": true
+	},
+	"补员等待基准（秒，随机 ±25%）": {
+		"en": "Reinforcement base wait (s, ±25% random)",
+		"show": true
+	},
+	"方阵旋转速度（度/秒）": {
+		"en": "Grid rotation speed (°/s)",
+		"show": true
+	},
+	"二阶段两色间隔（秒）": {
+		"en": "Phase 2 interval between colors (s)",
+		"show": true
+	},
+	"藤蔓预警（秒）": {
+		"en": "Vine warning (s)",
+		"show": true
+	},
+	"藤蔓宽度（px）": {
+		"en": "Vine width (px)",
+		"show": true
+	},
+	"藤蔓存续（秒）": {
+		"en": "Vine lifetime (s)",
+		"show": true
+	},
+	"单次藤蔓接触伤害": {
+		"en": "Vine contact damage per tick",
+		"show": true
+	},
+	"单条藤蔓耐久": {
+		"en": "Vine HP (each)",
+		"show": true
+	},
+	"单条藤蔓接触伤害间隔（秒）": {
+		"en": "Vine contact tick interval (s)",
+		"show": true
+	},
+	"种子弹预警（秒）": {
+		"en": "Seed shot warning (s)",
+		"show": true
+	},
+	"种子弹每波弹数": {
+		"en": "Seeds per wave",
+		"show": true
+	},
+	"每种颜色的种子弹波数": {
+		"en": "Seed waves per color",
+		"show": true
+	},
+	"同色种子弹波间隔（秒）": {
+		"en": "Interval between same-color seed waves (s)",
+		"show": true
+	},
+	"种子弹扇形全角（度）": {
+		"en": "Seed fan angle (°)",
+		"show": true
+	},
+	"种子弹速度（px/s）": {
+		"en": "Seed speed (px/s)",
+		"show": true
+	},
+	"单颗种子弹伤害": {
+		"en": "Damage per seed",
+		"show": true
+	},
+	"横扫预警（秒）": {
+		"en": "Sweep warning (s)",
+		"show": true
+	},
+	"横扫触发距离（px）": {
+		"en": "Sweep trigger distance (px)",
+		"show": true
+	},
+	"横扫扇形全角（度）": {
+		"en": "Sweep arc (°)",
+		"show": true
+	},
+	"横扫冷却（秒）": {
+		"en": "Sweep cooldown (s)",
+		"show": true
+	},
+	"横扫伤害": {
+		"en": "Sweep damage",
+		"show": true
+	},
+	"横扫击退（px）": {
+		"en": "Sweep knockback (px)",
+		"show": true
+	},
+	"激光预警（秒）": {
+		"en": "Laser warning (s)",
+		"show": true
+	},
+	"激光持续（秒）": {
+		"en": "Laser duration (s)",
+		"show": true
+	},
+	"激光宽度（px）": {
+		"en": "Laser width (px)",
+		"show": true
+	},
+	"激光伤害": {
+		"en": "Laser damage",
+		"show": true
+	},
+	"激光冷却（秒）": {
+		"en": "Laser cooldown (s)",
+		"show": true
+	},
+	"一阶段追击速度（px/s）": {
+		"en": "Phase 1 chase speed (px/s)",
+		"show": true
+	},
+	"二阶段移速倍率": {
+		"en": "Phase 2 speed multiplier",
+		"show": true
+	},
+	"二阶段冷却倍率": {
+		"en": "Phase 2 cooldown multiplier",
+		"show": true
+	},
+	"本体接触伤害": {
+		"en": "Body contact damage",
+		"show": true
+	},
+	"本体接触伤害间隔（秒）": {
+		"en": "Body contact interval (s)",
+		"show": true
+	},
+	"复合与普通招式预警（秒）": {
+		"en": "Combo & normal move warning (s)",
+		"show": true
+	},
+	"第二波预警／火球连发间隔（秒）": {
+		"en": "2nd wave warning / fireball burst interval (s)",
+		"show": true
+	},
+	"弹幕速度（px/s）": {
+		"en": "Barrage bullet speed (px/s)",
+		"show": true
+	},
+	"扇形弹数": {
+		"en": "Fan bullet count",
+		"show": true
+	},
+	"扇形全角（度）": {
+		"en": "Fan angle (°)",
+		"show": true
+	},
+	"单颗扇形弹伤害": {
+		"en": "Damage per fan bullet",
+		"show": true
+	},
+	"普通环形弹位数": {
+		"en": "Normal ring bullet slots",
+		"show": true
+	},
+	"漩涡环形弹幕缺口（度）": {
+		"en": "Vortex ring barrage gap (°)",
+		"show": true
+	},
+	"单颗环形弹伤害": {
+		"en": "Damage per ring bullet",
+		"show": true
+	},
+	"漩涡伤害半径（px）": {
+		"en": "Vortex damage radius (px)",
+		"show": true
+	},
+	"瞄准激光预警（秒）": {
+		"en": "Aimed laser warning (s)",
+		"show": true
+	},
+	"瞄准激光持续（秒）": {
+		"en": "Aimed laser duration (s)",
+		"show": true
+	},
+	"单次激光伤害": {
+		"en": "Laser damage per hit",
+		"show": true
+	},
+	"每波追踪泡泡数": {
+		"en": "Homing bubbles per wave",
+		"show": true
+	},
+	"半血回到中央的速度（px/s）": {
+		"en": "Return-to-center speed at half HP (px/s)",
+		"show": true
+	},
+	"转场弹幕预警（秒）": {
+		"en": "Transition barrage warning (s)",
+		"show": true
+	},
+	"转场弹幕持续（秒）": {
+		"en": "Transition barrage duration (s)",
+		"show": true
+	},
+	"转场扇形弹幕间隔（秒）": {
+		"en": "Transition fan barrage interval (s)",
+		"show": true
+	},
+	"转场激光伤害间隔（秒）": {
+		"en": "Transition laser tick interval (s)",
+		"show": true
+	},
+	"转场每轮环形弹数": {
+		"en": "Transition ring bullets per round",
+		"show": true
+	},
+	"转场环形弹幕轮数": {
+		"en": "Transition ring rounds",
+		"show": true
+	},
+	"二阶段召唤冷却（秒）": {
+		"en": "Phase 2 summon cooldown (s)",
+		"show": true
+	},
+	"二阶段溅色锁色（秒）": {
+		"en": "Phase 2 stain lock (s)",
+		"show": true
+	},
+	"特殊火焰弹组刷新间隔（秒）": {
+		"en": "Special fire bullet group interval (s)",
+		"show": true
+	},
+	"火焰弹飞行与预警（秒）": {
+		"en": "Fire bullet flight & warning (s)",
+		"show": true
+	},
+	"火痕半径（px）": {
+		"en": "Fire trail radius (px)",
+		"show": true
+	},
+	"火痕存续（秒）": {
+		"en": "Fire trail lifetime (s)",
+		"show": true
+	},
+	"火焰弹落地伤害": {
+		"en": "Fire bullet impact damage",
+		"show": true
+	},
+	"单次火痕伤害": {
+		"en": "Fire trail damage per tick",
+		"show": true
+	},
+	"火痕伤害间隔（秒）": {
+		"en": "Fire trail tick interval (s)",
+		"show": true
+	},
+	"离开火痕后保色（秒）": {
+		"en": "Color kept after leaving a fire trail (s)",
+		"show": true
+	},
+	"两套连招之间的间隔（秒）": {
+		"en": "Rest between combos (s)",
+		"show": true
+	},
+	"同一套连招用完后多久才能再用（秒）": {
+		"en": "Same-combo cooldown (s)",
+		"show": true
+	},
+	"招架：双方硬直（秒）": {
+		"en": "Parry: stun on both (s)",
+		"show": true
+	},
+	"招架：双方弹开距离（px）": {
+		"en": "Parry: push-apart distance (px)",
+		"show": true
+	},
+	"小刀距离（px）": {
+		"en": "Knife range (px)",
+		"show": true
+	},
+	"小刀预警（秒）": {
+		"en": "Knife warning (s)",
+		"show": true
+	},
+	"小刀伤害": {
+		"en": "Knife damage",
+		"show": true
+	},
+	"流血时长（秒）": {
+		"en": "Bleed duration (s)",
+		"show": true
+	},
+	"流血每 0.5 秒伤害": {
+		"en": "Bleed damage per 0.5 s",
+		"show": true
+	},
+	"回跳距离（px）": {
+		"en": "Back-flip distance (px)",
+		"show": true
+	},
+	"回跳用时（秒）": {
+		"en": "Back-flip time (s)",
+		"show": true
+	},
+	"自动枪预警（秒）": {
+		"en": "Auto rifle warning (s)",
+		"show": true
+	},
+	"自动枪扫射时长（秒）": {
+		"en": "Auto rifle spray time (s)",
+		"show": true
+	},
+	"自动枪射击间隔（秒）": {
+		"en": "Auto rifle fire interval (s)",
+		"show": true
+	},
+	"自动枪每发伤害": {
+		"en": "Auto rifle damage per shot",
+		"show": true
+	},
+	"自动枪散布（度）": {
+		"en": "Auto rifle spread (°)",
+		"show": true
+	},
+	"扫射时转向速度（度 / 秒）": {
+		"en": "Turn speed while spraying (°/s)",
+		"show": true
+	},
+	"自动枪弹速（px/s）": {
+		"en": "Auto rifle bullet speed (px/s)",
+		"show": true
+	},
+	"自动枪射程（px）": {
+		"en": "Auto rifle range (px)",
+		"show": true
+	},
+	"散弹出手距离（px）": {
+		"en": "Shotgun trigger distance (px)",
+		"show": true
+	},
+	"散弹预警（秒）": {
+		"en": "Shotgun warning (s)",
+		"show": true
+	},
+	"散弹颗数": {
+		"en": "Shotgun pellets",
+		"show": true
+	},
+	"散弹散布（度）": {
+		"en": "Shotgun spread (°)",
+		"show": true
+	},
+	"散弹每颗伤害": {
+		"en": "Shotgun damage per pellet",
+		"show": true
+	},
+	"散弹击退玩家（px）": {
+		"en": "Shotgun knockback on player (px)",
+		"show": true
+	},
+	"散弹弹速（px/s）": {
+		"en": "Shotgun pellet speed (px/s)",
+		"show": true
+	},
+	"散弹射程（px）": {
+		"en": "Shotgun range (px)",
+		"show": true
+	},
+	"冲刺预警（秒）": {
+		"en": "Dash warning (s)",
+		"show": true
+	},
+	"剑预警（秒）": {
+		"en": "Sword warning (s)",
+		"show": true
+	},
+	"剑距离（px）": {
+		"en": "Sword range (px)",
+		"show": true
+	},
+	"剑扫击角（度）": {
+		"en": "Sword arc (°)",
+		"show": true
+	},
+	"剑伤害": {
+		"en": "Sword damage",
+		"show": true
+	},
+	"剑击退玩家（px）": {
+		"en": "Sword knockback on player (px)",
+		"show": true
+	},
+	"剑命中后虚弱（秒）": {
+		"en": "Weakness after sword hit (s)",
+		"show": true
+	},
+	"手枪第一发预警（秒）": {
+		"en": "Pistol first-shot warning (s)",
+		"show": true
+	},
+	"手枪连点间隔（秒）": {
+		"en": "Pistol burst interval (s)",
+		"show": true
+	},
+	"手枪连点发数": {
+		"en": "Pistol burst shots",
+		"show": true
+	},
+	"手枪每发伤害": {
+		"en": "Pistol damage per shot",
+		"show": true
+	},
+	"手枪弹速（px/s）": {
+		"en": "Pistol bullet speed (px/s)",
+		"show": true
+	},
+	"文件不是本实验场景的配置。": {
+		"en": "This file isn't a config for this test scene.",
+		"show": true
+	},
+	"配置项 %s 缺失或取值无效。": {
+		"en": "Config entry %s is missing or invalid.",
+		"show": true
+	},
+	"配置项 %s 缺失或预设不适用。": {
+		"en": "Config entry %s is missing or its preset doesn't apply.",
+		"show": true
+	},
+	"固定批次敌人总数超出上限。": {
+		"en": "Fixed batch has too many enemies.",
+		"show": true
+	},
+	"初始颜料超出对应颜色的上限。": {
+		"en": "Starting paint exceeds that color's cap.",
+		"show": true
+	},
+	"技能最近触发距离超过最远触发距离。": {
+		"en": "Skill minimum trigger distance is larger than the maximum.",
+		"show": true
+	},
+	"区": {
+		"en": " zone",
+		"show": true
+	},
+	"颜料补给区": {
+		"en": "Paint supply zone",
+		"show": true
+	},
+	"武器区": {
+		"en": "Weapon zone",
+		"show": true
+	},
+	"固定生成区": {
+		"en": "Fixed spawn zone",
+		"show": true
+	},
+	"敌人移速": {
+		"en": "Enemy move speed",
+		"show": true
+	},
+	"敌人攻速": {
+		"en": "Enemy attack speed",
+		"show": true
+	},
+	"敌人最大生命": {
+		"en": "Enemy max HP",
+		"show": true
+	},
+	"敌人攻击力": {
+		"en": "Enemy damage",
+		"show": true
+	},
+	"玩家射击伤害": {
+		"en": "Player shot damage",
+		"show": true
+	},
+	"玩家近战伤害": {
+		"en": "Player melee damage",
+		"show": true
+	},
+	"掉落概率": {
+		"en": "Drop chance",
+		"show": true
+	},
+	"掉落中回血物品占比": {
+		"en": "Share of healing drops",
+		"show": true
+	},
+	"单次回血量": {
+		"en": "Heal per pickup",
+		"show": true
+	},
+	"每枚金币价值": {
+		"en": "Value per coin",
+		"show": true
+	},
+	"WASD  左键攻击  E 换装  左 Shift 换色  Esc": {
+		"en": "WASD  Left click attack  E swap  Left Shift color  Esc",
+		"show": true
+	},
+	"共 %d 只，固定出生点最多 %d 个。请减少数量。": {
+		"en": "%d enemies, but there are at most %d fixed spawn points. Please lower the count.",
+		"show": true
+	},
+	"玩家挡住了固定出生点。请用重开，或继续后移开再生成。": {
+		"en": "The player is blocking a fixed spawn point. Restart, or resume and move away before spawning.",
+		"show": true
+	},
+	"已清除场上怪物和敌弹。": {
+		"en": "Enemies and enemy bullets cleared.",
+		"show": true
+	},
+	"已清除掉落物，颜料桶保留。": {
+		"en": "Drops cleared; paint buckets kept.",
+		"show": true
+	},
+	"三色颜料已补满。": {
+		"en": "All three paints refilled.",
+		"show": true
+	},
+	"随机无限  ·  场上 %d / %d": {
+		"en": "Random endless  ·  on field %d / %d",
+		"show": true
+	},
+	"固定批次  ·  场上 %d 只": {
+		"en": "Fixed batch  ·  %d on field",
+		"show": true
+	},
+	"固定批次  ·  待生成": {
+		"en": "Fixed batch  ·  waiting to spawn",
+		"show": true
+	},
+	"金币  %d": {
+		"en": "Coins  %d",
+		"show": true
+	},
+	"生命  %s / %d": {
+		"en": "HP  %s / %d",
+		"show": true
+	},
+	"颜色  ": {
+		"en": "Color  ",
+		"show": true
+	},
+	"生命  100 / 100": {
+		"en": "HP  100 / 100",
+		"show": true
+	},
+	"颜色  白": {
+		"en": "Color  White",
+		"show": true
+	},
+	"金币  0": {
+		"en": "Coins  0",
+		"show": true
+	},
+	"WASD 移动    鼠标瞄准    左键射击    右键近战    Esc 暂停": {
+		"en": "WASD move    Mouse aim    Left click shoot    Right click melee    Esc pause",
+		"show": true
+	},
+	"本轮结束": {
+		"en": "Round Over",
+		"show": true
+	},
+	"按 R 重开": {
+		"en": "Press R to restart",
+		"show": true
+	},
+	"暂停 · 战斗调参": {
+		"en": "Paused · Combat tuning",
+		"show": true
+	},
+	"敌人刷新": {
+		"en": "Enemy spawning",
+		"show": true
+	},
+	"刷新间隔": {
+		"en": "Spawn interval",
+		"show": true
+	},
+	"秒": {
+		"en": " s",
+		"show": true
+	},
+	"场上数量上限": {
+		"en": "Max on field",
+		"show": true
+	},
+	"敌人类型": {
+		"en": "Enemy types",
+		"show": true
+	},
+	"敌人掉落": {
+		"en": "Enemy drops",
+		"show": true
+	},
+	"战斗倍率": {
+		"en": "Combat multipliers",
+		"show": true
+	},
+	"继续时应用设置。类型和上限影响后续刷新，场上敌人保留。": {
+		"en": "Settings apply on resume. Types and cap affect future spawns; enemies on the field stay.",
+		"show": true
+	},
+	"继续  Esc": {
+		"en": "Resume  Esc",
+		"show": true
+	},
+	"图标与掉落": {
+		"en": "Icons & drops",
+		"show": true
+	},
+	"角色与 Boss": {
+		"en": "Characters & bosses",
+		"show": true
+	},
+	"攻击与弹幕": {
+		"en": "Attacks & bullets",
+		"show": true
+	},
+	"场地与预警": {
+		"en": "Arena & warnings",
+		"show": true
+	},
+	"状态反馈": {
+		"en": "Status feedback",
+		"show": true
+	},
+	"战斗光照": {
+		"en": "Combat lighting",
+		"show": true
+	},
+	"实战 HUD": {
+		"en": "In-game HUD",
+		"show": true
+	},
+	"临时视觉展示关": {
+		"en": "Visual Showcase (temporary)",
+		"show": true
+	},
+	"重播本页": {
+		"en": "Replay page",
+		"show": true
+	},
+	"左右方向键切页 · 可纵向滚动 · Esc 关闭菜单或换色盘": {
+		"en": "Left/Right to change page · Scroll vertically · Esc closes menus or the wheel",
+		"show": true
+	},
+	"正常播放": {
+		"en": "Normal speed",
+		"show": true
+	},
+	"四分之一速": {
+		"en": "Quarter speed",
+		"show": true
+	},
+	"暂停动画": {
+		"en": "Pause animation",
+		"show": true
+	},
+	"下一帧": {
+		"en": "Next frame",
+		"show": true
+	},
+	"普通强化": {
+		"en": "Common upgrades",
+		"show": true
+	},
+	"稀有强化": {
+		"en": "Rare upgrades",
+		"show": true
+	},
+	"遗落武器 · 金框": {
+		"en": "Dropped weapon · gold frame",
+		"show": true
+	},
+	"可交换武器": {
+		"en": "Swappable weapon",
+		"show": true
+	},
+	"回血与金币": {
+		"en": "Healing & coins",
+		"show": true
+	},
+	"三色颜料和颜料桶": {
+		"en": "Three paints & paint buckets",
+		"show": true
+	},
+	"特殊指示 · 冲刺箭头 / 变色三点": {
+		"en": "Skill markers · dash arrows / color-change dots",
+		"show": true
+	},
+	"玩家光晕 · 白 / 红 / 绿 / 蓝": {
+		"en": "Player glow · white / red / green / blue",
+		"show": true
+	},
+	"颜料实验与肉鸽 · 近战": {
+		"en": "Paint test & roguelike · melee",
+		"show": true
+	},
+	"颜料实验与肉鸽 · 远程": {
+		"en": "Paint test & roguelike · ranged",
+		"show": true
+	},
+	"基础对照 · 近战菱形": {
+		"en": "Baseline · melee diamond",
+		"show": true
+	},
+	"潮汐圆环 · 二阶段": {
+		"en": "Tide Ring · phase 2",
+		"show": true
+	},
+	"虚色之核 · 三色镀层": {
+		"en": "Void Core · three-color coating",
+		"show": true
+	},
+	"追踪泡泡 · 本体帧": {
+		"en": "Homing bubble · body frames",
+		"show": true
+	},
+	"玩家弹道 · 四色与彩虹枪": {
+		"en": "Player shots · four colors & Rainbow Gun",
+		"show": true
+	},
+	"敌弹 · 五色轮廓": {
+		"en": "Enemy bullets · five-color outlines",
+		"show": true
+	},
+	"小刀与剑 · 扇形近战": {
+		"en": "Knife & sword · melee arcs",
+		"show": true
+	},
+	"手枪 / 自动枪 / 散弹 · 弹迹": {
+		"en": "Pistol / auto rifle / shotgun · tracers",
+		"show": true
+	},
+	"火焰环 · 缺口与双色双环": {
+		"en": "Fire ring · gap & two-color double ring",
+		"show": true
+	},
+	"虚色之核转场 · 三色连续密环": {
+		"en": "Void Core transition · dense three-color rings",
+		"show": true
+	},
+	"种子扇 / 虚色之核扇形": {
+		"en": "Seed fan / Void Core fan",
+		"show": true
+	},
+	"追踪泡泡 · 蓝色 / 破裂": {
+		"en": "Homing bubble · blue / popping",
+		"show": true
+	},
+	"小怪冲刺尾迹与变色扩散 · 循环": {
+		"en": "Minion dash trail & color-change ripple · loop",
+		"show": true
+	},
+	"藤蔓横扫 · 剑的宽弧素材": {
+		"en": "Vine sweep · sword's wide-arc art",
+		"show": true
+	},
+	"小怪死亡飞溅 · 绿 / 黑": {
+		"en": "Minion death splash · green / black",
+		"show": true
+	},
+	"Boss 死亡飞溅 · 赤焰三角": {
+		"en": "Boss death splash · Blaze Triangle",
+		"show": true
+	},
+	"刷怪预警 · 白 / 红 / 绿 / 蓝 / 黑": {
+		"en": "Spawn warning · white / red / green / blue / black",
+		"show": true
+	},
+	"飞行火球预警 / 地火 / 虚色火痕": {
+		"en": "Fireball warning / ground fire / Void fire trail",
+		"show": true
+	},
+	"蓝色漩涡 · 预警与深浅渐变": {
+		"en": "Blue vortex · warning & depth gradient",
+		"show": true
+	},
+	"竖向水墙 · 缺口与预警": {
+		"en": "Vertical water wall · gap & warning",
+		"show": true
+	},
+	"横向水墙 · 缺口与激活": {
+		"en": "Horizontal water wall · gap & active",
+		"show": true
+	},
+	"藤蔓穿刺 · 红 / 绿 / 虚线预警": {
+		"en": "Vine strike · red / green / dashed warning",
+		"show": true
+	},
+	"方阵细激光 · 绿预警 / 红激活": {
+		"en": "Grid thin laser · green warning / red active",
+		"show": true
+	},
+	"藤蔓方阵 · 激光发射点高亮": {
+		"en": "Vine Grid · laser emitter highlight",
+		"show": true
+	},
+	"虚色之核转场 · 三色旋转激光": {
+		"en": "Void Core transition · three-color rotating lasers",
+		"show": true
+	},
+	"赤焰三角 · 冲撞路径预警": {
+		"en": "Blaze Triangle · charge path warning",
+		"show": true
+	},
+	"赤焰三角 · 火焰环缺口预警": {
+		"en": "Blaze Triangle · fire ring gap warning",
+		"show": true
+	},
+	"潮汐圆环 · 泡泡生成位置": {
+		"en": "Tide Ring · bubble spawn points",
+		"show": true
+	},
+	"虚色之核 · 冲撞预警": {
+		"en": "Void Core · charge warning",
+		"show": true
+	},
+	"场地 · 地板、掩体纹理及锁定出口": {
+		"en": "Arena · floor, cover texture & locked exit",
+		"show": true
+	},
+	"场地 · 暗门、开放出口和刷怪标记": {
+		"en": "Arena · hidden door, open exit & spawn marks",
+		"show": true
+	},
+	"对照场地 · 色区与障碍物": {
+		"en": "Baseline arena · color zones & obstacles",
+		"show": true
+	},
+	"补给": {
+		"en": "Supply",
+		"show": true
+	},
+	"原始照明": {
+		"en": "Original lighting",
+		"show": true
+	},
+	"标准亮度": {
+		"en": "Standard",
+		"show": true
+	},
+	"较亮": {
+		"en": "Brighter",
+		"show": true
+	},
+	"较暗": {
+		"en": "Darker",
+		"show": true
+	},
+	"关闭光照": {
+		"en": "Lighting off",
+		"show": true
+	},
+	"玩家 · 破韧环 / 硬直 / 虚弱": {
+		"en": "Player · guard-break ring / stun / weakness",
+		"show": true
+	},
+	"玩家 · 溅色锁色": {
+		"en": "Player · stain lock",
+		"show": true
+	},
+	"玩家 · 换色扩散与冷却": {
+		"en": "Player · color-switch ripple & cooldown",
+		"show": true
+	},
+	"玩家 · 拖尾与吸收光环": {
+		"en": "Player · trail & pickup aura",
+		"show": true
+	},
+	"颜料吸附 · 提升环与轨迹": {
+		"en": "Paint magnet · lift ring & path",
+		"show": true
+	},
+	"玩家 · 剑的攻击前摇": {
+		"en": "Player · sword wind-up",
+		"show": true
+	},
+	"玩家 · 受伤闪白 / 免疫 / 顶住": {
+		"en": "Player · hit flash / immune / braced",
+		"show": true
+	},
+	"敌人 · 近战弧与远程瞄准": {
+		"en": "Enemy · melee arc & ranged aim",
+		"show": true
+	},
+	"敌人 · 冲刺蓄力与变色蓄力": {
+		"en": "Enemy · dash charge & color-change charge",
+		"show": true
+	},
+	"敌人 · 晕厥 / 减速 / 停顿": {
+		"en": "Enemy · stun / slow / hit-stop",
+		"show": true
+	},
+	"敌人 · 血条、闪白、免疫、顶住": {
+		"en": "Enemy · HP bar, hit flash, immune, braced",
+		"show": true
+	},
+	"克制背光 · 同色浅光 / 黑光 / 无": {
+		"en": "Counter backlight · same-color glow / black glow / none",
+		"show": true
+	},
+	"伤害跳字 · 克制 / 平级 / 被克制": {
+		"en": "Damage numbers · counter / neutral / countered",
+		"show": true
+	},
+	"赤焰三角和虚色之核 · 撞墙火星": {
+		"en": "Blaze Triangle & Void Core · wall-hit sparks",
+		"show": true
+	},
+	"赤焰三角和潮汐圆环 · 转阶段": {
+		"en": "Blaze Triangle & Tide Ring · phase change",
+		"show": true
+	},
+	"藤蔓方阵和虚色之核 · 转阶段": {
+		"en": "Vine Grid & Void Core · phase change",
+		"show": true
+	},
+	"第 3 关 · 双色 Boss\n1/1 波": {
+		"en": "Stage 3 · Two-Color Boss\nWave 1/1",
+		"show": true
+	},
+	"这是潮汐圆环 Boss 的关卡和阶段介绍": {
+		"en": "Stage and phase notes for the Tide Ring boss",
+		"show": true
+	},
+	"阶段 1": {
+		"en": "Phase 1",
+		"show": true
+	},
+	"接近武器按 E 交换": {
+		"en": "Get close to a weapon and press E to swap",
+		"show": true
+	},
+	"Shift · 试试切换克制色": {
+		"en": "Shift · Try switching to the counter color",
+		"show": true
+	},
+	"到达存档点": {
+		"en": "Checkpoint reached",
+		"show": true
+	},
+	"换色轮盘": {
+		"en": "Color wheel",
+		"show": true
+	},
+	"武器轮盘": {
+		"en": "Weapon wheel",
+		"show": true
+	},
+	"Esc 暂停": {
+		"en": "Esc pause",
+		"show": true
+	},
+	"能力二选一": {
+		"en": "Ability choice",
+		"show": true
+	},
+	"结算提示": {
+		"en": "Result screen",
+		"show": true
+	},
+	"1 → 2 → [3] → 4（岔路 S）→ 5 → 通关": {
+		"en": "1 → 2 → [3] → 4 (side path S) → 5 → Finish",
+		"show": true
+	},
+	"视觉展示 · 参数设置": {
+		"en": "Visual showcase · Parameters",
+		"show": true
+	},
+	"按 R 回到存档点\n按 Esc 关闭展示": {
+		"en": "Press R to return to the checkpoint\nPress Esc to close the showcase",
+		"show": true
+	},
+	"回到第 4 关 · 走右边出口去下一关，或从上方暗门再进宝库": {
+		"en": "Back to Stage 4 · Take the exit on the right to move on, or the hidden door at the top to re-enter the vault",
+		"show": true
+	},
+	"血": {
+		"en": "HP",
+		"show": true
+	}
+}

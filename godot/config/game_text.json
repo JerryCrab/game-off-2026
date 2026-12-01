@@ -11,6 +11,10 @@
 	"换色": {"en": "Color Shift", "show": true},
 	"武器与能力拾取": {"en": "Weapon and Ability Pickup", "show": true},
 	"Boss 击败": {"en": "Boss Defeated", "show": true},
+	"网页版的显示尺寸由页面决定。可使用游戏页面的全屏按钮。": {
+		"en": "The page controls the web game's size. Use the page's fullscreen button.",
+		"show": true
+	},
 	"当前由 Godot 编辑器控制窗口。请在 Game 菜单关闭下次运行时嵌入游戏，然后重新运行以更改显示设置。": {
 		"en": "The Godot editor controls this window. In the Game menu, turn off Embed Game on Next Play, then run the game again to change display settings.",
 		"show": true

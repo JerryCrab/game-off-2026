@@ -9,6 +9,7 @@ const ACTION_SIZE := Vector2(132, 36)
 const ACTION_GAP := 16
 const PREFERENCES := "user://rogue-display.cfg"
 const EMBEDDED_NOTE := "当前由 Godot 编辑器控制窗口。请在 Game 菜单关闭下次运行时嵌入游戏，然后重新运行以更改显示设置。"
+const WEB_NOTE := "网页版的显示尺寸由页面决定。可使用游戏页面的全屏按钮。"
 const DEFAULT_SIZE := Vector2i(1280, 720)
 const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(640, 360), Vector2i(960, 540), Vector2i(1024, 768), Vector2i(1280, 720),
@@ -71,7 +72,7 @@ func _ready() -> void:
 	_mode.name = "DisplayMode"
 	_mode.add_item(GameText.t("窗口化"))
 	_mode.add_item(GameText.t("当前显示器全屏"))
-	_mode.disabled = Engine.is_embedded_in_editor()
+	_mode.disabled = OS.has_feature("web") or Engine.is_embedded_in_editor()
 	_mode.item_selected.connect(func(_index: int) -> void: _update_edits())
 	controls.add_child(_mode)
 	_label(controls, "窗口分辨率")
@@ -96,7 +97,7 @@ func _ready() -> void:
 	content.add_child(actions)
 	var apply := _button(actions, "应用并预览", "ApplyDisplay")
 	apply.pressed.connect(_apply_edits)
-	apply.disabled = visual_preview or Engine.is_embedded_in_editor()
+	apply.disabled = visual_preview or _mode.disabled
 	if not embedded:
 		_button(actions, "返回", "BackDisplay").pressed.connect(back_requested.emit)
 	if not apply.disabled and DisplayServer.get_name() != "headless":
@@ -169,6 +170,8 @@ func open() -> void:
 	_resolution.select(RESOLUTIONS.find(_nearest_preset(fallback, available)))
 	_update_edits()
 	_note_key = EMBEDDED_NOTE if Engine.is_embedded_in_editor() else ""
+	if OS.has_feature("web"):
+		_note_key = WEB_NOTE
 	refresh_language()
 	_sync_volume()
 	show()
@@ -199,7 +202,7 @@ func refresh_language() -> void:
 
 
 func _apply_edits() -> void:
-	if visual_preview or Engine.is_embedded_in_editor() or DisplayServer.get_name() == "headless":
+	if visual_preview or _mode.disabled or DisplayServer.get_name() == "headless":
 		return
 	if _mode.selected == 0 and _resolution.selected >= 0:
 		_remembered_size = RESOLUTIONS[_resolution.selected]

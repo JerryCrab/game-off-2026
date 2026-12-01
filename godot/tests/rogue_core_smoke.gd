@@ -28,6 +28,9 @@ func _run() -> void:
 	_round.call("_choose_room", Rooms.index_of("5"))
 	await scene_changed
 	_round = current_scene
+	var no_rare: Array[ShooterUpgrade] = []
+	_round.set("rare_pool", no_rare)
+	_round.set("upgrade_pool", no_rare)
 	_core = _round.get("_boss")
 	_player = _round.find_child("Player", true, false)
 	var arena := _round.find_child("Arena", true, false) as RogueArena
@@ -273,7 +276,7 @@ func _test_fire_and_summons() -> void:
 	_player.global_position = CENTER + Vector2(46.0, 0.0)
 	_core._contact_left = 0.0
 	await _ticks(3)
-	var expected_damage := 12.0 * float(_player.experiment_settings.damage_multipliers[Hue.BLACK][Hue.WHITE])
+	var expected_damage := float(_core.settings["contact_damage"]) * float(_player.experiment_settings.damage_multipliers[Hue.BLACK][Hue.WHITE])
 	_check(is_equal_approx(_player.health, 100.0 - expected_damage) and _player.splash_time_left() > 0.0
 		and _player.combat_color in ShooterColor.PIGMENTS, "Black phase-two contact splashes a random primary pigment")
 	_player.global_position = CENTER + Vector2(250.0, 120.0)
@@ -300,7 +303,8 @@ func _test_fire_and_summons() -> void:
 	_check(_core._second_wave and _round.call("_alive_count") == 5 and not _round.get("_summon_pending"),
 		"At four living minions, the first wave queues no spawns")
 	var minion := enemies.get_child(1) as ShooterEnemy
-	minion.take_damage(minion.health)
+	minion.receive_attack(1.0, minion.combat_color)
+	_check(minion.one_hit and minion.health == 0.0, "A summoned minion dies to any single hit, even 1 same-color damage")
 	await _until(func() -> bool: return _round.get("_summon_pending"), 55)
 	pending = _round.get("_pending")
 	_check(pending.size() == 1, "A death between waves frees exactly one slot for the second wave")
@@ -318,19 +322,27 @@ func _test_fire_and_summons() -> void:
 	_core.take_damage(_core.health)
 	var world := _round.get("_world") as Node2D
 	var bursts := world.get_children().filter(func(node: Node) -> bool: return node is ShooterDeathBurst)
-	var burst := bursts.back() as ShooterDeathBurst if not bursts.is_empty() else null
+	# Minions cleared with the core add their own small bursts, so pick the largest one.
+	var burst: ShooterDeathBurst = null
+	for node: ShooterDeathBurst in bursts:
+		if burst == null or node.amount > burst.amount:
+			burst = node
 	_check(burst != null and burst.amount > 24, "Core defeat spawns a boss-sized GPU burst")
 	await _ticks(100)
 	_check(not is_instance_valid(burst), "A completed death burst is removed from the world")
 	var arena := _round.find_child("Arena", true, false) as RogueArena
-	_check(not arena.exit_open and _round.call("_alive_count") == 3 and not _round.get("_summon_pending"),
-		"Core defeat cancels the pending summon and the three live melee enemies keep the exit closed")
-	_round.call("_kill_all_enemies")
-	await _ticks(4)
-	_check(arena.exit_open, "Defeating the remaining summons opens the exit")
-	_player.global_position = RogueArena.EXIT_DOOR.get_center() - Vector2(12, 0)
+	_check(_round.call("_alive_count") == 0 and not _round.get("_summon_pending"),
+		"Core defeat cancels the pending summon and clears the live melee enemies")
+	await _until(func() -> bool: return _round.get_node_or_null("HUD/VictoryScreen") != null, 180)
+	_check(current_scene == _round and paused and _round.get_node_or_null("HUD/VictoryScreen") != null,
+		"Clearing the final encounter freezes the room under the victory page")
+	var replay := current_scene.find_child("PlayAgain", true, false) as Button
+	_check(replay != null and replay.is_visible_in_tree(), "The victory page offers a new run")
+	if replay == null:
+		return
+	replay.pressed.emit()
 	await scene_changed
-	_check(current_scene.get("room_index") == Rooms.index_of("1"), "Final exit finishes the run and returns to the tutorial")
+	_check(not paused and current_scene.get("room_index") == Rooms.index_of("1"), "Replay starts a fresh run in the tutorial")
 
 
 func _until(condition: Callable, limit: int) -> void:

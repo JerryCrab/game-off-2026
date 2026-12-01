@@ -16,9 +16,9 @@ signal move_changed
 enum Move { NONE, KNIFE, SWORD, PISTOL, SHOTGUN, AUTO, DASH, BACKFLIP, PARRY }
 enum Step { REST, WINDUP, ACTIVE }
 
-const LABELS := {
-	Move.NONE: "", Move.KNIFE: "小刀", Move.SWORD: "剑", Move.PISTOL: "手枪", Move.SHOTGUN: "散弹枪",
-	Move.AUTO: "自动枪", Move.DASH: "冲刺", Move.BACKFLIP: "回跳", Move.PARRY: "招架！",
+static var LABELS := {
+	Move.NONE: "", Move.KNIFE: GameText.t("小刀"), Move.SWORD: GameText.t("剑"), Move.PISTOL: GameText.t("手枪"), Move.SHOTGUN: GameText.t("散弹枪"),
+	Move.AUTO: GameText.t("自动枪"), Move.DASH: GameText.t("冲刺"), Move.BACKFLIP: GameText.t("回跳"), Move.PARRY: GameText.t("招架！"),
 }
 ## 连招表：ID → 招式顺序。
 const COMBOS := {
@@ -100,14 +100,14 @@ func _value(field: String) -> float:
 
 func current_label() -> String:
 	if not _engaged:
-		return "守着宝库"
+		return GameText.t("守着宝库")
 	var names: Array[String] = []
 	if move != Move.NONE:
 		names.append(LABELS[move])
 	for next in _combo:
 		names.append(LABELS[next])
 	if names.is_empty():
-		return "观察"
+		return GameText.t("观察")
 	return " → ".join(names)
 
 

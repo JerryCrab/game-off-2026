@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resources/upgrades/rare_chain.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -9,3 +10,4 @@ title = "连锁反应"
 description = "用克制色打死的怪会炸开，对周围敌人造成同色伤害；炸死的怪如果也被克制，会接着炸。"
 rarity = 1
 max_stacks = 1
+icon = ExtResource("2")

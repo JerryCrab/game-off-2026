@@ -40,6 +40,11 @@ func _bind() -> void:
 	_round = current_scene as Node2D
 	_world = _round.get_node("BattleViewport/World")
 	_player = _world.get_node("Player")
+	# Isolate Boss mechanics from randomized ability bonuses and pigment-drop healing.
+	var no_upgrades: Array[ShooterUpgrade] = []
+	_round.set("upgrade_pool", no_upgrades)
+	_round.set("rare_pool", no_upgrades)
+	CFG.current()["globals"]["boss_shed_step"] = 0.0
 	_boss = _round.get("_boss")
 
 
@@ -59,9 +64,10 @@ func _test_route() -> void:
 	_bind()
 	var rolled := _boss.variant
 	var arena := _world.get_node("Arena") as RogueArena
+	var entry_health := maxf(73.0, ceilf(_player.max_health * CFG.value("boss_entry_heal") / 100.0))
 	_check(rolled in ROOMS.MID_BOSS_CHOICES and _round.get("room_index") == ROOMS.index_of("3")
-		and arena.cover_boxes().is_empty() and not arena.exit_open and _player.health == 73.0,
-		"Main route enters its rolled stage-three Boss with carried health and a locked exit")
+		and arena.cover_boxes().is_empty() and not arena.exit_open and _player.health == entry_health,
+		"Main route enters its rolled stage-three Boss with the configured entry healing and a locked exit")
 	_round.call("_respawn_at_checkpoint")
 	await scene_changed
 	_bind()
@@ -292,12 +298,17 @@ func _test_tide() -> void:
 	_boss.force_move(Move.BUBBLES)
 	await _until_state(State.REST, 90)
 	var bubble := _boss.attack_root.get_child(0) as ShooterRogueBossBubble
+	var weak_target := _boss.attack_root.get_child(1) as ShooterRogueBossBubble
 	_check(bubble != null and _boss.attack_root.get_child_count() == 4 and bubble.duration > 7.9,
 		"Tide releases four targetable bubbles with an eight-second lifetime")
 	if bubble != null:
 		bubble.receive_attack(99, WHITE)
 		await _ticks(2)
 		_check(not is_instance_valid(bubble), "Damage breaks a bubble")
+	if weak_target != null:
+		weak_target.receive_attack(1.0, BLUE)
+		await _ticks(2)
+		_check(not is_instance_valid(weak_target), "Any single hit pops a bubble, even 1 same-color damage")
 	_boss.clear_attacks()
 	await _ticks(2)
 	_player.global_position = center
@@ -352,7 +363,8 @@ func _test_tide() -> void:
 		green = green and (enemy == _boss or enemy.combat_color == GREEN)
 	_check(not arena.exit_open and _round.call("_alive_count") == 5 and green, "Four green reinforcements join the boss")
 	var minion := enemies.get_child(1) as ShooterEnemy
-	minion.take_damage(minion.health)
+	minion.receive_attack(1.0, GREEN)
+	_check(minion.one_hit and minion.health == 0.0, "A summoned minion dies to any single hit, even 1 same-color damage")
 	await _ticks(65)
 	_check(_round.call("_alive_count") == 4 and not _round.get("_summon_pending"),
 		"A dead minion leaves a vacancy during the random wait")
@@ -365,13 +377,14 @@ func _test_tide() -> void:
 			break
 		await physics_frame
 	_check(_round.get("_summon_pending"), "Replacement uses a spawn warning after the random wait")
+	var stray := _round.call("_spawn_projectile", _player.global_position + Vector2(200, 0), Vector2.LEFT, false,
+		5.0, GREEN) as ShooterProjectile
 	_boss.take_damage(_boss.health)
+	_check(_round.call("_alive_count") == 0 and stray != null and stray.is_queued_for_deletion(),
+		"Boss defeat clears the living minions and enemy bullets at once")
 	await _ticks(220)
-	_check(not arena.exit_open and attacks.get_child_count() == 0 and _round.call("_alive_count") == 3,
-		"Boss defeat cancels pending reinforcements and leaves three living minions")
-	_round.call("_kill_all_enemies")
-	await _ticks(3)
-	_check(arena.exit_open, "Defeating remaining minions unlocks the exit")
+	_check(attacks.get_child_count() == 0 and not _round.get("_summon_pending") and arena.exit_open,
+		"Boss defeat cancels pending reinforcements and opens the exit")
 	_round.call("_respawn_at_checkpoint")
 	await scene_changed
 	_bind()
@@ -469,7 +482,8 @@ func _test_vine() -> void:
 	boss._choose_move()
 	_check(boss.state == State.WARNING and boss.active_move == Move.SWEEP, "Vine can select the sweep at close range")
 	await _until_state(State.REST, 55)
-	_check(_player.health == 82.0 and _player.player_state.push_left > 0.0 and _player.player_state.stagger_left == 0.0
+	var sweep_damage := float(boss.settings["sweep_damage"]) * float(damage_table[GREEN][WHITE])
+	_check(is_equal_approx(_player.health, 100.0 - sweep_damage) and _player.player_state.push_left > 0.0 and _player.player_state.stagger_left == 0.0
 		and boss.time_left == 0.0 and boss._move_cooldowns[Move.SWEEP] == 7.0,
 		"Sweep knocks the player back and starts a long cooldown with zero Boss recovery")
 	boss.take_damage(boss.health - boss.max_health * 0.5)
@@ -528,7 +542,10 @@ func _test_vine_lasers(boss: ShooterRogueVineBoss, first_hue: ShooterColor.Hue) 
 	var cell_position := boss.to_global(ShooterRogueVineBoss.CELLS[first_cell])
 	_check(cell_position.distance_to(first.start) < 0.6, "Laser activates from the rotating emitter's current position")
 	await _ticks(3)
-	_check(_player.health == 78.0 and attacks.get_child_count() == 1, "The locked laser deals one hit")
+	var damage_table := _player.experiment_settings.damage_multipliers
+	var laser_damage := float(boss.settings["laser_damage"])
+	var after_first := 100.0 - laser_damage * float(damage_table[first_hue][WHITE])
+	_check(is_equal_approx(_player.health, after_first) and attacks.get_child_count() == 1, "The locked laser deals one hit")
 	_player.global_position = boss.to_global(Vector2(-240, 165))
 	if boss.phase == 2:
 		await _until_state(State.WARNING, 35)
@@ -541,7 +558,8 @@ func _test_vine_lasers(boss: ShooterRogueVineBoss, first_hue: ShooterColor.Hue) 
 		_player.global_position = second.start.lerp(second.end, 0.5)
 		await _until_state(State.LASER_FIRE, 55)
 		await _ticks(3)
-		_check(_player.health == 56.0, "The second laser fires along its own warned path")
+		var after_second := after_first - laser_damage * float(damage_table[second_hue][WHITE])
+		_check(is_equal_approx(_player.health, after_second), "The second laser fires along its own warned path")
 	await _until_state(State.REST, 40)
 	var cooldown := 4.5 if boss.phase == 1 else 4.5 * 0.65
 	_check(attacks.get_child_count() == 0 and is_equal_approx(boss._move_cooldowns[Move.LASER] - boss.time_left, cooldown),
@@ -562,19 +580,36 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 	other.queue_free()
 	var midpoint := (vine.start + vine.end) * 0.5
 	var normal := vine.start.direction_to(vine.end).orthogonal()
+	var warning_shot := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
+		true, 10.0, WHITE) as ShooterProjectile
+	warning_shot.set_physics_process(false)
+	warning_shot._physics_process(0.14)
+	_check(not warning_shot.is_queued_for_deletion() and (warning_shot.global_position - midpoint).dot(normal) < 0.0,
+		"Player projectiles pass through the warning before the vine becomes solid")
+	_check(is_equal_approx(vine.health, 60.0), "Warning vines start at full health")
+	warning_shot.queue_free()
 	_player.global_position = midpoint + normal * 45.0
 	await _until_state(State.REST, 80)
 	var collision := _player.move_and_collide(-normal * 90.0)
 	_check(collision != null and collision.get_collider() == vine._barrier, "Active vine blocks the player")
 	await _ticks(6)
-	_check(_player.health == 82.0, "Touching a solid vine deals one tick of color damage")
+	var vine_damage := float(boss.settings["vine_damage"]) * float(_player.experiment_settings.damage_multipliers[GREEN][WHITE])
+	_check(is_equal_approx(_player.health, 100.0 - vine_damage), "Touching a solid vine deals one tick of color damage")
 	var shot := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
 		true, 10.0, WHITE) as ShooterProjectile
 	shot.set_physics_process(false)
 	shot._physics_process(0.14)
-	_check(not shot.is_queued_for_deletion() and (shot.global_position - midpoint).dot(normal) < 0.0,
-		"Player bullets pass through the same solid vine")
-	shot.queue_free()
+	_check(shot.is_queued_for_deletion(), "The solid vine intercepts a player projectile")
+	_check(is_equal_approx(vine.health, 50.0), "The first projectile damages the vine without removing it")
+	_player.global_position = midpoint + normal * 120.0
+	await _ticks(2)
+	var hostile := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
+		false, 10.0, WHITE) as ShooterProjectile
+	hostile.set_physics_process(false)
+	hostile._physics_process(90.0 / hostile.launch_speed)
+	_check(not hostile.is_queued_for_deletion() and (hostile.global_position - midpoint).dot(normal) < 0.0,
+		"Enemy bullets can still pass through the vine")
+	hostile.queue_free()
 	var walkable := RogueArena.ROOM.grow(-ShooterFighter.BODY_RADIUS - 0.25)
 	for wall_y in [walkable.position.y, walkable.end.y]:
 		var cross_at: Vector2 = Geometry2D.segment_intersects_segment(vine.start, vine.end,
@@ -583,6 +618,22 @@ func _test_vine_barriers(boss: ShooterRogueVineBoss) -> void:
 		var wall_collision := _player.move_and_collide(Vector2(90, 0), true)
 		_check(wall_collision != null and wall_collision.get_collider() == vine._barrier,
 			"Walking next to the room wall cannot bypass the vine endpoint")
+
+
+func _test_vine_destruction(vine: ShooterRogueVineField) -> void:
+	var midpoint := vine.to_global((vine.start + vine.end) * 0.5)
+	var normal := vine.start.direction_to(vine.end).orthogonal()
+	_player.global_position = midpoint + normal * 45.0
+	_player.strike_from(_player.global_position, -normal, 15.0, WHITE, 50.0, 0.6, null, true)
+	_check(is_equal_approx(vine.health, 35.0), "A melee swing also damages the vine")
+	var final_shot := _round.call("_spawn_projectile", midpoint + normal * 45.0, -normal,
+		true, 35.0, WHITE) as ShooterProjectile
+	final_shot.set_physics_process(false)
+	final_shot._physics_process(0.14)
+	_check(vine.is_queued_for_deletion() and final_shot.is_queued_for_deletion(), "A lethal hit destroys the vine")
+	await _ticks(2)
+	_check(not is_instance_valid(vine) and _player.move_and_collide(-normal * 90.0, true) == null,
+		"The destroyed vine no longer blocks movement")
 
 
 func _vine_spans_room(vine: ShooterRogueVineField) -> bool:
@@ -621,8 +672,10 @@ func _test_vine_seeds(boss: ShooterRogueVineBoss, sets: int) -> void:
 		and shots[7].is_equal_approx(player_directions[7]),
 		"Seeds re-aim on each wave and use one or two color sets by phase")
 	if sets == 1:
-		var vine := boss.attack_root.get_child(0) as ShooterRogueVineField
+		var vine := boss.attack_root.get_child(0) as ShooterRogueVineField if boss.attack_root.get_child_count() > 0 else null
 		_check(vine != null and vine.active_left > 5.0, "Vine remains solid through a later attack")
+		if vine != null:
+			await _test_vine_destruction(vine)
 	boss.projectile_requested.disconnect(observe)
 	boss.clear_attacks()
 	await _ticks(2)
@@ -634,6 +687,8 @@ func _test_config() -> void:
 	var field := menu.find_child("Rogue_boss_triangle_dash_damage", true, false) as SpinBox
 	_check(field != null and field.value == float(CFG.boss_stats("triangle")["dash_damage"]), "Boss controls load default values")
 	field.value = 38.0
+	var ramp := menu.find_child("Weapon1_spin_ramp_time", true, false) as SpinBox
+	ramp.value = ramp.min_value
 	var settings: Dictionary = menu.call("read_rogue")
 	_check(settings["bosses"]["triangle"]["dash_damage"] == 38.0, "Boss controls populate live settings")
 	var repo := ProjectSettings.globalize_path("res://../")
@@ -642,14 +697,17 @@ func _test_config() -> void:
 	var export_path := temp_dir.path_join("boss-smoke-%d.json" % OS.get_process_id())
 	var saved: String = menu.call("_save_rogue", export_path)
 	field.value = 27.0
+	ramp.value = 3.0
 	var loaded: String = menu.call("_load_rogue_file", export_path)
-	_check(saved.begins_with("已导出") and loaded.begins_with("肉鸽测试配置已导入") and field.value == 38.0,
-		"Boss tuning round-trips through exported JSON")
+	_check(saved == GameText.t("已导出肉鸽测试配置（含实验和肉鸽参数）。") and loaded.begins_with(GameText.t("肉鸽测试配置已导入，选择「继续」或「重开」应用。")) and field.value == 38.0
+		and is_equal_approx(ramp.value, 0.01), "Boss tuning and the minimum sword spin ramp round-trip through exported JSON")
 	var default_path := repo.path_join("rogue-config.json")
 	loaded = menu.call("_load_rogue_file", default_path)
-	_check(loaded.begins_with("肉鸽测试配置已导入") and not loaded.contains("缺") and field.value == 24.0,
+	var defaults: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(default_path))
+	var default_dash_damage: float = defaults["rogue"]["Rogue_boss_triangle_dash_damage"]
+	_check(loaded == GameText.t("肉鸽测试配置已导入，选择「继续」或「重开」应用。") and field.value == default_dash_damage,
 		"Checked-in team config provides every default")
-	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(default_path))
+	var old := defaults.duplicate(true)
 	var old_rogue: Dictionary = old["rogue"]
 	for key: String in old_rogue.keys():
 		if key.begins_with("Rogue_boss_") or key.begins_with("Rogue_room_3_"):
@@ -660,7 +718,7 @@ func _test_config() -> void:
 	file.close()
 	field.value = 48.0
 	loaded = menu.call("_load_rogue_file", export_path)
-	_check(loaded.begins_with("肉鸽测试配置已导入") and loaded.contains("缺") and field.value == 48.0,
+	_check(loaded.begins_with(GameText.t("肉鸽测试配置已导入，选择「继续」或「重开」应用。")) and loaded.length() > GameText.t("肉鸽测试配置已导入，选择「继续」或「重开」应用。").length() and field.value == 48.0,
 		"Older configs ignore the retired vine length and preserve current values for missing Boss fields")
 	DirAccess.remove_absolute(export_path)
 

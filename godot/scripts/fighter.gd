@@ -42,6 +42,8 @@ var last_attack_color := ShooterColor.Hue.WHITE
 var counter_dealt: Dictionary = {}
 ## 玩家「克制伤害」能力的加成，加在玩家打敌人时的克制倍率上（敌人打玩家不加）。由玩家在能力变化时设置。
 static var player_counter_bonus := 0.0
+## Boss 召唤的小怪和泡泡：任何武器、任何颜色打中一下就死（v0.6.45 策划定的）。
+var one_hit := false
 var facing := Vector2.RIGHT
 var combat_color: ShooterColor.Hue:
 	get: return _fighter_state.combat_color
@@ -104,6 +106,8 @@ func receive_attack(
 		return 0.0
 	last_attack_color = attack_color
 	var amount := resolve_attack_damage(base_damage, attack_color, impact_direction)
+	if one_hit:
+		return _receive_one_hit(amount, attack_color)
 	attack_received.emit(amount, attack_color)
 	if amount == 0:
 		immune_flash = IMMUNE_FLASH_TIME
@@ -113,6 +117,16 @@ func receive_attack(
 	if ShooterColor.relation(attack_color, combat_color) == ShooterColor.Relation.ADVANTAGE:
 		counter_dealt[attack_color] = float(counter_dealt.get(attack_color, 0.0)) + dealt
 	take_damage(amount)
+	return dealt
+
+
+## 一击必死：伤害数字显示剩余生命，玩家扣颜料、吸血、克制返还仍按这一下本来的伤害算。
+func _receive_one_hit(amount: float, attack_color: ShooterColor.Hue) -> float:
+	var dealt := minf(amount, health)
+	attack_received.emit(health, attack_color)
+	if dealt > 0.0 and ShooterColor.relation(attack_color, combat_color) == ShooterColor.Relation.ADVANTAGE:
+		counter_dealt[attack_color] = float(counter_dealt.get(attack_color, 0.0)) + dealt
+	take_damage(health)
 	return dealt
 
 
@@ -206,9 +220,9 @@ func draw_brace_feedback() -> void:
 		return
 	var alpha := minf(1.0, brace_flash / 0.15)
 	var tint := Color(0.86, 0.9, 0.95, alpha)
-	draw_string_outline(ThemeDB.fallback_font, Vector2(-32.0, -40.0), "顶住",
+	draw_string_outline(ThemeDB.fallback_font, Vector2(-32.0, -40.0), GameText.t("顶住"),
 		HORIZONTAL_ALIGNMENT_CENTER, 64.0, 14, 4, Color(0.05, 0.07, 0.09, alpha))
-	draw_string(ThemeDB.fallback_font, Vector2(-32.0, -40.0), "顶住",
+	draw_string(ThemeDB.fallback_font, Vector2(-32.0, -40.0), GameText.t("顶住"),
 		HORIZONTAL_ALIGNMENT_CENTER, 64.0, 14, tint)
 
 
@@ -218,5 +232,5 @@ func draw_immunity_feedback() -> void:
 	var alpha := minf(1.0, immune_flash / 0.12)
 	var tint := Color(ShooterColor.PALETTE[combat_color], alpha)
 	draw_circle(Vector2.ZERO, BODY_RADIUS + 7.0, tint, false, 2.0, true)
-	draw_string(ThemeDB.fallback_font, Vector2(-32.0, 36.0), "免疫",
+	draw_string(ThemeDB.fallback_font, Vector2(-32.0, 36.0), GameText.t("免疫"),
 		HORIZONTAL_ALIGNMENT_CENTER, 64.0, 14, tint)

@@ -10,6 +10,7 @@ static var _remembered_size := Vector2i.ZERO
 static var _fullscreen := false
 
 var visual_preview := false
+var embedded := false
 
 var _mode: OptionButton
 var _width: SpinBox
@@ -22,49 +23,58 @@ var _size_dirty := false
 
 func _ready() -> void:
 	hide()
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	color = Color(0.035, 0.056, 0.07, 0.86)
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 540
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#142128")
-	style.border_color = Color("#587780")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 20
-	style.content_margin_top = 16
-	style.content_margin_right = 20
-	style.content_margin_bottom = 16
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
+	var parent: Control = self
+	if embedded:
+		color = Color.TRANSPARENT
+		custom_minimum_size.y = 230
+	else:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		color = Color(0.035, 0.056, 0.07, 0.86)
+		var center := CenterContainer.new()
+		add_child(center)
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size.x = 540
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#142128")
+		style.border_color = Color("#587780")
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(8)
+		style.content_margin_left = 20
+		style.content_margin_top = 16
+		style.content_margin_right = 20
+		style.content_margin_bottom = 16
+		panel.add_theme_stylebox_override("panel", style)
+		center.add_child(panel)
+		parent = panel
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
-	panel.add_child(content)
-	_label(content, "显示设置").add_theme_font_size_override("font_size", 24)
+	parent.add_child(content)
+	if embedded:
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_label(content, GameText.t("显示设置")).add_theme_font_size_override("font_size", 24)
 	var controls := GridContainer.new()
 	controls.columns = 2
 	controls.add_theme_constant_override("v_separation", 10)
 	controls.add_theme_constant_override("h_separation", 24)
 	content.add_child(controls)
-	_label(controls, "显示模式")
+	_label(controls, GameText.t("显示模式"))
 	_mode = OptionButton.new()
 	_mode.name = "DisplayMode"
-	_mode.add_item("窗口化")
-	_mode.add_item("当前显示器全屏")
+	_mode.add_item(GameText.t("窗口化"))
+	_mode.add_item(GameText.t("当前显示器全屏"))
 	_mode.item_selected.connect(func(_index: int) -> void: _update_edits())
 	controls.add_child(_mode)
-	_width = _dimension(controls, "窗口宽度", "WindowWidth")
-	_height = _dimension(controls, "窗口高度", "WindowHeight")
+	_width = _dimension(controls, GameText.t("窗口宽度"), "WindowWidth")
+	_height = _dimension(controls, GameText.t("窗口高度"), "WindowHeight")
 	_note = _label(content, "")
 	var actions := HBoxContainer.new()
 	content.add_child(actions)
-	var apply := _button(actions, "应用并预览", "ApplyDisplay")
+	var apply := _button(actions, GameText.t("应用并预览"), "ApplyDisplay")
 	apply.pressed.connect(_apply_edits)
 	apply.disabled = visual_preview
-	_button(actions, "返回", "BackDisplay").pressed.connect(back_requested.emit)
+	if not embedded:
+		_button(actions, GameText.t("返回"), "BackDisplay").pressed.connect(back_requested.emit)
 	_save_timer = Timer.new()
 	_save_timer.one_shot = true
 	_save_timer.wait_time = 0.45
@@ -117,7 +127,7 @@ func open() -> void:
 	_width.value = size_to_show.x
 	_height.value = size_to_show.y
 	_update_edits()
-	_note.text = "显示器可用窗口区域 %d × %d px" % [available.x, available.y]
+	_note.text = GameText.f("显示器可用窗口区域 %d × %d px", [available.x, available.y])
 	show()
 	_mode.grab_focus()
 
@@ -146,7 +156,7 @@ func _apply_edits() -> void:
 		_remembered_size = _clamp_size(Vector2i(int(_width.value), int(_height.value)))
 	_fullscreen = _mode.selected == 1
 	_apply_window()
-	_note.text = "已应用 · 战斗使用原有逻辑像素"
+	_note.text = GameText.t("已应用 · 战斗使用原有逻辑像素")
 	_save_preferences()
 
 
@@ -217,7 +227,7 @@ func _save_preferences() -> void:
 	config.set_value("window", "size", _remembered_size)
 	config.set_value("window", "fullscreen", _fullscreen)
 	if config.save(PREFERENCES) != OK:
-		_note.text = "已预览 · 当前环境无法保存显示偏好"
+		_note.text = GameText.t("已预览 · 当前环境无法保存显示偏好")
 
 
 func _exit_tree() -> void:

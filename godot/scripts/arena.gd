@@ -103,11 +103,11 @@ func _draw() -> void:
 			draw_rect(region, Color(tint, 0.22))
 			draw_rect(region, Color(tint, 0.78), false, 2.0)
 			draw_string(ThemeDB.fallback_font, region.position + Vector2(0.0, region.size.y * 0.5 + 6.0),
-				ShooterColor.LABELS[hue] + "区", HORIZONTAL_ALIGNMENT_CENTER, region.size.x, 17, tint)
+				ShooterColor.LABELS[hue] + GameText.t("区"), HORIZONTAL_ALIGNMENT_CENTER, region.size.x, 17, tint)
 	if show_experiment_zones:
-		_draw_experiment_zone(EXPERIMENT_ZONES[0], "颜料补给区")
-		_draw_experiment_zone(EXPERIMENT_ZONES[1], "武器区")
-		_draw_experiment_zone(FIXED_SPAWN_REGION, "固定生成区")
+		_draw_experiment_zone(EXPERIMENT_ZONES[0], GameText.t("颜料补给区"))
+		_draw_experiment_zone(EXPERIMENT_ZONES[1], GameText.t("武器区"))
+		_draw_experiment_zone(FIXED_SPAWN_REGION, GameText.t("固定生成区"))
 		for point in FIXED_SPAWN_POINTS:
 			draw_circle(point, 4.0, Color("#49636b"), false, 1.0, true)
 	draw_rect(FIELD, Color("#6b8691"), false, 2.0)

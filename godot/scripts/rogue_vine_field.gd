@@ -1,6 +1,9 @@
 class_name ShooterRogueVineField
 extends Node2D
 
+const DAMAGEABLE_GROUP := &"shooter_breakable_vines"
+const HEALTH_DISPLAY_TIME := 1.0
+
 var target: ShooterPlayer
 var hue: ShooterColor.Hue
 var start: Vector2
@@ -12,14 +15,21 @@ var splash_duration := 0.0
 var warning_left: float
 var active_left: float
 var blocks_player: bool
+var max_health: float
+var health: float
 var _barrier: StaticBody2D
 var _hit_left := 0.0
+var _health_display_left := 0.0
+var _last_impact: Vector2
 
 
 func _ready() -> void:
 	z_index = 1
 	if not blocks_player:
 		return
+	health = max_health
+	if max_health > 0.0:
+		add_to_group(DAMAGEABLE_GROUP)
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_barrier = StaticBody2D.new()
 	_barrier.collision_layer = 0
@@ -50,6 +60,7 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 	_hit_left = maxf(0.0, _hit_left - delta)
+	_health_display_left = maxf(0.0, _health_display_left - delta)
 	if _hit_left == 0.0:
 		var player_at := to_local(target.global_position)
 		var contact := Geometry2D.get_closest_point_to_segment(player_at, start, end)
@@ -59,6 +70,43 @@ func _physics_process(delta: float) -> void:
 			target.receive_splash_attack(damage, hue, push_direction, splash_duration)
 			_hit_left = damage_interval
 	queue_redraw()
+
+
+func can_take_damage() -> bool:
+	return blocks_player and health > 0.0 and warning_left <= 0.0 and active_left > 0.0 and not is_queued_for_deletion()
+
+
+func take_player_damage(amount: float, impact: Vector2) -> void:
+	if amount <= 0.0 or not can_take_damage():
+		return
+	health = maxf(0.0, health - amount)
+	if health == 0.0:
+		hide()
+		set_physics_process(false)
+		_barrier.set_deferred("collision_layer", 0)
+		queue_free()
+		return
+	_last_impact = Geometry2D.get_closest_point_to_segment(to_local(impact), start, end)
+	_health_display_left = HEALTH_DISPLAY_TIME
+	queue_redraw()
+
+
+func melee_contact(origin: Vector2, aim: Vector2, reach: float, half_angle: float) -> Vector2:
+	var from := to_global(start)
+	var to := to_global(end)
+	var closest := Geometry2D.get_closest_point_to_segment(origin, from, to)
+	var reach_to_center := reach + radius
+	if origin.distance_squared_to(closest) > reach_to_center * reach_to_center:
+		return Vector2.INF
+	if absf(aim.angle_to(closest - origin)) <= half_angle:
+		return closest
+	# A swing can still clip a long vine where it crosses the edge of the arc.
+	for angle: float in [-half_angle, half_angle]:
+		var point: Variant = Geometry2D.segment_intersects_segment(
+			origin, origin + aim.rotated(angle) * reach_to_center, from, to)
+		if point != null:
+			return point
+	return Vector2.INF
 
 
 func _draw() -> void:
@@ -71,6 +119,11 @@ func _draw() -> void:
 	draw_circle(end, radius, fill, true, -1.0, true)
 	if blocks_player and not pending:
 		ShooterVfx.vine_strip(self, start, end, radius * 2.0, tint.lightened(0.12))
+		if _health_display_left > 0.0:
+			var bar := Rect2(_last_impact + Vector2(-22.0, -radius - 10.0), Vector2(44.0, 5.0))
+			draw_rect(bar, Color("#142128"))
+			bar.size.x *= health / max_health
+			draw_rect(bar, tint.lightened(0.45))
 		return
 	if not blocks_player:
 		var beam := end - start

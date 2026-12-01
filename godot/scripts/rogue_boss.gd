@@ -456,9 +456,12 @@ func _prepare_fireballs(aim: Vector2) -> void:
 	var heading := facing if aim.is_zero_approx() else aim
 	var spread := heading.orthogonal() * 69.0
 	var bounds := RogueArena.ROOM.grow(-14.0)
-	var margin := spread.abs() * 2.0
+	var count := clampi(int(settings.get("fireball_count", 5)), 1, 7)
+	var margin := spread.abs() * float(count / 2)
 	var center := target.global_position.clamp(bounds.position + margin, bounds.end - margin)
-	for offset in [0, 1, -1, 2, -2]:
+	var offsets := [0, 1, -1, 2, -2, 3, -3]
+	for index in count:
+		var offset: int = offsets[index]
 		var hazard := _field(ShooterRogueBossField.Kind.FIRE, center + spread * offset)
 		hazard.projectile_origin = global_position
 		hazard.radius = _seconds("fire_radius")
@@ -528,6 +531,7 @@ func _spawn_bubble(at: Vector2, hue: ShooterColor.Hue) -> void:
 	bubble.target = target
 	bubble.experiment_settings = experiment_settings
 	bubble.max_health = int(settings["bubble_health"])
+	bubble.one_hit = true
 	bubble.move_speed = _seconds("bubble_speed")
 	bubble.duration = _seconds("bubble_time")
 	bubble.damage = _seconds("bubble_damage")
@@ -567,9 +571,9 @@ func _draw_transition_marker(label_height: float) -> void:
 	ShooterVfx.centered(self, ShooterVfx.STATE_STAR, Vector2.ZERO, Vector2.ONE * (31.0 + pulse * 4.0),
 		Color(TRANSITION_LIGHT, 0.82 + pulse * 0.12))
 	draw_set_transform(Vector2.ZERO, -global_rotation)
-	draw_string_outline(ThemeDB.fallback_font, Vector2(-35, -label_height), "无敌",
+	draw_string_outline(ThemeDB.fallback_font, Vector2(-35, -label_height), GameText.t("无敌"),
 		HORIZONTAL_ALIGNMENT_CENTER, 70, 14, 4, Color("#101923"))
-	draw_string(ThemeDB.fallback_font, Vector2(-35, -label_height), "无敌",
+	draw_string(ThemeDB.fallback_font, Vector2(-35, -label_height), GameText.t("无敌"),
 		HORIZONTAL_ALIGNMENT_CENTER, 70, 14, TRANSITION_LIGHT)
 	draw_set_transform(Vector2.ZERO)
 
@@ -619,7 +623,7 @@ func _draw() -> void:
 	_draw_transition_marker(48.0 if _triangle() else 58.0)
 	if state == State.WALL_RECOVERY:
 		draw_set_transform(Vector2.ZERO, -global_rotation)
-		draw_string(ThemeDB.fallback_font, Vector2(-44, -47), "撞墙减速", HORIZONTAL_ALIGNMENT_CENTER, 88, 14, Color("#f2c14e"))
+		draw_string(ThemeDB.fallback_font, Vector2(-44, -47), GameText.t("撞墙减速"), HORIZONTAL_ALIGNMENT_CENTER, 88, 14, Color("#f2c14e"))
 	if state == State.WARNING:
 		draw_set_transform(Vector2.ZERO, -rotation)
 		var bounds := Rect2(-33, -51.0 if _triangle() else -TIDE_RADIUS - 16.0, 66, 5)

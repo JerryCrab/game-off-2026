@@ -22,7 +22,7 @@ func _draw() -> void:
 	draw_rect(tile, Color("#1e323b"))
 	draw_rect(tile, Color("#f2c14e") if lost else Color("#6b8995"), false, 2.5 if lost else 1.5)
 	if lost:
-		draw_string(ThemeDB.fallback_font, Vector2(-35, -20), "遗落",
+		draw_string(ThemeDB.fallback_font, Vector2(-35, -20), GameText.t("遗落"),
 			HORIZONTAL_ALIGNMENT_CENTER, 70.0, 13, Color("#f2c14e"))
 	if weapon.projectile_count == 0:
 		var length := 16.0 if weapon.kind == ShooterWeapon.Kind.KNIFE else 22.0

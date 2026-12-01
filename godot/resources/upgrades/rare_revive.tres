@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ShooterUpgrade" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/upgrade.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resources/upgrades/rare_revive.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -9,3 +10,4 @@ title = "不屈"
 description = "倒下时以一半生命原地站起一次（1 秒无敌）。用掉后这项能力消失，之后才可能再掉。"
 rarity = 1
 max_stacks = 1
+icon = ExtResource("2")

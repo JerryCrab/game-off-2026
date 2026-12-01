@@ -210,6 +210,17 @@ func equip_slot(index: int) -> bool:
 	return true
 
 
+## 按持有槽位循环切换，沿用装备入口的出招限制。
+func cycle_weapon_slots(direction: int) -> bool:
+	var slots := weapon_slots()
+	if not weapon_inventory or slots.size() <= 1 or wheel_open() or weapon_wheel_open():
+		return false
+	var index := slots.find(weapon)
+	if index < 0:
+		return equip_slot(0 if direction > 0 else slots.size() - 1)
+	return equip_slot(posmod(index + direction, slots.size()))
+
+
 ## 运行时注册武器切换按键（Tab、数字键 1–9），用输入动作判断，按下和松开落在同一帧时也不会漏掉一次单击。
 static func _ensure_weapon_actions() -> void:
 	if InputMap.has_action(&"weapon_cycle"):
@@ -720,6 +731,7 @@ func spin_strike_from(origin: Vector2, from: float, sweep: float, scale: float, 
 			sword.hit_stun)
 		if sword.hit_slow > 0.0 and enemy.has_method("apply_slow"):
 			enemy.call("apply_slow", sword.hit_slow, sword.slow_time)
+	_strike_vines(origin, blade, sword.reach, sweep * 0.5, damage, hits, now)
 	return dealt
 
 
@@ -868,6 +880,7 @@ func strike_from(origin: Vector2, aim: Vector2, damage: float, hue: ShooterColor
 				enemy.colored_knockback(direction * melee_weapon.knockback * push_scale, melee_weapon.hit_stun, hue)
 		if melee_weapon != null and melee_weapon.hit_slow > 0.0 and enemy.has_method("apply_slow"):
 			enemy.call("apply_slow", melee_weapon.hit_slow, melee_weapon.slow_time)
+	_strike_vines(origin, aim, reach, half_angle, damage)
 	if knife:
 		for node in get_tree().get_nodes_in_group(&"shooter_projectiles"):
 			var projectile := node as ShooterProjectile
@@ -875,6 +888,18 @@ func strike_from(origin: Vector2, aim: Vector2, damage: float, hue: ShooterColor
 				projectile.set_physics_process(false)
 				projectile.queue_free()
 	return dealt
+
+
+func _strike_vines(origin: Vector2, aim: Vector2, reach: float, half_angle: float, damage: float,
+		hits: Dictionary = {}, now := 0.0) -> void:
+	for vine: ShooterRogueVineField in get_tree().get_nodes_in_group(ShooterRogueVineField.DAMAGEABLE_GROUP):
+		var id := vine.get_instance_id()
+		if not vine.can_take_damage() or now - float(hits.get(id, -INF)) < SPIN_REHIT:
+			continue
+		var impact := vine.melee_contact(origin, aim, reach, half_angle)
+		if impact.is_finite() and _clear_between(origin, impact):
+			hits[id] = now
+			vine.take_player_damage(damage, impact)
 
 
 func _knife_kills(enemy: ShooterFighter) -> bool:
@@ -1156,7 +1181,7 @@ func _draw() -> void:
 	draw_brace_feedback()
 	if player_state.splash_left > 0.0:
 		var splash_tint := ShooterColor.PALETTE[combat_color]
-		var splash_text := "溅色 · 不能换色 %.1fs" % (ceilf(player_state.splash_left * 10.0) / 10.0)
+		var splash_text := GameText.f("溅色 · 不能换色 %.1fs", (ceilf(player_state.splash_left * 10.0) / 10.0))
 		draw_circle(Vector2.ZERO, BODY_RADIUS + 7.0, splash_tint, false, 3.0, true)
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-90, -46), splash_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 180, 15, 4, Color("#121820"))
@@ -1167,13 +1192,13 @@ func _draw() -> void:
 	if _revive_guard > 0.0:
 		draw_arc(Vector2.ZERO, BODY_RADIUS + 9.0, 0.0, TAU, 32, Color("#ffe299", _revive_guard / REVIVE_GUARD), 3.0, true)
 	if player_state.parry_left > 0.0:
-		var parry_text := "招架！硬直 %.1fs" % (ceilf(player_state.parry_left * 10.0) / 10.0)
+		var parry_text := GameText.f("招架！硬直 %.1fs", (ceilf(player_state.parry_left * 10.0) / 10.0))
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-80, -40), parry_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 4, Color("#121820"))
 		draw_string(ThemeDB.fallback_font, Vector2(-80, -40), parry_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color("#ffe299"))
 	if player_state.bleed_left > 0.0:
-		var bleed_text := "流血 %.1fs" % (ceilf(player_state.bleed_left * 10.0) / 10.0)
+		var bleed_text := GameText.f("流血 %.1fs", (ceilf(player_state.bleed_left * 10.0) / 10.0))
 		for drop in range(3):
 			var at := Vector2(-8.0 + drop * 8.0, BODY_RADIUS + 4.0 + fposmod(_body_glow_time * 30.0 + drop * 7.0, 14.0))
 			draw_circle(at, 2.2, BLEED_TINT, true, -1.0, true)
@@ -1182,7 +1207,7 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(-60, 46), bleed_text,
 			HORIZONTAL_ALIGNMENT_CENTER, 120, 14, BLEED_TINT)
 	if player_state.weakness_left > 0.0:
-		var marker := "硬直 · 虚弱 %.1fs" if player_state.stagger_left > 0.0 else "虚弱 %.1fs"
+		var marker := GameText.t("硬直 · 虚弱 %.1fs") if player_state.stagger_left > 0.0 else GameText.t("虚弱 %.1fs")
 		var seconds := ceilf(player_state.weakness_left * 10.0) / 10.0
 		draw_circle(Vector2.ZERO, BODY_RADIUS + 4.0, WEAKNESS_TINT, false, 2.0, true)
 		draw_string_outline(ThemeDB.fallback_font, Vector2(-72, -28), marker % seconds,
@@ -1208,7 +1233,7 @@ func _draw_spin() -> void:
 	var blade := Vector2.from_angle(_spin_angle)
 	draw_line(blade * (BODY_RADIUS + 2.0), blade * reach, Color(tint.lightened(0.35), 0.95), 5.0, true)
 	draw_line(blade * (BODY_RADIUS + 2.0), blade * reach, Color("#fff6e6"), 1.6, true)
-	var text := "旋转 %.1f / %.0fs" % [_spin_time, sword.spin_max_time]
+	var text := GameText.f("旋转 %.1f / %.0fs", [_spin_time, sword.spin_max_time])
 	draw_string_outline(ThemeDB.fallback_font, Vector2(-70, -reach - 8.0), text,
 		HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color("#121820"))
 	draw_string(ThemeDB.fallback_font, Vector2(-70, -reach - 8.0), text,
@@ -1220,7 +1245,7 @@ func _draw_dizzy() -> void:
 	for index in range(3):
 		var at := Vector2(0.0, -BODY_RADIUS - 12.0) + Vector2.from_angle(turn + TAU * index / 3.0) * Vector2(16.0, 6.0)
 		draw_circle(at, 3.0, Color("#ffe299"), true, -1.0, true)
-	var text := "眩晕 %.1fs" % (ceilf(player_state.dizzy_left * 10.0) / 10.0)
+	var text := GameText.f("眩晕 %.1fs", (ceilf(player_state.dizzy_left * 10.0) / 10.0))
 	draw_string_outline(ThemeDB.fallback_font, Vector2(-60, -40), text,
 		HORIZONTAL_ALIGNMENT_CENTER, 120, 15, 4, Color("#121820"))
 	draw_string(ThemeDB.fallback_font, Vector2(-60, -40), text,

@@ -5,7 +5,11 @@ extends Resource
 ## 目标是白色、黑色或没有那种颜料时按白色算。
 enum Kind { KNIFE, SWORD, PISTOL, AUTOMATIC, SHOTGUN, RAINBOW }
 
-@export var title: String
+## 资源文件里写中文原文，载入时经 GameText 换成当前语言（v0.6.47）。
+@export var title: String:
+	set(value):
+		title = GameText.t(value)
+@export var thumbnail: Texture2D
 ## 特殊武器（彩虹枪）：不进常驻武器栏，单独占最后一格；拿到另一把特殊武器时旧的留在地上，阵亡时掉在原地。
 @export var special := false
 @export var kind: Kind

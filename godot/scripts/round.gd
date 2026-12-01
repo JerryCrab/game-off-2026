@@ -46,6 +46,7 @@ var _pigment_bars: Dictionary[ShooterColor.Hue, ProgressBar]
 
 
 func _ready() -> void:
+	GameText.translate_tree(self)
 	get_window().content_scale_size = Vector2i(1024, 720)
 	_spawn_shape.radius = ShooterArena.BODY_RADIUS + 4.0
 	_player.tuning = _tuning
@@ -91,7 +92,7 @@ func _setup_pigment_experiment() -> void:
 	_update_weapon_hud()
 	_health_bar.step = 0.0
 	_coin_text.hide()
-	$HUD/Status/Controls.text = "WASD  左键攻击  E 换装  左 Shift 换色  Esc"
+	$HUD/Status/Controls.text = GameText.t("WASD  左键攻击  E 换装  左 Shift 换色  Esc")
 	for hue: ShooterColor.Hue in ShooterColor.PIGMENTS:
 		var slot := HBoxContainer.new()
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -145,12 +146,12 @@ func _apply_experiment_menu(restart: bool) -> void:
 	var fixed := settings.strategy == ShooterExperimentSettings.SpawnStrategy.FIXED
 	var queue_batch := _experiment_menu.batch_queued and fixed
 	if fixed and settings.batch_size() > ShooterArena.FIXED_SPAWN_POINTS.size():
-		_experiment_menu.show_message("共 %d 只，固定出生点最多 %d 个。请减少数量。" % [
+		_experiment_menu.show_message(GameText.f("共 %d 只，固定出生点最多 %d 个。请减少数量。", [
 			settings.batch_size(), ShooterArena.FIXED_SPAWN_POINTS.size(),
-		])
+		]))
 		return
 	if queue_batch and not restart and not _fixed_points_clear(settings.batch_size()):
-		_experiment_menu.show_message("玩家挡住了固定出生点。请用重开，或继续后移开再生成。")
+		_experiment_menu.show_message(GameText.t("玩家挡住了固定出生点。请用重开，或继续后移开再生成。"))
 		_experiment_menu.batch_queued = false
 		return
 
@@ -234,7 +235,7 @@ func _clear_encounter() -> void:
 func _clear_enemies_from_menu() -> void:
 	_clear_encounter()
 	_update_spawn_status()
-	_experiment_menu.show_message("已清除场上怪物和敌弹。")
+	_experiment_menu.show_message(GameText.t("已清除场上怪物和敌弹。"))
 
 
 func _clear_drops_from_menu() -> void:
@@ -243,12 +244,12 @@ func _clear_drops_from_menu() -> void:
 		if pickup.kind != ShooterPickup.Kind.PIGMENT_BARREL:
 			_pickups.remove_child(pickup)
 			pickup.queue_free()
-	_experiment_menu.show_message("已清除掉落物，颜料桶保留。")
+	_experiment_menu.show_message(GameText.t("已清除掉落物，颜料桶保留。"))
 
 
 func _refill_from_menu() -> void:
 	_player.refill_pigments()
-	_experiment_menu.show_message("三色颜料已补满。")
+	_experiment_menu.show_message(GameText.t("三色颜料已补满。"))
 
 
 func _update_spawn_status() -> void:
@@ -259,11 +260,11 @@ func _update_spawn_status() -> void:
 		if not enemy.is_queued_for_deletion():
 			alive += 1
 	if _experiment_settings.strategy == ShooterExperimentSettings.SpawnStrategy.RANDOM:
-		_spawn_status.text = "随机无限  ·  场上 %d / %d" % [alive, max_enemies]
+		_spawn_status.text = GameText.f("随机无限  ·  场上 %d / %d", [alive, max_enemies])
 	elif _fixed_batch_started:
-		_spawn_status.text = "固定批次  ·  场上 %d 只" % alive
+		_spawn_status.text = GameText.f("固定批次  ·  场上 %d 只", alive)
 	else:
-		_spawn_status.text = "固定批次  ·  待生成"
+		_spawn_status.text = GameText.t("固定批次  ·  待生成")
 
 
 func _resume() -> void:
@@ -391,7 +392,7 @@ func _add_pigment_pickup(
 
 func _collect_coins(amount: int) -> void:
 	_coins += amount
-	_coin_text.text = "金币  %d" % _coins
+	_coin_text.text = GameText.f("金币  %d", _coins)
 
 
 func _spawn_projectile(
@@ -434,39 +435,39 @@ func _spawn_weapon_projectile(
 
 
 func _update_weapon_hud() -> void:
-	_weapon_text.text = "武器  " + _player.weapon.title
+	_weapon_text.text = GameText.t("武器  ") + _player.weapon.title
 	var pickup := _player.nearby_weapon
 	_weapon_hint.visible = pickup != null
 	if pickup != null and _player.weapon_inventory:
 		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
 		if pickup.weapon.special:
-			_weapon_hint.text = "E 拿起特殊武器 %s  ·  单独占一格%s" % [configured.title,
-				"，手上的%s留在地上" % _player.player_state.special_weapon.title if _player.player_state.special_weapon != null else ""]
+			_weapon_hint.text = GameText.f("E 拿起特殊武器 %s  ·  单独占一格%s", [configured.title,
+				GameText.f("，手上的%s留在地上", _player.player_state.special_weapon.title) if _player.player_state.special_weapon != null else ""])
 			if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
-				_weapon_hint.text += "  ·  子弹自动变成克制目标的颜色"
+				_weapon_hint.text += GameText.t("  ·  子弹自动变成克制目标的颜色")
 		elif _player.player_state.owned_weapon(pickup.weapon.kind) != null:
-			_weapon_hint.text = "%s 已在武器栏  ·  E 切过去" % configured.title
+			_weapon_hint.text = GameText.f("%s 已在武器栏  ·  E 切过去", configured.title)
 		else:
-			_weapon_hint.text = "E 拿起 %s  ·  之后一直持有，按 %d 或 Tab 切换" % [configured.title,
-				_player.player_state.weapons.size() + 1]
+			_weapon_hint.text = GameText.f("E 拿起 %s  ·  之后一直持有，按 %d 或 Tab 切换", [configured.title,
+				_player.player_state.weapons.size() + 1])
 	elif pickup != null:
 		var configured := _experiment_settings.weapon_stats[pickup.weapon.kind]
 		if pickup.weapon.kind == ShooterWeapon.Kind.RAINBOW:
-			_weapon_hint.text = "E 换为 %s  ·  子弹自动变成克制目标的颜色，扣那种颜料；打白色、黑色按白色算" % configured.title
+			_weapon_hint.text = GameText.f("E 换为 %s  ·  子弹自动变成克制目标的颜色，扣那种颜料；打白色、黑色按白色算", configured.title)
 		elif _experiment_settings.pigment_per_damage > 0.0:
-			_weapon_hint.text = "E 换为 %s  ·  颜料按打出的伤害扣，打空不扣" % configured.title
+			_weapon_hint.text = GameText.f("E 换为 %s  ·  颜料按打出的伤害扣，打空不扣", configured.title)
 		else:
-			_weapon_hint.text = "E 换为 %s  ·  每次消耗 %d 颜料" % [configured.title, configured.pigment_cost]
+			_weapon_hint.text = GameText.f("E 换为 %s  ·  每次消耗 %d 颜料", [configured.title, configured.pigment_cost])
 
 
 func _update_health(current: float, maximum: int) -> void:
-	_health_text.text = "生命  %s / %d" % [String.num(current, 2).trim_suffix(".0"), maximum]
+	_health_text.text = GameText.f("生命  %s / %d", [String.num(current, 2).trim_suffix(".0"), maximum])
 	_health_bar.max_value = maximum
 	_health_bar.value = current
 
 
 func _update_color(hue: ShooterColor.Hue) -> void:
-	_color_text.text = "颜色  " + ShooterColor.LABELS[hue]
+	_color_text.text = GameText.t("颜色  ") + ShooterColor.LABELS[hue]
 	_color_text.add_theme_color_override("font_color", ShooterColor.PALETTE[hue])
 	if pigment_experiment:
 		for enemy: Node2D in _enemies.get_children():

@@ -102,4 +102,4 @@ func pigment_limit(hue: ShooterColor.Hue) -> float:
 
 
 func timed_combat_statuses() -> Dictionary[String, float]:
-	return {"破韧硬直": stagger_left, "虚弱": weakness_left, "溅色锁色": splash_left, "受击位移": push_left, "眩晕": dizzy_left, "流血": bleed_left, "招架硬直": parry_left}
+	return {GameText.t("破韧硬直"): stagger_left, GameText.t("虚弱"): weakness_left, GameText.t("溅色锁色"): splash_left, GameText.t("受击位移"): push_left, GameText.t("眩晕"): dizzy_left, GameText.t("流血"): bleed_left, GameText.t("招架硬直"): parry_left}

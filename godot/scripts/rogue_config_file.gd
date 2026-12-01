@@ -18,5 +18,5 @@ func check_controls(values: Dictionary) -> String:
 		else:
 			valid = value is bool
 		if not valid:
-			return "配置项 %s 缺失或取值无效。" % key
+			return GameText.f("配置项 %s 缺失或取值无效。", key)
 	return ""
